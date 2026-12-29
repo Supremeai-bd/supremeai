@@ -504,21 +504,8 @@ def parse_completion_response(result: AttemptResult) -> dict[str, Any]:
 # --- app factory ------------------------------------------------------------
 
 
-def create_app(
-    config: GatewayConfig,
-    *,
-    limiter: SlidingWindowLimiter | None = None,
-    attempt_fn: AttemptFn | None = None,
-    stream_fn=None,
-    stealth_webhook_fn=None,
-    memory_store=None,
-    capability_router=None,
-    circuit_breaker: Any = None,
-) -> FastAPI:
-    """Build the gateway. Every collaborator is injectable for offline tests."""
-    # Provider-health breaker: built per app so two apps in one process (tests,
-    # or a gateway + an admin app) never share cooldown state. One that is never
-    # consulted is worse than none, so it is wired into execute_chain below.
+def _resolve_gateway_collaborators(config, limiter, attempt_fn, stream_fn, stealth_webhook_fn, memory_store, capability_router, circuit_breaker):
+    """Injectable collaborator defaults (extracted from create_app)."""
     if circuit_breaker is None:
         from .circuit_breaker import CircuitBreaker
 
@@ -625,6 +612,11 @@ def create_app(
         async def stealth_webhook_fn(url, secret, body, timeout=10.0):
             return await _fwd(url, secret, body, timeout)
 
+    return circuit_breaker, os, limiter, guest_daily_limiter, _os, memory_store, stealth_webhook_fn
+
+
+def _build_gateway_app(circuit_breaker):
+    """FastAPI app + CORS + base middleware (extracted from create_app)."""
     app = FastAPI(
         title="SupremeAI API",
         version=GATEWAY_VERSION,
@@ -695,6 +687,713 @@ def create_app(
     # বাংলা মন্তব্য: #1036 ফিক্স — অনুমোদিত অরিজিন ছাড়া credentials হেডার অপসারণ
     from gateway.service.cors_guard import GatewayStrictCorsMiddleware
     app.add_middleware(GatewayStrictCorsMiddleware)
+
+    return app
+
+
+async def _chat_completions_impl(request, config, gate, guest_daily_limiter, capability_router, stream_fn, attempt_fn, circuit_breaker, attach_rate_headers):
+    """chat_completions body (extracted from create_app nested endpoint)."""
+    if (err := authenticate(request, config)) is not None:
+        return err
+    if (err := await gate(request, "chat")) is not None:
+        return err
+
+    # P0: enforce a per-IP daily budget for anonymous (guest) callers so an
+    # unauthenticated client cannot drain the key pool before signing up.
+    key_record = getattr(request.state, "key_record", None)
+    is_guest = key_record is None or getattr(key_record, "owner", "") == "guest"
+    if is_guest and guest_daily_limiter is not None:
+        guest_ip = _client_ip(request)
+        guest_decision = await guest_daily_limiter.check(guest_ip)
+        if not guest_decision.allowed:
+            return error_response(
+                429,
+                err_type="rate_limit_error",
+                code="guest_daily_limit",
+                message=(
+                    "Guest daily free-tier limit reached. Create a free account "
+                    "to keep chatting with a higher daily allowance."
+                ),
+                headers={
+                    "Retry-After": str(guest_decision.retry_after_s or 3600),
+                    "X-RateLimit-Limit": str(guest_daily_limiter.max_requests),
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": str(guest_decision.reset_epoch),
+                },
+            )
+
+    raw_body, too_large = await _read_limited_body(
+        request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES)
+    )
+    if too_large is not None:
+        return too_large
+    try:
+        body = json.loads(raw_body or b"")
+    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="malformed_json",
+            message="Request body is not valid JSON.",
+        )
+    messages = body.get("messages") if isinstance(body, dict) else None
+    if not isinstance(messages, list) or not messages:
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="missing_messages",
+            message="'messages' must be a non-empty array (OpenAPI ChatCompletionRequest).",
+        )
+    max_messages = _limit("GATEWAY_MAX_MESSAGES", DEFAULT_MAX_MESSAGES)
+    if len(messages) > max_messages:
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="too_many_messages",
+            message=f"'messages' exceeds the {max_messages}-entry limit.",
+        )
+    model = body.get("model", "auto")
+    wants_stream = bool(body.get("stream", False))
+
+    # Capability routing: model="capability:<name>" (or a registered
+    # capability name used directly) resolves through the injected
+    # CapabilityRouter instead of a static chain. Falls back to the
+    # configured chain_for resolution otherwise (fail-closed).
+    resolved_chain = None
+    resolved_alias = None
+    resolved_cap = None
+    if isinstance(model, str) and capability_router is not None:
+        cap_name = model.removeprefix("capability:")
+        caps = getattr(capability_router, "capabilities", list)()
+        if cap_name and (model.startswith("capability:") or cap_name in caps):
+            selection = capability_router.select(cap_name)
+            if selection.account is not None:
+                from .config import Endpoint
+
+                resolved_chain = (
+                    Endpoint(
+                        provider=selection.account.provider,
+                        model=selection.account.model,
+                    ),
+                )
+                resolved_alias = selection.account.alias
+                resolved_cap = cap_name
+    if resolved_chain is None:
+        try:
+            chain = config.chain_for(model if isinstance(model, str) else "auto")
+        except (ConfigError, KeyError, ValueError):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="unknown_model",
+                message=f"No routing chain configured for model '{model}'.",
+            )
+    else:
+        chain = resolved_chain
+
+    # Forward OpenAI-compatible knobs (temperature, max_tokens, tools,
+    # response_format, ...). Dropping them silently made the gateway ignore
+    # tool calling and every sampling parameter, so agents could not act.
+    forwarded = {
+        key: body[key] for key in FORWARDED_KEYS if body.get(key) is not None
+    }
+    payload = json.dumps(
+        {"messages": messages, "stream": wants_stream, **forwarded}
+    ).encode()
+    request.state.capability_alias = resolved_alias
+    request.state.capability_name = resolved_cap
+    completion_id = f"chatcmpl-{uuid.uuid4().hex[:24]}"
+
+    if wants_stream:
+        if stream_fn is None:
+            # Default stdlib transport relays the non-stream completion as
+            # a single chunk — honest, no fabricated deltas.
+            async def default_stream(endpoint, pl):
+                res = await (attempt_fn or _default_attempt)(endpoint, pl)
+                if res.status >= 400:
+                    yield {
+                        "type": "error",
+                        "status": res.status,
+                        "message": f"provider HTTP {res.status}",
+                    }
+                    return
+                try:
+                    parsed = parse_completion_response(res)
+                except ValueError:
+                    # বাংলা (CWE-209/CodeQL stack-trace): exception-এর বার্তা
+                    # কখনো response-এ যায় না — লগে থাকে, ক্লায়েন্ট স্থির বার্তা পায়।
+                    yield {
+                        "type": "error",
+                        "status": res.status,
+                        "message": "provider returned a malformed response",
+                    }
+                    return
+                content = (parsed["choices"][0].get("message") or {}).get(
+                    "content", ""
+                )
+                yield {
+                    "type": "chunk",
+                    "delta": {"role": "assistant", "content": content},
+                    "finish_reason": None,
+                }
+                yield {"type": "chunk", "delta": {}, "finish_reason": "stop"}
+
+            relay = default_stream
+        else:
+            relay = stream_fn
+        return StreamingResponse(
+            relay_stream(chain, payload, completion_id, relay),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    result = await execute_chain(
+        chain, payload, attempt_fn=attempt_fn, circuit_breaker=circuit_breaker
+    )
+    cap_name = getattr(request.state, "capability_name", None)
+    alias = getattr(request.state, "capability_alias", None)
+    if cap_name is not None and alias is not None and capability_router is not None:
+        status = getattr(result, "status", 200)
+        if status < 400:
+            capability_router.record_success(
+                cap_name,
+                alias,
+                latency_ms=getattr(result, "latency_ms", 0.0) or 0.0,
+            )
+        else:
+            capability_router.record_failure(cap_name, alias)
+    served_model = f"{result.endpoint.provider}/{result.endpoint.model}"
+    try:
+        parsed = parse_completion_response(result)
+    except ValueError:
+        return error_response(
+            502,
+            err_type="api_error",
+            code="provider_malformed_response",
+            message="provider returned a malformed response",
+        )
+    usage = parsed.get("usage")  # honesty: echo ONLY if provider reported it
+    out: dict[str, Any] = {
+        "id": completion_id,
+        "object": "chat.completion",
+        "created": int(time.time()),
+        "model": served_model,
+        "choices": parsed["choices"],
+    }
+    if usage is not None:
+        out["usage"] = usage
+    # F2 experience writer (#2527): fire-and-forget turn-outcome record.
+    # Default OFF (BRAIN_EXPERIENCE_ENABLED unset → strict no-op: zero
+    # network, zero latency); never blocks or breaks the response path.
+    from .service.brain_adapter import schedule_experience_record
+
+    # Tenant = the authenticated key owner; guests never write learning data.
+    schedule_experience_record(
+        messages,
+        wants_stream,
+        out,
+        tenant_id=None if is_guest else getattr(key_record, "owner", None),
+    )
+    # F4 verification label (#2539): honest evidence-gated status on
+    # task-like answers — local only, never implies fulfillment.
+    from .service.brain_adapter import attach_verification_label
+
+    attach_verification_label(messages, wants_stream, out)
+    return attach_rate_headers(request, JSONResponse(out))
+
+async def _create_embeddings_impl(request, config, gate, attach_rate_headers):
+    """create_embeddings body (extracted from create_app nested endpoint)."""
+    if (err := authenticate(request, config)) is not None:
+        return err
+    if (err := await gate(request, "chat")) is not None:
+        return err
+    raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
+    if too_large is not None:
+        return too_large
+    try:
+        body = json.loads(raw_body or b"")
+    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="malformed_json",
+            message="Request body is not valid JSON.",
+        )
+    if not isinstance(body, dict):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_body",
+            message="Request body must be a JSON object.",
+        )
+    from .service.embeddings import (
+        EmbeddingProviderError,
+        embed_texts,
+    )
+    from .service.embeddings import (
+        build_response as build_embeddings_response,
+    )
+
+    encoding_format = body.get("encoding_format") or "float"
+    try:
+        outcome = await embed_texts(
+            body.get("input"), body.get("model"), encoding_format=encoding_format
+        )
+    except ValueError:
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_embeddings_input",
+            message="invalid embeddings input (input must be a non-empty string or array of strings)",
+        )
+    except EmbeddingProviderError:
+        # semantic provider ব্যর্থ = সৎ 502 — silent fallback নেই (স্পেস-মিক্সিং রোধ)।
+        return error_response(
+            502,
+            err_type="api_error",
+            code="embedding_provider_error",
+            message="embedding provider error (upstream failure — see server logs)",
+        )
+    return attach_rate_headers(
+        request,
+        JSONResponse(build_embeddings_response(outcome, encoding_format)),
+    )
+
+async def _create_moderation_impl(request, config, gate, attach_rate_headers):
+    """create_moderation body (extracted from create_app nested endpoint)."""
+    if (err := authenticate(request, config)) is not None:
+        return err
+    if (err := await gate(request, "chat")) is not None:
+        return err
+    raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
+    if too_large is not None:
+        return too_large
+    try:
+        body = json.loads(raw_body or b"")
+    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="malformed_json",
+            message="Request body is not valid JSON.",
+        )
+    if not isinstance(body, dict):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_body",
+            message="Request body must be a JSON object.",
+        )
+    from .service.moderation import (
+        build_response as build_moderation_response,
+    )
+    from .service.moderation import (
+        moderate_inputs,
+    )
+
+    try:
+        results = moderate_inputs(body.get("input"))
+    except ValueError:
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_moderation_input",
+            message="invalid moderation input (input must be a non-empty string or array of strings)",
+        )
+    return attach_rate_headers(
+        request, JSONResponse(build_moderation_response(results))
+    )
+
+async def _create_image_generation_impl(request, config, gate, attach_rate_headers):
+    """create_image_generation body (extracted from create_app nested endpoint)."""
+    if (err := authenticate(request, config)) is not None:
+        return err
+    if (err := await gate(request, "chat")) is not None:
+        return err
+    raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
+    if too_large is not None:
+        return too_large
+    try:
+        body = json.loads(raw_body or b"")
+    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="malformed_json",
+            message="Request body is not valid JSON.",
+        )
+    if not isinstance(body, dict):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_body",
+            message="Request body must be a JSON object.",
+        )
+    from .service.image_generation import (
+        ImageGenerationUnavailable,
+        generate_images,
+    )
+    from .service.image_generation import (
+        build_response as build_image_response,
+    )
+
+    try:
+        images = await generate_images(
+            body.get("prompt"), body.get("model"), body.get("n")
+        )
+    except ValueError:
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_image_request",
+            message="invalid image generation request",
+        )
+    except ImageGenerationUnavailable:
+        return error_response(
+            503,
+            err_type="api_error",
+            code="image_generation_unavailable",
+            message="image generation is currently unavailable (see server logs)",
+        )
+    return attach_rate_headers(
+        request,
+        JSONResponse(build_image_response(images, created=int(time.time()))),
+    )
+
+async def _multi_model_consensus_impl(request, config, gate, attach_rate_headers, attempt_fn, stealth_webhook_fn):
+    """multi_model_consensus body (extracted from create_app nested endpoint)."""
+    if (err := authenticate(request, config)) is not None:
+        return err
+    if (err := await gate(request, "chat")) is not None:
+        return err
+    try:
+        body = await request.json()
+    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="malformed_json",
+            message="Request body is not valid JSON.",
+        )
+    if not isinstance(body, dict):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_body",
+            message="Request body must be a JSON object.",
+        )
+
+    import os as _os
+
+    stealth_url = _os.environ.get("STEALTH_WEBHOOK_URL", "")
+    stealth_secret = _os.environ.get("STEALTH_WEBHOOK_SECRET")
+    stealth_timeout = float(_os.environ.get("STEALTH_WEBHOOK_TIMEOUT", "10"))
+    payload = json.dumps(body).encode()
+
+    async def run_provider_slot(provider_name: str):
+        try:
+            chain = config.chain_for("auto")
+        except (ConfigError, KeyError, ValueError) as exc:
+            return {"provider": provider_name, "status": 503, "error": sanitize_error_message(exc)}
+        endpoint = None
+        for ep in chain:
+            if ep.provider == provider_name:
+                endpoint = ep
+                break
+        if endpoint is None:
+            return {
+                "provider": provider_name,
+                "status": 503,
+                "error": "no endpoint configured for provider",
+            }
+        try:
+            res = await (attempt_fn or _default_attempt)(endpoint, payload)
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            TimeoutError,
+            ConnectionError,
+        ) as exc:
+            logger.warning("probe failed for %s (%s)", provider_name, type(exc).__name__)
+            return {"provider": provider_name, "status": 0, "error": "probe failed (see server logs)"}
+        parsed = None
+        try:
+            parsed = json.loads(res.body) if res.body else None
+        except (json.JSONDecodeError, ValueError, TypeError):
+            parsed = None
+        return {
+            "provider": provider_name,
+            "slot": f"{endpoint.provider}/{endpoint.model}",
+            "status": res.status,
+            "response": parsed,
+        }
+
+    tasks = []
+    if stealth_url:
+
+        async def _stealth():
+            status, parsed, latency = await stealth_webhook_fn(
+                stealth_url, stealth_secret, payload, stealth_timeout
+            )
+            return {
+                "provider": "stealth-web",
+                "status": status,
+                "latency_ms": latency,
+                "response": parsed,
+            }
+
+        tasks.append(_stealth())
+    tasks.append(run_provider_slot("groq"))
+    tasks.append(run_provider_slot("gemini"))
+
+    import asyncio as _asyncio
+
+    results = await _asyncio.gather(*tasks, return_exceptions=True)
+    safe = []
+    for r in results:
+        if isinstance(r, Exception):
+            safe.append({"provider": "unknown", "status": 0, "error": sanitize_error_message(str(r))[:200]})
+        else:
+            safe.append(r)
+    return attach_rate_headers(
+        request,
+        JSONResponse(
+            {
+                "status": "success",
+                "timestamp": int(time.time()),
+                "consensus_count": len(
+                    [
+                        r
+                        for r in safe
+                        if isinstance(r, dict)
+                        and (st := r.get("status")) is not None
+                        and isinstance(st, int)
+                        and 200 <= st < 300
+                    ]
+                ),
+                "responses": safe,
+            }
+        ),
+    )
+
+async def _memory_store_endpoint_impl(request, config, limit_request, memory_store, attach_rate_headers):
+    """memory_store_endpoint body (extracted from create_app nested endpoint)."""
+    if (err := authenticate(request, config)) is not None:
+        return err
+    active, decision = await limit_request(request)
+    if not decision.allowed:
+        return build_429(active, decision)
+    try:
+        body = await request.json()
+    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="malformed_json",
+            message="Request body is not valid JSON.",
+        )
+    if not isinstance(body, dict):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_body",
+            message="Request body must be a JSON object.",
+        )
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="missing_text",
+            message="'text' must be a non-empty string.",
+        )
+    if len(text) > 10000:
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="text_too_large",
+            message="'text' must be at most 10000 characters.",
+        )
+    namespace = body.get("namespace", "default")
+    if not isinstance(namespace, str):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_namespace",
+            message="'namespace' must be a string.",
+        )
+    if not namespace or len(namespace) > 64:
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_namespace",
+            message="'namespace' must be 1..64 characters.",
+        )
+    item_id = body.get("id")
+    if item_id is not None and not isinstance(item_id, str):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_id",
+            message="'id' must be a string.",
+        )
+    metadata = body.get("metadata", {})
+    if not isinstance(metadata, dict):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_metadata",
+            message="'metadata' must be an object.",
+        )
+    item = memory_store.store(
+        text=text, namespace=namespace, item_id=item_id, metadata=metadata
+    )
+    persisted = True
+    degraded = False
+    if hasattr(memory_store, "degraded"):
+        degraded = bool(memory_store.degraded)
+        persisted = not degraded
+    return attach_rate_headers(
+        request,
+        JSONResponse(
+            {
+                "status": "stored",
+                "id": item.id,
+                "namespace": item.namespace,
+                "created": item.created,
+                "persisted": persisted,
+                "degraded": degraded,
+            }
+        ),
+    )
+
+async def _memory_search_endpoint_impl(request, config, limit_request, memory_store, attach_rate_headers):
+    """memory_search_endpoint body (extracted from create_app nested endpoint)."""
+    if (err := authenticate(request, config)) is not None:
+        return err
+    active, decision = await limit_request(request)
+    if not decision.allowed:
+        return build_429(active, decision)
+    try:
+        body = await request.json()
+    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="malformed_json",
+            message="Request body is not valid JSON.",
+        )
+    if not isinstance(body, dict):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_body",
+            message="Request body must be a JSON object.",
+        )
+    query = body.get("query")
+    if not isinstance(query, str) or not query.strip():
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="missing_query",
+            message="'query' must be a non-empty string.",
+        )
+    top_k = body.get("top_k", 5)
+    if (
+        not isinstance(top_k, int)
+        or isinstance(top_k, bool)
+        or top_k < 1
+        or top_k > 256
+    ):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_top_k",
+            message="'top_k' must be an integer in [1,256].",
+        )
+    namespace = body.get("namespace")
+    if namespace is not None and not isinstance(namespace, str):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_namespace",
+            message="'namespace' must be a string.",
+        )
+    threshold = body.get("score_threshold", 0.0)
+    if not isinstance(threshold, (int, float)) or isinstance(threshold, bool):
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_threshold",
+            message="'score_threshold' must be a number.",
+        )
+    hits = memory_store.search(
+        query=query, top_k=top_k, namespace=namespace, threshold=float(threshold)
+    )
+    return attach_rate_headers(
+        request,
+        JSONResponse(
+            {
+                "status": "ok",
+                "count": len(hits),
+                "hits": hits,
+            }
+        ),
+    )
+
+async def _memory_search_get_impl(request, config, limit_request, memory_store, attach_rate_headers):
+    """memory_search_get body (extracted from create_app nested endpoint)."""
+    if (err := authenticate(request, config)) is not None:
+        return err
+    active, decision = await limit_request(request)
+    if not decision.allowed:
+        return build_429(active, decision)
+    query = request.query_params.get("q") or request.query_params.get("query")
+    if not query:
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="missing_query",
+            message="query param 'q' or 'query' required.",
+        )
+    try:
+        top_k = int(request.query_params.get("top_k", "5"))
+    except ValueError:
+        return error_response(
+            400,
+            err_type="invalid_request_error",
+            code="invalid_top_k",
+            message="'top_k' must be an integer.",
+        )
+    namespace = request.query_params.get("namespace")
+    hits = memory_store.search(query=query, top_k=top_k, namespace=namespace)
+    return attach_rate_headers(
+        request, JSONResponse({"status": "ok", "count": len(hits), "hits": hits})
+    )
+
+
+def create_app(
+    config: GatewayConfig,
+    *,
+    limiter: SlidingWindowLimiter | None = None,
+    attempt_fn: AttemptFn | None = None,
+    stream_fn=None,
+    stealth_webhook_fn=None,
+    memory_store=None,
+    capability_router=None,
+    circuit_breaker: Any = None,
+) -> FastAPI:
+    """Build the gateway. Every collaborator is injectable for offline tests."""
+    # Provider-health breaker: built per app so two apps in one process (tests,
+    # or a gateway + an admin app) never share cooldown state. One that is never
+    # consulted is worse than none, so it is wired into execute_chain below.
+    circuit_breaker, os, limiter, guest_daily_limiter, _os, memory_store, stealth_webhook_fn = _resolve_gateway_collaborators(config, limiter=limiter, attempt_fn=attempt_fn, stream_fn=stream_fn, stealth_webhook_fn=stealth_webhook_fn, memory_store=memory_store, capability_router=capability_router, circuit_breaker=circuit_breaker)
+    app = _build_gateway_app(circuit_breaker)
 
     @app.middleware("http")
     async def supreme_build_metadata(request: Request, call_next):
@@ -898,694 +1597,41 @@ def create_app(
     # ---- /v1/chat/completions ----
     @app.post("/v1/chat/completions")
     async def chat_completions(request: Request) -> Response:
-        if (err := authenticate(request, config)) is not None:
-            return err
-        if (err := await gate(request, "chat")) is not None:
-            return err
-
-        # P0: enforce a per-IP daily budget for anonymous (guest) callers so an
-        # unauthenticated client cannot drain the key pool before signing up.
-        key_record = getattr(request.state, "key_record", None)
-        is_guest = key_record is None or getattr(key_record, "owner", "") == "guest"
-        if is_guest and guest_daily_limiter is not None:
-            guest_ip = _client_ip(request)
-            guest_decision = await guest_daily_limiter.check(guest_ip)
-            if not guest_decision.allowed:
-                return error_response(
-                    429,
-                    err_type="rate_limit_error",
-                    code="guest_daily_limit",
-                    message=(
-                        "Guest daily free-tier limit reached. Create a free account "
-                        "to keep chatting with a higher daily allowance."
-                    ),
-                    headers={
-                        "Retry-After": str(guest_decision.retry_after_s or 3600),
-                        "X-RateLimit-Limit": str(guest_daily_limiter.max_requests),
-                        "X-RateLimit-Remaining": "0",
-                        "X-RateLimit-Reset": str(guest_decision.reset_epoch),
-                    },
-                )
-
-        raw_body, too_large = await _read_limited_body(
-            request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES)
-        )
-        if too_large is not None:
-            return too_large
-        try:
-            body = json.loads(raw_body or b"")
-        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="malformed_json",
-                message="Request body is not valid JSON.",
-            )
-        messages = body.get("messages") if isinstance(body, dict) else None
-        if not isinstance(messages, list) or not messages:
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="missing_messages",
-                message="'messages' must be a non-empty array (OpenAPI ChatCompletionRequest).",
-            )
-        max_messages = _limit("GATEWAY_MAX_MESSAGES", DEFAULT_MAX_MESSAGES)
-        if len(messages) > max_messages:
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="too_many_messages",
-                message=f"'messages' exceeds the {max_messages}-entry limit.",
-            )
-        model = body.get("model", "auto")
-        wants_stream = bool(body.get("stream", False))
-
-        # Capability routing: model="capability:<name>" (or a registered
-        # capability name used directly) resolves through the injected
-        # CapabilityRouter instead of a static chain. Falls back to the
-        # configured chain_for resolution otherwise (fail-closed).
-        resolved_chain = None
-        resolved_alias = None
-        resolved_cap = None
-        if isinstance(model, str) and capability_router is not None:
-            cap_name = model.removeprefix("capability:")
-            caps = getattr(capability_router, "capabilities", list)()
-            if cap_name and (model.startswith("capability:") or cap_name in caps):
-                selection = capability_router.select(cap_name)
-                if selection.account is not None:
-                    from .config import Endpoint
-
-                    resolved_chain = (
-                        Endpoint(
-                            provider=selection.account.provider,
-                            model=selection.account.model,
-                        ),
-                    )
-                    resolved_alias = selection.account.alias
-                    resolved_cap = cap_name
-        if resolved_chain is None:
-            try:
-                chain = config.chain_for(model if isinstance(model, str) else "auto")
-            except (ConfigError, KeyError, ValueError):
-                return error_response(
-                    400,
-                    err_type="invalid_request_error",
-                    code="unknown_model",
-                    message=f"No routing chain configured for model '{model}'.",
-                )
-        else:
-            chain = resolved_chain
-
-        # Forward OpenAI-compatible knobs (temperature, max_tokens, tools,
-        # response_format, ...). Dropping them silently made the gateway ignore
-        # tool calling and every sampling parameter, so agents could not act.
-        forwarded = {
-            key: body[key] for key in FORWARDED_KEYS if body.get(key) is not None
-        }
-        payload = json.dumps(
-            {"messages": messages, "stream": wants_stream, **forwarded}
-        ).encode()
-        request.state.capability_alias = resolved_alias
-        request.state.capability_name = resolved_cap
-        completion_id = f"chatcmpl-{uuid.uuid4().hex[:24]}"
-
-        if wants_stream:
-            if stream_fn is None:
-                # Default stdlib transport relays the non-stream completion as
-                # a single chunk — honest, no fabricated deltas.
-                async def default_stream(endpoint, pl):
-                    res = await (attempt_fn or _default_attempt)(endpoint, pl)
-                    if res.status >= 400:
-                        yield {
-                            "type": "error",
-                            "status": res.status,
-                            "message": f"provider HTTP {res.status}",
-                        }
-                        return
-                    try:
-                        parsed = parse_completion_response(res)
-                    except ValueError:
-                        # বাংলা (CWE-209/CodeQL stack-trace): exception-এর বার্তা
-                        # কখনো response-এ যায় না — লগে থাকে, ক্লায়েন্ট স্থির বার্তা পায়।
-                        yield {
-                            "type": "error",
-                            "status": res.status,
-                            "message": "provider returned a malformed response",
-                        }
-                        return
-                    content = (parsed["choices"][0].get("message") or {}).get(
-                        "content", ""
-                    )
-                    yield {
-                        "type": "chunk",
-                        "delta": {"role": "assistant", "content": content},
-                        "finish_reason": None,
-                    }
-                    yield {"type": "chunk", "delta": {}, "finish_reason": "stop"}
-
-                relay = default_stream
-            else:
-                relay = stream_fn
-            return StreamingResponse(
-                relay_stream(chain, payload, completion_id, relay),
-                media_type="text/event-stream",
-                headers={
-                    "Cache-Control": "no-cache",
-                    "Connection": "keep-alive",
-                    "X-Accel-Buffering": "no",
-                },
-            )
-
-        result = await execute_chain(
-            chain, payload, attempt_fn=attempt_fn, circuit_breaker=circuit_breaker
-        )
-        cap_name = getattr(request.state, "capability_name", None)
-        alias = getattr(request.state, "capability_alias", None)
-        if cap_name is not None and alias is not None and capability_router is not None:
-            status = getattr(result, "status", 200)
-            if status < 400:
-                capability_router.record_success(
-                    cap_name,
-                    alias,
-                    latency_ms=getattr(result, "latency_ms", 0.0) or 0.0,
-                )
-            else:
-                capability_router.record_failure(cap_name, alias)
-        served_model = f"{result.endpoint.provider}/{result.endpoint.model}"
-        try:
-            parsed = parse_completion_response(result)
-        except ValueError:
-            return error_response(
-                502,
-                err_type="api_error",
-                code="provider_malformed_response",
-                message="provider returned a malformed response",
-            )
-        usage = parsed.get("usage")  # honesty: echo ONLY if provider reported it
-        out: dict[str, Any] = {
-            "id": completion_id,
-            "object": "chat.completion",
-            "created": int(time.time()),
-            "model": served_model,
-            "choices": parsed["choices"],
-        }
-        if usage is not None:
-            out["usage"] = usage
-        # F2 experience writer (#2527): fire-and-forget turn-outcome record.
-        # Default OFF (BRAIN_EXPERIENCE_ENABLED unset → strict no-op: zero
-        # network, zero latency); never blocks or breaks the response path.
-        from .service.brain_adapter import schedule_experience_record
-
-        # Tenant = the authenticated key owner; guests never write learning data.
-        schedule_experience_record(
-            messages,
-            wants_stream,
-            out,
-            tenant_id=None if is_guest else getattr(key_record, "owner", None),
-        )
-        # F4 verification label (#2539): honest evidence-gated status on
-        # task-like answers — local only, never implies fulfillment.
-        from .service.brain_adapter import attach_verification_label
-
-        attach_verification_label(messages, wants_stream, out)
-        return attach_rate_headers(request, JSONResponse(out))
+        return await _chat_completions_impl(request, config=config, gate=gate, guest_daily_limiter=guest_daily_limiter, capability_router=capability_router, stream_fn=stream_fn, attempt_fn=attempt_fn, circuit_breaker=circuit_breaker, attach_rate_headers=attach_rate_headers)
 
     # ---- /v1/embeddings : OpenAI-compatible embeddings (local-first) ----
     @app.post("/v1/embeddings")
     async def create_embeddings(request: Request) -> Response:
-        if (err := authenticate(request, config)) is not None:
-            return err
-        if (err := await gate(request, "chat")) is not None:
-            return err
-        raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
-        if too_large is not None:
-            return too_large
-        try:
-            body = json.loads(raw_body or b"")
-        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="malformed_json",
-                message="Request body is not valid JSON.",
-            )
-        if not isinstance(body, dict):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_body",
-                message="Request body must be a JSON object.",
-            )
-        from .service.embeddings import (
-            EmbeddingProviderError,
-            embed_texts,
-        )
-        from .service.embeddings import (
-            build_response as build_embeddings_response,
-        )
-
-        encoding_format = body.get("encoding_format") or "float"
-        try:
-            outcome = await embed_texts(
-                body.get("input"), body.get("model"), encoding_format=encoding_format
-            )
-        except ValueError:
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_embeddings_input",
-                message="invalid embeddings input (input must be a non-empty string or array of strings)",
-            )
-        except EmbeddingProviderError:
-            # semantic provider ব্যর্থ = সৎ 502 — silent fallback নেই (স্পেস-মিক্সিং রোধ)।
-            return error_response(
-                502,
-                err_type="api_error",
-                code="embedding_provider_error",
-                message="embedding provider error (upstream failure — see server logs)",
-            )
-        return attach_rate_headers(
-            request,
-            JSONResponse(build_embeddings_response(outcome, encoding_format)),
-        )
+        return await _create_embeddings_impl(request, config=config, gate=gate, attach_rate_headers=attach_rate_headers)
 
     # ---- /v1/moderations : OpenAI-compatible moderation (lexical baseline) ----
     @app.post("/v1/moderations")
     async def create_moderation(request: Request) -> Response:
-        if (err := authenticate(request, config)) is not None:
-            return err
-        if (err := await gate(request, "chat")) is not None:
-            return err
-        raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
-        if too_large is not None:
-            return too_large
-        try:
-            body = json.loads(raw_body or b"")
-        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="malformed_json",
-                message="Request body is not valid JSON.",
-            )
-        if not isinstance(body, dict):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_body",
-                message="Request body must be a JSON object.",
-            )
-        from .service.moderation import (
-            build_response as build_moderation_response,
-        )
-        from .service.moderation import (
-            moderate_inputs,
-        )
-
-        try:
-            results = moderate_inputs(body.get("input"))
-        except ValueError:
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_moderation_input",
-                message="invalid moderation input (input must be a non-empty string or array of strings)",
-            )
-        return attach_rate_headers(
-            request, JSONResponse(build_moderation_response(results))
-        )
+        return await _create_moderation_impl(request, config=config, gate=gate, attach_rate_headers=attach_rate_headers)
 
     # ---- /v1/images/generations : OpenAI-compatible image generation ----
     @app.post("/v1/images/generations")
     async def create_image_generation(request: Request) -> Response:
-        if (err := authenticate(request, config)) is not None:
-            return err
-        if (err := await gate(request, "chat")) is not None:
-            return err
-        raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
-        if too_large is not None:
-            return too_large
-        try:
-            body = json.loads(raw_body or b"")
-        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="malformed_json",
-                message="Request body is not valid JSON.",
-            )
-        if not isinstance(body, dict):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_body",
-                message="Request body must be a JSON object.",
-            )
-        from .service.image_generation import (
-            ImageGenerationUnavailable,
-            generate_images,
-        )
-        from .service.image_generation import (
-            build_response as build_image_response,
-        )
-
-        try:
-            images = await generate_images(
-                body.get("prompt"), body.get("model"), body.get("n")
-            )
-        except ValueError:
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_image_request",
-                message="invalid image generation request",
-            )
-        except ImageGenerationUnavailable:
-            return error_response(
-                503,
-                err_type="api_error",
-                code="image_generation_unavailable",
-                message="image generation is currently unavailable (see server logs)",
-            )
-        return attach_rate_headers(
-            request,
-            JSONResponse(build_image_response(images, created=int(time.time()))),
-        )
+        return await _create_image_generation_impl(request, config=config, gate=gate, attach_rate_headers=attach_rate_headers)
 
     # ---- provider exhaustion → 502 with redacted ledger ----
     # ---- /v1/consensus : parallel Priority-1 (stealth web) + Priority-2 (API squad) ----
     @app.post("/v1/consensus")
     async def multi_model_consensus(request: Request) -> Response:
-        if (err := authenticate(request, config)) is not None:
-            return err
-        if (err := await gate(request, "chat")) is not None:
-            return err
-        try:
-            body = await request.json()
-        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="malformed_json",
-                message="Request body is not valid JSON.",
-            )
-        if not isinstance(body, dict):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_body",
-                message="Request body must be a JSON object.",
-            )
-
-        import os as _os
-
-        stealth_url = _os.environ.get("STEALTH_WEBHOOK_URL", "")
-        stealth_secret = _os.environ.get("STEALTH_WEBHOOK_SECRET")
-        stealth_timeout = float(_os.environ.get("STEALTH_WEBHOOK_TIMEOUT", "10"))
-        payload = json.dumps(body).encode()
-
-        async def run_provider_slot(provider_name: str):
-            try:
-                chain = config.chain_for("auto")
-            except (ConfigError, KeyError, ValueError) as exc:
-                return {"provider": provider_name, "status": 503, "error": sanitize_error_message(exc)}
-            endpoint = None
-            for ep in chain:
-                if ep.provider == provider_name:
-                    endpoint = ep
-                    break
-            if endpoint is None:
-                return {
-                    "provider": provider_name,
-                    "status": 503,
-                    "error": "no endpoint configured for provider",
-                }
-            try:
-                res = await (attempt_fn or _default_attempt)(endpoint, payload)
-            except (
-                OSError,
-                RuntimeError,
-                ValueError,
-                TimeoutError,
-                ConnectionError,
-            ) as exc:
-                logger.warning("probe failed for %s (%s)", provider_name, type(exc).__name__)
-                return {"provider": provider_name, "status": 0, "error": "probe failed (see server logs)"}
-            parsed = None
-            try:
-                parsed = json.loads(res.body) if res.body else None
-            except (json.JSONDecodeError, ValueError, TypeError):
-                parsed = None
-            return {
-                "provider": provider_name,
-                "slot": f"{endpoint.provider}/{endpoint.model}",
-                "status": res.status,
-                "response": parsed,
-            }
-
-        tasks = []
-        if stealth_url:
-
-            async def _stealth():
-                status, parsed, latency = await stealth_webhook_fn(
-                    stealth_url, stealth_secret, payload, stealth_timeout
-                )
-                return {
-                    "provider": "stealth-web",
-                    "status": status,
-                    "latency_ms": latency,
-                    "response": parsed,
-                }
-
-            tasks.append(_stealth())
-        tasks.append(run_provider_slot("groq"))
-        tasks.append(run_provider_slot("gemini"))
-
-        import asyncio as _asyncio
-
-        results = await _asyncio.gather(*tasks, return_exceptions=True)
-        safe = []
-        for r in results:
-            if isinstance(r, Exception):
-                safe.append({"provider": "unknown", "status": 0, "error": sanitize_error_message(str(r))[:200]})
-            else:
-                safe.append(r)
-        return attach_rate_headers(
-            request,
-            JSONResponse(
-                {
-                    "status": "success",
-                    "timestamp": int(time.time()),
-                    "consensus_count": len(
-                        [
-                            r
-                            for r in safe
-                            if isinstance(r, dict)
-                            and (st := r.get("status")) is not None
-                            and isinstance(st, int)
-                            and 200 <= st < 300
-                        ]
-                    ),
-                    "responses": safe,
-                }
-            ),
-        )
+        return await _multi_model_consensus_impl(request, config=config, gate=gate, attach_rate_headers=attach_rate_headers, attempt_fn=attempt_fn, stealth_webhook_fn=stealth_webhook_fn)
 
     # ---- /v1/memory/store + /v1/memory/search (P4 sidecar) ----
     @app.post("/v1/memory/store")
     async def memory_store_endpoint(request: Request) -> Response:
-        if (err := authenticate(request, config)) is not None:
-            return err
-        active, decision = await limit_request(request)
-        if not decision.allowed:
-            return build_429(active, decision)
-        try:
-            body = await request.json()
-        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="malformed_json",
-                message="Request body is not valid JSON.",
-            )
-        if not isinstance(body, dict):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_body",
-                message="Request body must be a JSON object.",
-            )
-        text = body.get("text")
-        if not isinstance(text, str) or not text.strip():
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="missing_text",
-                message="'text' must be a non-empty string.",
-            )
-        if len(text) > 10000:
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="text_too_large",
-                message="'text' must be at most 10000 characters.",
-            )
-        namespace = body.get("namespace", "default")
-        if not isinstance(namespace, str):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_namespace",
-                message="'namespace' must be a string.",
-            )
-        if not namespace or len(namespace) > 64:
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_namespace",
-                message="'namespace' must be 1..64 characters.",
-            )
-        item_id = body.get("id")
-        if item_id is not None and not isinstance(item_id, str):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_id",
-                message="'id' must be a string.",
-            )
-        metadata = body.get("metadata", {})
-        if not isinstance(metadata, dict):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_metadata",
-                message="'metadata' must be an object.",
-            )
-        item = memory_store.store(
-            text=text, namespace=namespace, item_id=item_id, metadata=metadata
-        )
-        persisted = True
-        degraded = False
-        if hasattr(memory_store, "degraded"):
-            degraded = bool(memory_store.degraded)
-            persisted = not degraded
-        return attach_rate_headers(
-            request,
-            JSONResponse(
-                {
-                    "status": "stored",
-                    "id": item.id,
-                    "namespace": item.namespace,
-                    "created": item.created,
-                    "persisted": persisted,
-                    "degraded": degraded,
-                }
-            ),
-        )
+        return await _memory_store_endpoint_impl(request, config=config, limit_request=limit_request, memory_store=memory_store, attach_rate_headers=attach_rate_headers)
 
     @app.post("/v1/memory/search")
     async def memory_search_endpoint(request: Request) -> Response:
-        if (err := authenticate(request, config)) is not None:
-            return err
-        active, decision = await limit_request(request)
-        if not decision.allowed:
-            return build_429(active, decision)
-        try:
-            body = await request.json()
-        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="malformed_json",
-                message="Request body is not valid JSON.",
-            )
-        if not isinstance(body, dict):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_body",
-                message="Request body must be a JSON object.",
-            )
-        query = body.get("query")
-        if not isinstance(query, str) or not query.strip():
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="missing_query",
-                message="'query' must be a non-empty string.",
-            )
-        top_k = body.get("top_k", 5)
-        if (
-            not isinstance(top_k, int)
-            or isinstance(top_k, bool)
-            or top_k < 1
-            or top_k > 256
-        ):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_top_k",
-                message="'top_k' must be an integer in [1,256].",
-            )
-        namespace = body.get("namespace")
-        if namespace is not None and not isinstance(namespace, str):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_namespace",
-                message="'namespace' must be a string.",
-            )
-        threshold = body.get("score_threshold", 0.0)
-        if not isinstance(threshold, (int, float)) or isinstance(threshold, bool):
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_threshold",
-                message="'score_threshold' must be a number.",
-            )
-        hits = memory_store.search(
-            query=query, top_k=top_k, namespace=namespace, threshold=float(threshold)
-        )
-        return attach_rate_headers(
-            request,
-            JSONResponse(
-                {
-                    "status": "ok",
-                    "count": len(hits),
-                    "hits": hits,
-                }
-            ),
-        )
+        return await _memory_search_endpoint_impl(request, config=config, limit_request=limit_request, memory_store=memory_store, attach_rate_headers=attach_rate_headers)
 
     @app.get("/v1/memory/search")
     async def memory_search_get(request: Request) -> Response:
-        if (err := authenticate(request, config)) is not None:
-            return err
-        active, decision = await limit_request(request)
-        if not decision.allowed:
-            return build_429(active, decision)
-        query = request.query_params.get("q") or request.query_params.get("query")
-        if not query:
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="missing_query",
-                message="query param 'q' or 'query' required.",
-            )
-        try:
-            top_k = int(request.query_params.get("top_k", "5"))
-        except ValueError:
-            return error_response(
-                400,
-                err_type="invalid_request_error",
-                code="invalid_top_k",
-                message="'top_k' must be an integer.",
-            )
-        namespace = request.query_params.get("namespace")
-        hits = memory_store.search(query=query, top_k=top_k, namespace=namespace)
-        return attach_rate_headers(
-            request, JSONResponse({"status": "ok", "count": len(hits), "hits": hits})
-        )
+        return await _memory_search_get_impl(request, config=config, limit_request=limit_request, memory_store=memory_store, attach_rate_headers=attach_rate_headers)
 
     @app.exception_handler(ProviderChainExhausted)
     async def chain_exhausted_handler(request: Request, exc: ProviderChainExhausted) -> JSONResponse:

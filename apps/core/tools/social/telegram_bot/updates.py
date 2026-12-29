@@ -18,129 +18,128 @@ from core.monitoring.logging_config import logger
 class UpdatesMixin:
     """Update-dispatch mixin for :class:`TelegramBotHandler`."""
 
-    async def handle_update(self, update: dict[str, Any]) -> None:
-        """Process a Telegram update payload (from webhook or polling)."""
-        # 1. Handle Inline Callback Queries
-        callback_query = update.get("callback_query")
-        if callback_query:
-            callback_id = callback_query["id"]
-            data = callback_query.get("data", "")
-            chat_id = callback_query.get("message", {}).get("chat", {}).get("id")
-            # বাংলা মন্তব্য (P-B): admin গেটে chat_id নয় — পাঠকের from.id authoritative
-            sender_id = callback_query.get("from", {}).get("id")
-            await self.answer_callback_query(callback_id)
+    async def _handle_callback_query(self, callback_query):
+        """Inline-button callback dispatch (extracted from handle_update)."""
+        callback_id = callback_query["id"]
+        data = callback_query.get("data", "")
+        chat_id = callback_query.get("message", {}).get("chat", {}).get("id")
+        # বাংলা মন্তব্য (P-B): admin গেটে chat_id নয় — পাঠকের from.id authoritative
+        sender_id = callback_query.get("from", {}).get("id")
+        await self.answer_callback_query(callback_id)
 
-            if chat_id and data:
-                # ── User & Common Callbacks ───────────────────────────
-                if data == "cmd_build":
-                    await self._handle_latest_build(chat_id)
-                elif data == "quick_actions_menu":
-                    await self._handle_quick_actions(chat_id)
-                elif data == "quick_telemetry":
-                    await self._handle_telemetry(chat_id)
-                elif data == "quick_self_healer":
-                    await self._handle_quick_self_healer(chat_id)
-                elif data == "quick_evolve":
-                    await self._handle_quick_evolve(chat_id)
-                elif data == "quick_audit":
-                    await self._handle_quick_audit(chat_id)
-                elif data == "quick_kb":
-                    await self._handle_quick_kb(chat_id)
-                elif data == "session_menu":
-                    await self._handle_session_menu(chat_id)
-                elif data.startswith("session_switch_"):
-                    sid = data.replace("session_switch_", "")
-                    await self.send_message(
-                        chat_id,
-                        f"🔄 <b>Session Switched:</b> Context active on <code>{sid}</code>.",
-                    )
-                elif data == "session_new":
-                    await self.send_message(
-                        chat_id,
-                        "✨ <b>New Conversation Session Created!</b>\nSend any message to start a fresh thread.",
-                    )
-                elif data == "user_studio_info":
-                    await self._handle_user_studio_info(chat_id)
-                elif data == "user_desktop_info":
-                    await self._handle_user_desktop_info(chat_id)
-                elif data == "user_vscode_info":
-                    await self._handle_user_vscode_info(chat_id)
-                elif data == "user_skills_info":
-                    await self._handle_user_skills_info(chat_id)
-                elif data in ("user_guide_info", "user_chat_guide"):
-                    await self._handle_user_guide_info(chat_id)
-                elif data == "user_main_menu":
-                    await self.send_message(
-                        chat_id,
-                        "🤖 <b>SupremeAI 2.0 | User Studio & Dashboard</b>\n\nনিচের অপশনগুলো থেকে আপনার প্রয়োজনীয় সার্ভিস বেছে নিন:",
-                        reply_markup=self._user_keyboard(),
-                    )
-                elif data == "user_apk_info":
-                    apk_text = (
-                        "📱 <b>SupremeAI Mobile Client (.apk)</b>\n\n"
-                        "Android APK ফাইলটি আমাদের স্বয়ংক্রিয় ক্লাউড বিল্ড পাইপলাইনে রয়েছে।\n"
-                        "রিলিজ প্রস্তুত হওয়া মাত্রই গিটহাব এবং এই বটে ডাউনলোড লিংক উপলব্ধ হবে!\n\n"
-                        "🌐 <i>বর্তমানে মোবাইল ব্রাউজারে ব্যবহার করুন:</i> <a href='{settings.frontend_url}'>SupremeAI Web Studio</a>"
-                    )
-                    keyboard = {
-                        "inline_keyboard": [
-                            [
-                                {
-                                    "text": "✨ Open Studio (Mini App)",
-                                    "web_app": {"url": settings.frontend_url},
-                                }
-                            ],
-                            [{"text": "🔙 User Dashboard", "callback_data": "user_main_menu"}],
-                        ]
-                    }
-                    await self.send_message(chat_id, apk_text, reply_markup=keyboard)
-                elif data == "cmd_help":
-                    await self.send_message(
-                        chat_id,
-                        self.COMMANDS["/help"],
-                        reply_markup=self._quick_actions_keyboard(chat_id, sender_id),
-                    )
+        if chat_id and data:
+            # ── User & Common Callbacks ───────────────────────────
+            if data == "cmd_build":
+                await self._handle_latest_build(chat_id)
+            elif data == "quick_actions_menu":
+                await self._handle_quick_actions(chat_id)
+            elif data == "quick_telemetry":
+                await self._handle_telemetry(chat_id)
+            elif data == "quick_self_healer":
+                await self._handle_quick_self_healer(chat_id)
+            elif data == "quick_evolve":
+                await self._handle_quick_evolve(chat_id)
+            elif data == "quick_audit":
+                await self._handle_quick_audit(chat_id)
+            elif data == "quick_kb":
+                await self._handle_quick_kb(chat_id)
+            elif data == "session_menu":
+                await self._handle_session_menu(chat_id)
+            elif data.startswith("session_switch_"):
+                sid = data.replace("session_switch_", "")
+                await self.send_message(
+                    chat_id,
+                    f"🔄 <b>Session Switched:</b> Context active on <code>{sid}</code>.",
+                )
+            elif data == "session_new":
+                await self.send_message(
+                    chat_id,
+                    "✨ <b>New Conversation Session Created!</b>\nSend any message to start a fresh thread.",
+                )
+            elif data == "user_studio_info":
+                await self._handle_user_studio_info(chat_id)
+            elif data == "user_desktop_info":
+                await self._handle_user_desktop_info(chat_id)
+            elif data == "user_vscode_info":
+                await self._handle_user_vscode_info(chat_id)
+            elif data == "user_skills_info":
+                await self._handle_user_skills_info(chat_id)
+            elif data in ("user_guide_info", "user_chat_guide"):
+                await self._handle_user_guide_info(chat_id)
+            elif data == "user_main_menu":
+                await self.send_message(
+                    chat_id,
+                    "🤖 <b>SupremeAI 2.0 | User Studio & Dashboard</b>\n\nনিচের অপশনগুলো থেকে আপনার প্রয়োজনীয় সার্ভিস বেছে নিন:",
+                    reply_markup=self._user_keyboard(),
+                )
+            elif data == "user_apk_info":
+                apk_text = (
+                    "📱 <b>SupremeAI Mobile Client (.apk)</b>\n\n"
+                    "Android APK ফাইলটি আমাদের স্বয়ংক্রিয় ক্লাউড বিল্ড পাইপলাইনে রয়েছে।\n"
+                    "রিলিজ প্রস্তুত হওয়া মাত্রই গিটহাব এবং এই বটে ডাউনলোড লিংক উপলব্ধ হবে!\n\n"
+                    "🌐 <i>বর্তমানে মোবাইল ব্রাউজারে ব্যবহার করুন:</i> <a href='{settings.frontend_url}'>SupremeAI Web Studio</a>"
+                )
+                keyboard = {
+                    "inline_keyboard": [
+                        [
+                            {
+                                "text": "✨ Open Studio (Mini App)",
+                                "web_app": {"url": settings.frontend_url},
+                            }
+                        ],
+                        [{"text": "🔙 User Dashboard", "callback_data": "user_main_menu"}],
+                    ]
+                }
+                await self.send_message(chat_id, apk_text, reply_markup=keyboard)
+            elif data == "cmd_help":
+                await self.send_message(
+                    chat_id,
+                    self.COMMANDS["/help"],
+                    reply_markup=self._quick_actions_keyboard(chat_id, sender_id),
+                )
 
-                # ── Admin Dashboard Callbacks ─────────────────────────
-                elif data.startswith("admin_") or data in ("cmd_status", "cmd_backup", "cmd_rules"):
-                    if not self.is_admin(chat_id, sender_id):
+            # ── Admin Dashboard Callbacks ─────────────────────────
+            elif data.startswith("admin_") or data in ("cmd_status", "cmd_backup", "cmd_rules"):
+                if not self.is_admin(chat_id, sender_id):
+                    await self.send_message(
+                        chat_id,
+                        "🔒 <i>This operation is restricted to SupremeAI Administrators.</i>",
+                    )
+                else:
+                    if data in ("admin_cluster", "cmd_status"):
+                        await self._handle_status(chat_id)
+                    elif data in ("admin_vault", "cmd_backup"):
+                        await self._handle_admin_vault_menu(chat_id)
+                    elif data == "admin_vault_now":
+                        await self._handle_backup_now(chat_id)
+                    elif data == "admin_brain":
+                        await self._handle_admin_brain(chat_id)
+                    elif data == "admin_devops":
+                        await self._handle_admin_devops(chat_id)
+                    elif data == "admin_security":
+                        await self._handle_admin_security(chat_id)
+                    elif data == "admin_mcp_clients":
+                        await self._handle_mcp_clients(chat_id, sender_id)
+                    elif data in ("admin_rules", "cmd_rules"):
+                        await self._handle_admin_rules(chat_id)
+                    elif data.startswith("mcp_approve_"):
+                        await self._handle_mcp_action(chat_id, data, "approve", sender_id)
+                    elif data.startswith("mcp_role_"):
+                        await self._handle_mcp_action(chat_id, data, "role", sender_id)
+                    elif data == "admin_main_menu":
                         await self.send_message(
                             chat_id,
-                            "🔒 <i>This operation is restricted to SupremeAI Administrators.</i>",
+                            "🔱 <b>SupremeAI 2.0 | Admin Command Center</b>\n\nপ্রধান অ্যাডমিন মেনু থেকে একটি অপশন বেছে নিন:",
+                            reply_markup=self._admin_keyboard(),
                         )
-                    else:
-                        if data in ("admin_cluster", "cmd_status"):
-                            await self._handle_status(chat_id)
-                        elif data in ("admin_vault", "cmd_backup"):
-                            await self._handle_admin_vault_menu(chat_id)
-                        elif data == "admin_vault_now":
-                            await self._handle_backup_now(chat_id)
-                        elif data == "admin_brain":
-                            await self._handle_admin_brain(chat_id)
-                        elif data == "admin_devops":
-                            await self._handle_admin_devops(chat_id)
-                        elif data == "admin_security":
-                            await self._handle_admin_security(chat_id)
-                        elif data == "admin_mcp_clients":
-                            await self._handle_mcp_clients(chat_id, sender_id)
-                        elif data in ("admin_rules", "cmd_rules"):
-                            await self._handle_admin_rules(chat_id)
-                        elif data.startswith("mcp_approve_"):
-                            await self._handle_mcp_action(chat_id, data, "approve", sender_id)
-                        elif data.startswith("mcp_role_"):
-                            await self._handle_mcp_action(chat_id, data, "role", sender_id)
-                        elif data == "admin_main_menu":
-                            await self.send_message(
-                                chat_id,
-                                "🔱 <b>SupremeAI 2.0 | Admin Command Center</b>\n\nপ্রধান অ্যাডমিন মেনু থেকে একটি অপশন বেছে নিন:",
-                                reply_markup=self._admin_keyboard(),
-                            )
-            return
+        return
 
+    def _parse_message_fields(self, update):
+        """Direct-message field extraction (extracted from handle_update)."""
         # 2. Handle Direct Messages
         message = update.get("message")
         if not message:
-            return
+            return None
 
         chat_id = message["chat"]["id"]
         text: str = message.get("text", "").strip()
@@ -148,6 +147,10 @@ class UpdatesMixin:
         username: str = message["from"].get("username", user_id)
 
         logger.info(f"Telegram message from @{username} ({user_id}): '{text}'")
+        return message, chat_id, text, user_id, username
+
+    async def _check_message_security(self, chat_id, text, user_id, username, command):
+        """Injection / TOTP-verify / critical-action gates (extracted)."""
 
         from tools.social.telegram_security import security_guard
 
@@ -163,8 +166,7 @@ class UpdatesMixin:
                 "আপনার বার্তায় প্রম্পট ইঞ্জেকশন বা সিকিউরিটি বাইপাস প্যাটার্ন শনাক্ত হয়েছে।\n"
                 "সুপ্রিমএআই-এর সাংবিধানিক নিরাপত্তা নীতি অনুসারে এই রিকোয়েস্টটি বাতিল করা হলো।",
             )
-            return
-
+            return True
         # ── Step B: TOTP 2FA Verification Flow ────────────────────────
         command = text.split(maxsplit=1)[0].lower() if text.startswith("/") else None
         is_verify_cmd = command in ("/verify", "/auth", "/totp", "/otp")
@@ -180,7 +182,7 @@ class UpdatesMixin:
             await self.send_message(chat_id, msg)
             if ok and challenge:
                 await self._execute_authorized_critical_action(chat_id, challenge)
-            return
+            return True
 
         # ── Step C: Critical / Destructive Instruction Interceptor ────
         is_crit, action_type, action_desc = security_guard.detect_critical_action(text)
@@ -190,7 +192,7 @@ class UpdatesMixin:
                     chat_id,
                     "🔒 <b>Access Denied:</b> This destructive/privileged system instruction is restricted to System Administrators.",
                 )
-                return
+                return True
 
             chal_id = security_guard.create_challenge(chat_id, action_type, action_desc, text)
             crit_msg = (
@@ -204,8 +206,11 @@ class UpdatesMixin:
                 "👉 <code>/verify 123456</code> অথবা সরাসরি ৬ ডিজিট রিপ্লাই করুন।"
             )
             await self.send_message(chat_id, crit_msg)
-            return
+            return True
+        return False
 
+    async def _dispatch_telegram_command(self, message, chat_id, text, user_id, command):
+        """Slash-command dispatch (extracted from handle_update)."""
         # ── Step D: Standard Command Handling ─────────────────────────
         if command:
             if command in ("/start", "/help"):
@@ -235,7 +240,7 @@ class UpdatesMixin:
                     await self.send_message(
                         chat_id, user_welcome, reply_markup=self._user_keyboard()
                     )
-                return
+                return True
 
             if command in ("/app", "/studio"):
                 await self.send_message(
@@ -252,11 +257,11 @@ class UpdatesMixin:
                         ]
                     },
                 )
-                return
+                return True
 
         if command == "/link":
             await self._handle_link_command(chat_id, user_id, message, text)
-            return
+            return True
 
         if command == "/mcp_clients":
             if not self.is_admin(chat_id, user_id):
@@ -265,7 +270,7 @@ class UpdatesMixin:
                 await self._handle_mcp_clients(chat_id, user_id)
         if command == "/telemetry":
             await self._handle_telemetry(chat_id)
-            return
+            return True
 
         if command == "/abort":
             # বাংলা (M18 P-I): রান-ক্যান্সেলেশন বিপজ্জনক অপারেশন — admin-only
@@ -274,51 +279,51 @@ class UpdatesMixin:
                 await self.send_message(chat_id, "🔒 <i>Admin operation restricted.</i>")
             else:
                 await self._handle_abort(chat_id, text[len("/abort") :].strip())
-            return
+            return True
 
         if command == "/quick":
             await self._handle_quick_actions(chat_id)
-            return
+            return True
 
         if command in ("/kb", "/docs"):
             query = text[len(command) :].strip()
             await self._handle_kb_search(chat_id, query)
-            return
+            return True
 
         if command == "/session":
             await self._handle_session_menu(chat_id)
-            return
+            return True
 
         if command in ("/status", "/sys_status"):
             if not self.is_admin(chat_id, user_id):
                 await self.send_message(chat_id, "🔒 <i>Admin operation restricted.</i>")
             else:
                 await self._handle_status(chat_id)
-            return
+            return True
 
         if command == "/ai_list":
             await self._handle_ai_list(chat_id)
-            return
+            return True
 
         if command == "/ai_surfaces":
             await self._handle_ai_surfaces(chat_id)
-            return
+            return True
 
         if command == "/ai_assign":
             args = text.split()[1:] if text.split()[1:] else []
             await self._handle_ai_assign(chat_id, args, user_id)
-            return
+            return True
 
         if command == "/backup_now":
             if not self.is_admin(chat_id, user_id):
                 await self.send_message(chat_id, "🔒 <i>Admin operation restricted.</i>")
             else:
                 await self._handle_backup_now(chat_id)
-            return
+            return True
 
         if command == "/latest_build":
             await self._handle_latest_build(chat_id)
-            return
+            return True
 
         reply = self.COMMANDS.get(command)
         if reply:
@@ -326,6 +331,25 @@ class UpdatesMixin:
                 await self.send_message(chat_id, "🔒 <i>Admin operation restricted.</i>")
             else:
                 await self.send_message(chat_id, reply)
+            return True
+        return False
+
+    async def handle_update(self, update: dict[str, Any]) -> None:
+        """Process a Telegram update payload (from webhook or polling)."""
+        # 1. Handle Inline Callback Queries
+        callback_query = update.get("callback_query")
+        if callback_query:
+            await self._handle_callback_query(callback_query=callback_query)
+            return
+
+        _parsed = self._parse_message_fields(update)
+        if _parsed is None:
+            return
+        message, chat_id, text, user_id, username = _parsed
+        command = text.split(maxsplit=1)[0].lower() if text.startswith("/") else None
+        if await self._check_message_security(chat_id=chat_id, text=text, user_id=user_id, username=username, command=command):
+            return
+        if await self._dispatch_telegram_command(message=message, chat_id=chat_id, text=text, user_id=user_id, command=command):
             return
 
         # ── Step E: AI Conversational Engine ──────────────────────────

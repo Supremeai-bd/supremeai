@@ -198,100 +198,73 @@ def _apply_token_juice(messages_payload: list[dict[str, Any]]) -> list[dict[str,
     return messages_payload
 
 
+def _resolve_inference_attribution(
+    prompt: Any,
+    messages: Any,
+    task_type: str,
+    stream: bool,
+    tenant_id: str | None,
+    tier: str | None,
+    context: InferenceContext | None,
+    kwargs: dict[str, Any],
+) -> tuple[Any, Any, str, bool, str | None, str | None, InferenceContext | None]:
+    """Legacy user_id kwarg + InferenceContext normalization (extracted from acompletion)."""
+    context = context_from_legacy_user_id(
+        kwargs.pop("user_id", None), context, tenant_id, task_type, stream, tier
+    )
+
+    # বাংলা মন্তব্য: context এলে সেটিই একক-সত্যের উৎস — attribution-যাচাই
+    # ব্যর্থ হলে fail-closed লাউড এরর (নীরব অজানা-টেন্যান্ট খরচ নিষিদ্ধ)।
+    if context is not None:
+        attribution_errors = context.validate_attribution()
+        if attribution_errors:
+            raise GatewayError(
+                f"InferenceContext attribution contract violation: {attribution_errors}"
+            )
+        # Issue #685 (Domain 15): propagate the request correlation id into
+        # the inference context via the EXISTING context hook — no new
+        # provider-SDK params. When the serving route did not set one,
+        # default to the id the tracing middleware established
+        # (X-Request-ID / X-Correlation-ID), so the gateway's
+        # ``to_log_fields()`` telemetry line and durable learning events
+        # carry the same id as the API request logs.
+        if context.correlation_id is None:
+            from core.monitoring.http_request_context import get_correlation_id
+
+            _corr_id = get_correlation_id()
+            if _corr_id:
+                context = replace(context, correlation_id=_corr_id)
+        if context.prompt is not None:
+            prompt = context.prompt
+        elif context.messages is not None:
+            messages = list(context.messages)
+            if prompt is None:
+                prompt = messages
+        task_type = context.task_type
+        stream = context.stream
+        if context.tenant_id and context.tenant_id != "anonymous":
+            tenant_id = context.tenant_id
+        if context.tier:
+            tier = context.tier
+        logger.info(f"[LLMGateway] inference-context: {context.to_log_fields()}")
+
+    if messages is not None and prompt is None:
+        prompt = messages
+    return prompt, messages, task_type, stream, tenant_id, tier, context
+
+
 class CompletionMixin:
     """Main completion method for LLMGateway (verbatim move)."""
 
-    @with_error_bus("acompletion")
-
-    async def acompletion(
+    async def _select_chain_model(
         self,
-        prompt: str | list[dict[str, Any]] | None = None,
-        messages: list[dict[str, Any]] | None = None,
-        task_type: str = "general",
-        stream: bool = False,
-        timeout: float = 12.0,
-        model: str | None = None,
-        provider: str | None = None,
-        tenant_id: str | None = None,
-        tier: str | None = None,
-        context: InferenceContext | None = None,
-        **kwargs,
-    ) -> Any:
-        """বাংলা মন্তব্ব: Main async completion interface।
-
-        M03 P0-পূর্ণাংশ: serving route-গুলো ``context=InferenceContext(...)``
-        বাধ্যতামূলকভাবে পাস করে (ops/ci/check_gateway_context.py ratchet) —
-        টেন্যান্ট/টাস্ক/টিয়ার/ট্রেস অ্যাট্রিবিউশন এখন এক-কাঠামোয় আসে, ফলে
-        CostGuard-বাইপাসড অদৃশ্য-খরচ পথ কাঠামোগতভাবে বন্ধ।
-        """
-        import asyncio
-
-        self._ensure_litellm_ready()
-
-        # বাংলা মন্তব্য (#2163): swarm skill/role-গুলো `user_id=` kwarg পাঠায় — আগে
-        # এটা **kwargs হয়ে provider adapter-এ চলে যেত আর CostGuard-এ কোনো tenant
-        # বাঁধা হত না (অদৃশ্য খরচ)। এখন kwarg সরিয়ে tenant-aware InferenceContext
-        # বানাই, যাতে নিচের একই attribution + pre-flight budget পথ চলে।
-        context = context_from_legacy_user_id(
-            kwargs.pop("user_id", None), context, tenant_id, task_type, stream, tier
-        )
-
-        # বাংলা মন্তব্য: context এলে সেটিই একক-সত্যের উৎস — attribution-যাচাই
-        # ব্যর্থ হলে fail-closed লাউড এরর (নীরব অজানা-টেন্যান্ট খরচ নিষিদ্ধ)।
-        if context is not None:
-            attribution_errors = context.validate_attribution()
-            if attribution_errors:
-                raise GatewayError(
-                    f"InferenceContext attribution contract violation: {attribution_errors}"
-                )
-            # Issue #685 (Domain 15): propagate the request correlation id into
-            # the inference context via the EXISTING context hook — no new
-            # provider-SDK params. When the serving route did not set one,
-            # default to the id the tracing middleware established
-            # (X-Request-ID / X-Correlation-ID), so the gateway's
-            # ``to_log_fields()`` telemetry line and durable learning events
-            # carry the same id as the API request logs.
-            if context.correlation_id is None:
-                from core.monitoring.http_request_context import get_correlation_id
-
-                _corr_id = get_correlation_id()
-                if _corr_id:
-                    context = replace(context, correlation_id=_corr_id)
-            if context.prompt is not None:
-                prompt = context.prompt
-            elif context.messages is not None:
-                messages = list(context.messages)
-                if prompt is None:
-                    prompt = messages
-            task_type = context.task_type
-            stream = context.stream
-            if context.tenant_id and context.tenant_id != "anonymous":
-                tenant_id = context.tenant_id
-            if context.tier:
-                tier = context.tier
-            logger.info(f"[LLMGateway] inference-context: {context.to_log_fields()}")
-
-        if messages is not None and prompt is None:
-            prompt = messages
-
-        prompt_text = normalize_prompt(prompt)
-
-        await _preflight_budget_check(tenant_id, prompt_text)
-
-        tier0_result = await _tier0_deterministic_result(prompt_text, task_type)
-        if tier0_result is not None:
-            return tier0_result
-
-        # বাংলা মন্তব্য: SemanticCache হট-পাথ চেক — নন-স্ট্রিমিং কলে হিট হলে LLM কল বাইপাস (০ খরচ)।
-        _sem_hit = await maybe_semantic_cache_lookup(
-            prompt_text=prompt_text,
-            task_type=task_type,
-            tenant_id=tenant_id,
-            stream=stream,
-        )
-        if _sem_hit is not None:
-            return _sem_hit
-
+        model: str | None,
+        prompt_text: str,
+        task_type: str,
+        tenant_id: str | None,
+        tier: str | None,
+    ) -> str | None:
+        """Optimizer selection + budget-aware downgrade (extracted from acompletion)."""
         # Use performance optimizer to select best model if not specified
         if not model:
             model = await self.performance_optimizer.optimize_model_selection(
@@ -310,39 +283,16 @@ class CompletionMixin:
                 )
             except Exception as downgrade_err:
                 logger.warning(f"[BudgetRouter] downgrade check skipped: {downgrade_err}")
+        return model
 
-        call_chain = self._build_call_chain(model, provider, task_type)
-
-        _append_exploration_candidate(call_chain)
-
-        if isinstance(prompt, list):
-            messages_payload = prompt
-        else:
-            messages_payload = [{"role": "user", "content": prompt}]
-
-        # Apply OmniRoute Caveman-lite compression to save tokens
-        messages_payload = compress_prompt_messages(messages_payload)
-
-        messages_payload = _apply_token_juice(messages_payload)
-
-        if stream:
-            # M16 P-A: streaming-এও একই accounting অর্থবোধ — tenant/tier context
-            # generator-এ পাঠানো হচ্ছে যেন stream শেষে বাস্তব usage থেকে খরচ
-            # meter হয় (non-streaming-এর সাথে parity)।
-            return self._stream_completion(
-                messages_payload,
-                call_chain,
-                timeout,
-                tenant_id=tenant_id,
-                tier=tier,
-                task_type=task_type,
-            )
-
-        # Do not coalesce private inference: an attribution context alone
-        # cannot prove the same verified owner, session, or BYOK credential.
-        last_exception: Exception | None = None
-        mode = kwargs.pop("mode", getattr(self, "mode", InferenceExecutionMode.AUTO))
-
+    async def _try_local_execution(
+        self,
+        mode: InferenceExecutionMode,
+        messages_payload: list[dict[str, Any]],
+        timeout: float,
+        kwargs: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """LOCAL/AUTO local-adapter attempt; result dict or None to fall through."""
         if mode in (InferenceExecutionMode.LOCAL, InferenceExecutionMode.AUTO):
             if self.local_adapter is not None and await self.local_adapter.health_check():
                 local_model = kwargs.pop("local_model", "llama3.2")
@@ -367,24 +317,30 @@ class CompletionMixin:
                         raise e
             elif mode == InferenceExecutionMode.LOCAL:
                 raise RuntimeError("Local execution requested but Ollama is not healthy.")
+        return None
 
-        # Sprint 3: pre-call token estimate so actual-vs-estimated can be
-        # calibrated per provider/model (bounded EMA, see core.learning.calibration).
-        _estimated_tokens: int | None = None
-        try:
-            from core.llm.prompt_utils import estimate_tokens as _estimate_tokens
+    async def _run_completion_chain(
+        self,
+        *,
+        call_chain: list[str],
+        messages_payload: list[dict[str, Any]],
+        timeout: float,
+        kwargs: dict[str, Any],
+        context: InferenceContext | None,
+        tenant_id: str | None,
+        tier: str | None,
+        task_type: str,
+        session_id: str,
+        prompt_text: str,
+        stream: bool,
+        _byok_api_key: str | None,
+        _lane: str,
+        _estimated_tokens: int | None,
+    ) -> Any:
+        """Provider fallback loop + exhaustion tail (extracted verbatim)."""
+        import asyncio
 
-            _estimated_tokens = int(_estimate_tokens(prompt_text))
-        except Exception:
-            _estimated_tokens = None
-
-        # FIX (P2, review 2026-09-12): pop BYOK key once, BEFORE the chain loop,
-        # so every fallback attempt can reuse the caller's custom key.
-        _byok_api_key = kwargs.pop("api_key", None)
-        # #2596 E4: lane পপ — "train" মানে পুরো call train-lane key/budget-এ,
-        # serving pool-এ কখনো fallback নেই (train_lane.py সৎ deny দেয়)।
-        _lane = str(kwargs.pop("lane", "serving") or "serving").strip() or "serving"
-        session_id = kwargs.pop("session_id", "") or str(tenant_id or "")
+        last_exception: Exception | None = None
 
         for _chain_index, current_model in enumerate(call_chain):
             # FINAL-TEST FIX (2026-09-13): skip models verified retired at
@@ -666,3 +622,129 @@ class CompletionMixin:
         )
         raise final_exception
 
+
+    @with_error_bus("acompletion")
+
+    async def acompletion(
+        self,
+        prompt: str | list[dict[str, Any]] | None = None,
+        messages: list[dict[str, Any]] | None = None,
+        task_type: str = "general",
+        stream: bool = False,
+        timeout: float = 12.0,
+        model: str | None = None,
+        provider: str | None = None,
+        tenant_id: str | None = None,
+        tier: str | None = None,
+        context: InferenceContext | None = None,
+        **kwargs,
+    ) -> Any:
+        """বাংলা মন্তব্ব: Main async completion interface।
+
+        M03 P0-পূর্ণাংশ: serving route-গুলো ``context=InferenceContext(...)``
+        বাধ্যতামূলকভাবে পাস করে (ops/ci/check_gateway_context.py ratchet) —
+        টেন্যান্ট/টাস্ক/টিয়ার/ট্রেস অ্যাট্রিবিউশন এখন এক-কাঠামোয় আসে, ফলে
+        CostGuard-বাইপাসড অদৃশ্য-খরচ পথ কাঠামোগতভাবে বন্ধ।
+        """
+        import asyncio
+
+        self._ensure_litellm_ready()
+
+        # বাংলা মন্তব্য (#2163): swarm skill/role-গুলো `user_id=` kwarg পাঠায় — আগে
+        # এটা **kwargs হয়ে provider adapter-এ চলে যেত আর CostGuard-এ কোনো tenant
+        # বাঁধা হত না (অদৃশ্য খরচ)। এখন kwarg সরিয়ে tenant-aware InferenceContext
+        # বানাই, যাতে নিচের একই attribution + pre-flight budget পথ চলে।
+        (prompt, messages, task_type, stream, tenant_id, tier, context) = (
+            _resolve_inference_attribution(
+                prompt, messages, task_type, stream, tenant_id, tier, context, kwargs
+            )
+        )
+
+        prompt_text = normalize_prompt(prompt)
+
+        await _preflight_budget_check(tenant_id, prompt_text)
+
+        tier0_result = await _tier0_deterministic_result(prompt_text, task_type)
+        if tier0_result is not None:
+            return tier0_result
+
+        # বাংলা মন্তব্য: SemanticCache হট-পাথ চেক — নন-স্ট্রিমিং কলে হিট হলে LLM কল বাইপাস (০ খরচ)।
+        _sem_hit = await maybe_semantic_cache_lookup(
+            prompt_text=prompt_text,
+            task_type=task_type,
+            tenant_id=tenant_id,
+            stream=stream,
+        )
+        if _sem_hit is not None:
+            return _sem_hit
+
+        model = await self._select_chain_model(model, prompt_text, task_type, tenant_id, tier)
+
+        call_chain = self._build_call_chain(model, provider, task_type)
+
+        _append_exploration_candidate(call_chain)
+
+        if isinstance(prompt, list):
+            messages_payload = prompt
+        else:
+            messages_payload = [{"role": "user", "content": prompt}]
+
+        # Apply OmniRoute Caveman-lite compression to save tokens
+        messages_payload = compress_prompt_messages(messages_payload)
+
+        messages_payload = _apply_token_juice(messages_payload)
+
+        if stream:
+            # M16 P-A: streaming-এও একই accounting অর্থবোধ — tenant/tier context
+            # generator-এ পাঠানো হচ্ছে যেন stream শেষে বাস্তব usage থেকে খরচ
+            # meter হয় (non-streaming-এর সাথে parity)।
+            return self._stream_completion(
+                messages_payload,
+                call_chain,
+                timeout,
+                tenant_id=tenant_id,
+                tier=tier,
+                task_type=task_type,
+            )
+
+        # Do not coalesce private inference: an attribution context alone
+        # cannot prove the same verified owner, session, or BYOK credential.
+        mode = kwargs.pop("mode", getattr(self, "mode", InferenceExecutionMode.AUTO))
+        local_result = await self._try_local_execution(mode, messages_payload, timeout, kwargs)
+        if local_result is not None:
+            return local_result
+
+        # Sprint 3: pre-call token estimate so actual-vs-estimated can be
+        # calibrated per provider/model (bounded EMA, see core.learning.calibration).
+        _estimated_tokens: int | None = None
+        try:
+            from core.llm.prompt_utils import estimate_tokens as _estimate_tokens
+
+            _estimated_tokens = int(_estimate_tokens(prompt_text))
+        except Exception:
+            _estimated_tokens = None
+
+        # FIX (P2, review 2026-09-12): pop BYOK key once, BEFORE the chain loop,
+        # so every fallback attempt can reuse the caller's custom key.
+        _byok_api_key = kwargs.pop("api_key", None)
+        # #2596 E4: lane পপ — "train" মানে পুরো call train-lane key/budget-এ,
+        # serving pool-এ কখনো fallback নেই (train_lane.py সৎ deny দেয়)।
+        _lane = str(kwargs.pop("lane", "serving") or "serving").strip() or "serving"
+        session_id = kwargs.pop("session_id", "") or str(tenant_id or "")
+
+        return await self._run_completion_chain(
+            call_chain=call_chain,
+            messages_payload=messages_payload,
+            timeout=timeout,
+            kwargs=kwargs,
+            context=context,
+            tenant_id=tenant_id,
+            tier=tier,
+            task_type=task_type,
+            session_id=session_id,
+            prompt_text=prompt_text,
+            stream=stream,
+            _byok_api_key=_byok_api_key,
+            _lane=_lane,
+            _estimated_tokens=_estimated_tokens,
+        )
