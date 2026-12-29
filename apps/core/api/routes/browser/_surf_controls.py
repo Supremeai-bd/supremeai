@@ -11,10 +11,9 @@ with 422 at the validation layer instead of being swallowed.
 
 from typing import Any
 
+from core.api.routes.admin_dashboard import require_admin_token
 from fastapi import Depends
 from pydantic import BaseModel, ConfigDict
-
-from core.api.routes.admin_dashboard import require_admin_token
 
 from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
 
