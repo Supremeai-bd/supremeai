@@ -14,7 +14,7 @@ def _bootstrap():
 
 _bootstrap()
 
-from core.admin_god import AdminGodLayer
+from core.admin.god import AdminGodLayer  # বাংলা (D2 hard-cut 2026-12-30): ডেড admin_god.py কাটা হল — live SSOT
 from core.universal_rules import UniversalRulesEngine
 
 from brain.langgraph_agent import SupremeOrchestrator
@@ -43,7 +43,7 @@ def test_orchestrator_admin_blocking():
     rules_engine = UniversalRulesEngine()
     rules_engine.rules["image_generation"]["max_cost_per_image"] = 0.01
 
-    admin_god = AdminGodLayer(rules_engine)
+    admin_god = AdminGodLayer()  # বাংলা: live লেয়ারে rules_engine প্যারাম নেই (নিচের গার্ড-টেস্ট কেবল rules_engine.apply যাচাই করে)
     SupremeOrchestrator(admin_god=admin_god)
 
     context = {"task_type": "image_generation", "cost": 0.05}

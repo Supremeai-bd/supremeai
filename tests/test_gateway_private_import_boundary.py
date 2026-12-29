@@ -40,7 +40,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-GATEWAY_DIR = REPO_ROOT / "gateway"
+# বাংলা মন্তব্য (অডিট 2026-12-30, round-2): #2567 reorg-এর পরে আসল পথ — আগে root-level
+# gateway/ ও core/ খুঁজে ৩টি অ্যাসারশন vacuous-মৃত ছিল ("tree missing")।
+GATEWAY_DIR = REPO_ROOT / "apps" / "gateway"
+CORE_DIR = REPO_ROOT / "apps" / "core"
 PRIVATE_PREFIX = "core._"
 
 
@@ -147,7 +150,7 @@ def test_gateway_never_imports_core_private_modules():
 
 
 def test_core_monitoring_facade_reexports_collector():
-    facade = REPO_ROOT / "core" / "monitoring" / "__init__.py"
+    facade = CORE_DIR / "monitoring" / "__init__.py"
     assert facade.exists(), "core/monitoring/__init__.py facade missing"
     src = facade.read_text(encoding="utf-8", errors="replace")
     tree = ast.parse(src)
@@ -173,16 +176,16 @@ def _find_core_to_gateway_imports(path: Path) -> list[str]:
 
 def test_core_never_imports_gateway_domain():
     """Ensure inner production `core/` modules never import outer `gateway/` transport layer."""
-    core_dir = REPO_ROOT / "core"
+    core_dir = CORE_DIR
     assert core_dir.exists(), "core/ tree missing from worktree"
     out = subprocess.run(
-        ["git", "ls-files", "--", "core/*.py", "core/**/*.py"],
+        ["git", "ls-files", "--", "apps/core/*.py", "apps/core/**/*.py"],  # বাংলা (2026-12-30): #2567 reorg-পরের আসল pathspec,
         cwd=REPO_ROOT, capture_output=True, text=True, timeout=60, check=True,
     )
     files = [
         REPO_ROOT / f
         for f in out.stdout.splitlines()
-        if f.strip() and not f.startswith("core/tests/") and "/tests/" not in f
+        if f.strip() and not f.startswith("apps/core/tests/") and "/tests/" not in f
     ]
     assert len(files) >= 50, f"expected real core tree (>=50 py files), got {len(files)}"
     violations: list[str] = []

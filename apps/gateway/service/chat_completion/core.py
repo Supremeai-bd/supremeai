@@ -663,9 +663,8 @@ async def _execute_chat_completion(
             async def squad_true_stream_generator():
                 acc: list = []
                 pending: list = []  # pre-emit quality-gate buffer (প্রথম yield-এর আগে)
-                started = False
-                completed = False
-                saw_tool_calls = False
+                started, completed, saw_tool_calls = False, False, False
+                tail_n, stream_tail = (_seam('DEGENERATE_STREAM_TAIL_CHARS') or 600), ""  # বাংলা মন্তব্য: O(n·tail_n) রোলিং টেইল বাফার
                 last_stream_err = "Upstream stream failed"
                 # বাংলা (#1129 B): প্রথম specific quota কারণ ধরে রাখা (শেষ generic
                 # error-এ হারায় না) + try-করা provider তালিকা চূড়ান্ত বার্তায়।
@@ -793,6 +792,7 @@ async def _execute_chat_completion(
                                     yield f"data: {json.dumps(chunk_payload)}\n\n"
                                 elif text:
                                     acc.append(text)
+                                    stream_tail = (stream_tail + text)[-tail_n:]
                                     if not started:
                                         # বাংলা মন্তব্য (quality-guard): pre-emit gate —
                                         # প্রথম yield-এর আগেই লুপ ধরা পড়লে এই
@@ -822,10 +822,7 @@ async def _execute_chat_completion(
                                         # বাংলা মন্তব্য (quality-guard): mid-stream
                                         # watchdog — প্রতিটি delta-র পরে tail পরীক্ষা;
                                         # লুপ গঠিত হওয়া মাত্রই আবর্জনার ধারা বন্ধ।
-                                        if (
-                                            _seam('is_degenerate_repetition')
-                                            and _seam('is_degenerate_repetition')("".join(acc), tail_chars=_seam('DEGENERATE_STREAM_TAIL_CHARS'))
-                                        ):
+                                        if _seam('is_degenerate_repetition') and _seam('is_degenerate_repetition')(stream_tail, tail_chars=tail_n):
                                             logger.warning(
                                                 "[stream] Provider %s mid-stream repetition loop detected; stopping the stream.",
                                                 provider,
