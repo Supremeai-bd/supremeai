@@ -4,17 +4,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-
-
-def _run(script: str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, str(ROOT / "ops/ci" / script), *args],
-        cwd=str(ROOT), capture_output=True, text=True, timeout=300)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_json_contract_tier2 import ROOT, _run  # noqa: E402
 
 
 def test_advisory_fast_preflight_json():
