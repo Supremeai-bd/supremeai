@@ -13,10 +13,11 @@ No method here performs I/O at import time; `close()` is idempotent.
 
 from __future__ import annotations
 
+import logging
+
 from typing_extensions import Self
 
 from .config import BrowserProfile, get_profile
-import logging
 
 logger = logging.getLogger(__name__)
 
