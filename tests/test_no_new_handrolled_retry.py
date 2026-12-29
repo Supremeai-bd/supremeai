@@ -57,7 +57,7 @@ def _scan() -> tuple[list[str], list[str]]:
             text = _read_text(p)
             if text is None:
                 continue
-            rel = str(p.relative_to(REPO_ROOT))
+            rel = p.relative_to(REPO_ROOT).as_posix()
             if RE_ATTEMPT.search(text):
                 attempt.append(rel)
             elif RE_WHILE_TRUE.search(text) and RE_SLEEP.search(text):

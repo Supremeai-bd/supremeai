@@ -49,7 +49,7 @@ def test_no_module_declares_anomaly_detector_any_more():
             continue
         for node in ast.walk(tree):
             if isinstance(node, ast.ClassDef) and node.name == "AnomalyDetector":
-                found.append(str(path.relative_to(ROOT)))
+                found.append(path.relative_to(ROOT).as_posix())
     assert found == [], f"AnomalyDetector declared again in {found}"
 
 

@@ -106,7 +106,7 @@ def test_manifest_entrypoint_callables_exist_in_every_candidate() -> None:
     broken: dict[str, list[str]] = {}
     for module, (callable_name, _manifest) in _entrypoints().items():
         lacking = [
-            str(path.relative_to(ROOT))
+            path.relative_to(ROOT).as_posix()
             for path in _module_file_candidates(module)
             if path.is_file() and callable_name not in _top_level_names(path)
         ]
@@ -132,7 +132,7 @@ def test_dynamic_skills_with_http_client_use_ssrf_gate() -> None:
             elif isinstance(node, ast.Attribute):
                 referenced.add(node.attr)
         if imported_roots & _HTTP_CLIENTS and not (referenced & _SSRF_GATE_NAMES):
-            offenders.append(str(path.relative_to(ROOT)))
+            offenders.append(path.relative_to(ROOT).as_posix())
     assert not offenders, (
         "SSRF গেট ছাড়া আউটবাউন্ড HTTP ব্যবহারকারী ডায়নামিক স্কিল: "
         f"{offenders} — `is_safe_url` + resolved-IP যাচাই যোগ করুন"

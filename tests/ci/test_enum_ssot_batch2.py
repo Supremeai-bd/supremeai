@@ -146,7 +146,7 @@ def test_canonical_module_is_the_only_definition_left():
             bases = {ast.unparse(b).split(".")[-1] for b in node.bases}
             if not ({"StrEnum", "IntEnum", "Enum"} & bases):
                 continue
-            declarations.append((node.name, str(path.relative_to(ROOT))))
+            declarations.append((node.name, path.relative_to(ROOT).as_posix()))
     for name in ("RiskLevel", "PolicyDecision"):
         sites = [p for n, p in declarations if n == name]
         assert sites == ["apps/core/contracts/canonical.py"], f"{name} declared at {sites}"

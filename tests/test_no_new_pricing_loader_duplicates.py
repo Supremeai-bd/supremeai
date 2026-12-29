@@ -78,7 +78,7 @@ def test_pricing_env_override_stays_in_ssot():
         if text is None:
             continue
         if RE_ENV_OVERRIDE.search(text):
-            hits.append(str(path.relative_to(REPO_ROOT)))
+            hits.append(path.relative_to(REPO_ROOT).as_posix())
     expected = {SSOT_REL}
     missing = expected - set(hits)
     extra = set(hits) - expected
@@ -101,7 +101,7 @@ def test_pricing_loader_literal_stays_in_ssot():
         if text is None:
             continue
         if RE_LOADER_LITERAL.search(text):
-            hits.append(str(path.relative_to(REPO_ROOT)))
+            hits.append(path.relative_to(REPO_ROOT).as_posix())
     expected = {SSOT_REL}
     missing = expected - set(hits)
     extra = set(hits) - expected
