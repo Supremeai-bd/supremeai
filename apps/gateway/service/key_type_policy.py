@@ -231,7 +231,7 @@ def enforce_model_permission(request: Any, body: dict) -> None:
         # বাংলা (CWE-209 guard #1840): আসল exception শুধু লগে — response body-তে
         # ফিক্সড literal (exception টেক্সট লিক করলে guard লাল করে)।
         logger.warning(
-            "key_type_policy: catalog load failed for typed key %r: %s", key_type, exc
+            "key_type_policy: catalog load failed (%s)", type(exc).__name__
         )
         raise HTTPException(
             status_code=503,
