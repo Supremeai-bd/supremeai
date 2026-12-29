@@ -113,3 +113,22 @@ fixed margin threshold কার্যত কাজ করে না।
   রাখা) — এগুলো REVIEW recall-কে কঠিন করে; তবু সৎ measurement-ই কাম্য।
 - Bootstrap jitter-এর σ (0.18 count / 0.08 ratio) এই dataset-এই tune করা হয়নি —
   বেশি ডেটা হলে per-class jitter cross-validation দিয়ে বাছুন।
+
+## ৭. v13 বাস্তবায়ন (roadmap-এর P1/P2 code items)
+
+- **Panel decontamination (শিপড):** `aggregate()`-এ tie হলে strictest (REVIEW) জেতে —
+  cohere-এর constant-REVIEW ভোট তাই 2-voter panel-এ veto ছিল। মাপা প্রমাণের ভিত্তিতে
+  cohere lane `llm_vendor_pool` থেকে সরানো হয়েছে (direct + catalog `:free` দুটোই বাদ):
+  pure row 67/67 REVIEW, discriminative signal শূন্য। অন্য vendor-সমৃদ্ধ pool-এ ক্ষতি নেই।
+- **Outcome-weighted training — measured negative, deferred:** (label,outcome) disagree
+  row-এ weight 0.5/0.25 দিয়ে দুই protocol-এই **হুবহু একই predictions** (62 train row-তে
+  10 disagree, bootstrap-এর নিচে ডুবে যায়)। ⇒ এখন implement করলে dead complexity;
+  trigger: real train rows ≥500 হলে পুনঃমূল্যায়ন।
+- **Shadow calibration (শিপড):** `brain_shadow_report.summarize()`-এ এখন প্রতি
+  model_version-এ `clear_precision` (tier=clear হলে panel সত্যিই MERGE বলত কিনা) এবং
+  confidence-bin calibration (0–54/55–69/70–84/85–100) — live shadow ডেটায়
+  panel-skip নিরাপত্তা মাপা যাবে।
+- **Trend visibility (শিপড):** refresh workflow এখন gate/CV/calibration সারাংশ job page-এ
+  লেখে; artifact retention 30→90 দিন (মাসিক trend-এর জন্য আগের run ধরে রাখা)।
+- **বাকি (সময়ের কাজ):** মাসিক refresh-এ expanding-CV trend ও shadow clear-precision
+  জমতে দেওয়া; দুটোই ≥0.90 টানা এলে তবেই NB enable (P3)।

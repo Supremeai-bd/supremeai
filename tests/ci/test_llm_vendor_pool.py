@@ -78,6 +78,19 @@ def test_single_vendor_pool_still_escalates_to_a_distinct_model():
     assert len({m for _, m in votes}) == len(votes) >= 2
 
 
+def test_cohere_lane_removed_from_review_pool(monkeypatch):
+    # বাংলা (decontamination): cohere-এর zero-signal REVIEW vote panel label দূষিত করত
+    # (run#8 research) — direct lane নেই, catalog থেকেও cohere vendor বাছা হয় না।
+    assert "cohere" not in vp.EXTRA_FAMILIES
+    assert "cohere" in vp.PANEL_EXCLUDED_VENDORS
+    zero = {"prompt": "0", "completion": "0"}
+    doc = {"data": [
+        {"id": "cohere/command-r-08-2024:free", "pricing": zero, "context_length": 131072},
+        {"id": "meta-llama/llama-3.3-70b-instruct:free", "pricing": zero, "context_length": 131072},
+    ]}
+    assert vp.free_models(doc) == ["meta-llama/llama-3.3-70b-instruct:free"]
+
+
 def test_catalog_keeps_only_proven_free_large_chat_models_one_per_vendor():
     zero = {"prompt": "0", "completion": "0"}
     doc = {"data": [

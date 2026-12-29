@@ -68,6 +68,26 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python3 ops/ci/brain_shadow_report.py --limit 1000 > shadow_report.json || true
+      # বাংলা (v13): gate/CV/calibration সারাংশ job page-এ — মাসিক trend এক ক্লিকে। Advisory।
+      - name: Gate summary on job page
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import json, os
+          lines = ["## Brain Dataset Refresh — gate summary", ""]
+          try:
+              r = json.load(open("brain_pr_triage_report.json", encoding="utf-8"))
+              m = r["metrics"]; cv = r.get("cv") or {}
+              lines.append(f"- agreement **{m['agreement']}** (n_eval={m['n_eval']}, per-class {m.get('per_class_n')})")
+              lines.append(f"- actionable {m.get('actionable_agreement')} · outcome {m.get('outcome_agreement')} · abstain {m['abstain_rate']}")
+              lines.append(f"- cv.stratified agreement {cv.get('stratified', {}).get('agreement')} · cv.expanding agreement {cv.get('expanding', {}).get('agreement')}")
+              lines.append(f"- margin chosen: {r.get('calibration', {}).get('chosen_margin')} · gate passed: **{r['passed']}** {r.get('checks')}")
+          except Exception as exc:
+              lines.append(f"- report unavailable ({type(exc).__name__})")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
       - name: Upload dataset artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -79,14 +99,14 @@ jobs:
             brain_pr_triage_report.json
             shadow_report.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90  # বাংলা (v13): মাসিক trend-এর জন্য আগের run ধরে রাখা
       - name: Upload NB model artifact (only when trainer wrote it)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: brain-pr-triage-model-${{ github.run_id }}
           path: brain_pr_triage_model.json
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 90  # বাংলা (v13): মাসিক trend-এর জন্য আগের run ধরে রাখা
 
   warning-summary:
     name: "Summarize Workflow Warnings"
