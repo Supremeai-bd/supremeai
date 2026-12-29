@@ -7,13 +7,12 @@ This module provides shared error models and a centralized handler.
 
 from __future__ import annotations
 
-from fastapi import HTTPException, Request
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
-
 from core.errors.error_bus import with_error_bus
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
+from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 
 class APIErrorDetail(BaseModel):
