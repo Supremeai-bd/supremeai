@@ -63,7 +63,7 @@ class PrecognitiveWatcher:
                         suggested_action="Invoke build_circle_registry() during startup lifespan.",
                     )
                 )
-        except Exception as exc:  # noqa: BLE001 — এক প্রোবের ব্যর্থতা পুরো sweep মারবে না
+        except Exception as exc:
             import logging
 
             logging.getLogger(__name__).warning("precognitive probe circle_registry failed: %s", exc)
@@ -94,7 +94,7 @@ class PrecognitiveWatcher:
                         suggested_action="Check dead-letter consumer health before it turns critical.",
                     )
                 )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             import logging
 
             logging.getLogger(__name__).warning("precognitive probe error_event_bus failed: %s", exc)
@@ -125,7 +125,7 @@ class PrecognitiveWatcher:
                         suggested_action="Watch provider error logs; verify recent route changes.",
                     )
                 )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             import logging
 
             logging.getLogger(__name__).warning("precognitive probe http_traffic failed: %s", exc)
@@ -158,7 +158,7 @@ class PrecognitiveWatcher:
                             suggested_action="Review slow routes before users feel the drag.",
                         )
                     )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             import logging
 
             logging.getLogger(__name__).warning("precognitive probe latency failed: %s", exc)
@@ -166,6 +166,7 @@ class PrecognitiveWatcher:
         # মেট্রিক ৫: OPEN circuit breaker — কোনো dependency সম্পূর্ণ বিচ্ছিন্ন।
         try:
             from core.resilience.circuit_breaker import CircuitBreakerState
+
             from services.auto_healer import get_healer
 
             open_breakers = [
@@ -183,7 +184,7 @@ class PrecognitiveWatcher:
                         suggested_action="Verify the guarded dependencies and reset breakers after recovery.",
                     )
                 )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             import logging
 
             logging.getLogger(__name__).warning("precognitive probe circuit_breakers failed: %s", exc)
@@ -201,7 +202,7 @@ class PrecognitiveWatcher:
                         suggested_action="Inspect the failing CI jobs before merging further changes.",
                     )
                 )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             import logging
 
             logging.getLogger(__name__).warning("precognitive probe ci_pipeline failed: %s", exc)
@@ -252,7 +253,7 @@ class PrecognitiveWatcher:
             if not runs:
                 return None
             return await self._probe_ci_red_count(runs[0].get("id"))
-        except Exception as exc:  # noqa: BLE001 — CI অনুপলব্ধ = সৎ no-data, ভান নয়
+        except Exception as exc:
             # বাংলা: নীরব গিলে ফেলা নয় (#1743 শ্রেণি) — debug-এ প্রমাণ রাখি।
             import logging
 
