@@ -11,10 +11,10 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
+from core.health.proactive_healer import get_proactive_healer
 from fastapi import APIRouter, Depends
 
 from api.deps import get_current_user_token
-from core.health.proactive_healer import get_proactive_healer
 from services.auto_healer import get_healer
 
 # Issue #1648: healing endpoints leak system state to anonymous callers.
