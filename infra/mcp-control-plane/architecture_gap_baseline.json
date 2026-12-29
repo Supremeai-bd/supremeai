@@ -91,8 +91,8 @@
   "_known_dangling_note": "Real defects: modules imported by live code that do not exist. Visible on every run; a NEW one fails the guard.",
   "_count_note": "Fell from 1349 to 565 on 2026-11-20 because the graph previously ignored two real caller classes: script paths listed as data (the run_all_guards roster, 64 edges) and non-Python dispatchers (.github/workflows/*.yml + Makefile, 179 edges). Those modules were always live; the graph could not see them.",
   "known_cycles": {
-    "count": 16,
-    "modules": 114,
+    "count": 14,
+    "modules": 109,
     "components": [
       {
         "size": 18,
@@ -260,25 +260,10 @@
         ]
       },
       {
-        "size": 3,
-        "members": [
-          "apps.core.automation.execution_recorder",
-          "apps.core.orchestration.capability_adapters",
-          "apps.core.orchestration.conversation_orchestrator"
-        ]
-      },
-      {
         "size": 2,
         "members": [
           "apps.gateway.service.providers.adapters",
           "apps.gateway.stealth_webhook"
-        ]
-      },
-      {
-        "size": 2,
-        "members": [
-          "apps.gateway.service.storage",
-          "apps.gateway.service.user_store_security"
         ]
       },
       {
@@ -482,27 +467,8 @@
     },
     {
       "members": [
-        "apps.core.automation.execution_recorder",
-        "apps.core.orchestration.capability_adapters",
-        "apps.core.orchestration.conversation_orchestrator"
-      ],
-      "owner": "core-domain",
-      "size": 3,
-      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare"
-    },
-    {
-      "members": [
         "apps.gateway.service.providers.adapters",
         "apps.gateway.stealth_webhook"
-      ],
-      "owner": "gateway",
-      "size": 2,
-      "reason": "measured pre-existing on main c8a91db3 during cycle-ratchet restoration (2026-12-21); ratchet was silently dead (#2567) so this was never flagged; shrink-only — no growth allowed"
-    },
-    {
-      "members": [
-        "apps.gateway.service.storage",
-        "apps.gateway.service.user_store_security"
       ],
       "owner": "gateway",
       "size": 2,
@@ -518,8 +484,8 @@
       "reason": "measured pre-existing on main c8a91db3 during cycle-ratchet restoration (2026-12-21); ratchet was silently dead (#2567) so this was never flagged; shrink-only — no growth allowed"
     }
   ],
-  "_cycles_note": "Frozen SCC inventory. Detect with architecture_gap_guardian.find_cycles(); --check fails on any NEW component or on a known component that gained members. Shrink-only: when a cycle is broken, delete its entry here in the same PR (the guard does not auto-prune). re-measured 2026-12-21 on main c8a91db3 during cycle-ratchet restoration (#2567): entries renamed to the current module layout (Wave 2/3, #2571), broken entries deleted (core.circles 2-cycle broken in #2649; adaptive_engine, evolution clusters dissolved; admin_dashboard 20→3), and the measured 16 SCCs / 114 modules frozen with owner+reason — the ratchet parser had silently no-op'd on this dict shape since 2026-12-12.",
-  "_cycles_measured": "16 components / 114 modules (2026-12-21, main c8a91db3)",
+  "_cycles_note": "Frozen SCC inventory. Detect with architecture_gap_guardian.find_cycles(); --check fails on any NEW component or on a known component that gained members. Shrink-only: when a cycle is broken, delete its entry here in the same PR (the guard does not auto-prune). re-measured 2026-12-21 on main c8a91db3 during cycle-ratchet restoration (#2567): entries renamed to the current module layout (Wave 2/3, #2571), broken entries deleted (core.circles 2-cycle broken in #2649; adaptive_engine, evolution clusters dissolved; admin_dashboard 20→3), and the measured 16 SCCs / 114 modules frozen with owner+reason — the ratchet parser had silently no-op'd on this dict shape since 2026-12-12. 2026-12-29 (local, uncommitted): storage↔user_store_security 2-cycle broken by moving the guards to leaf storage_security.py; the core.automation 3-cycle entry was already gone but not pruned; pr_queue_consolidation and run_guards shrank their cycles — entries updated to 14/107.",
+  "_cycles_measured": "14 components / 107 modules (2026-12-29, local branch local/audit-p2-fixes; working tree includes the uncommitted storage_security leaf split; base c4d8b4e3)",
   "_orphaned_by_retirement_1906": "Reachable only through scripts/agents/continuous_agent_loop.py (#1906), so unreachable AND untested once it and its 42 dedicated tests were retired. Entries for modules since deleted outright (#1911) are dropped rather than kept as phantom baseline rows.",
   "_entry_unreachable_modules_note": "frozen: scripts.tower.work_queue_query_reference = tests/test_s05_unified_queue.py-এর live import (topology-contract oracle) — #1915 ট্রায়াজে ইচ্ছাকৃতভাবে রাখা (DELETE-রায় implementation-প্রমাণে উল্টে গেছে)। বাকি ২১-এর রায় বাস্তবায়িত: ১৩ হার্ড-কাট (২০২৬-12-09), ৫ বাঁতাই-লাইভ (incident_fingerprint→create_issue/issue_fingerprint ডেডাপ; role_registry→instruction_builder posture; advisory_fast_preflight + render_build_budget_guard→ops-maintenance nightly; validate_schemas→run_all_guards roster), ৩ Keep-CLI manual_tools.yml-এ নিবন্ধিত (push_as_agent, lint_plans, federation_satellite_sync — শেষটি Delete-রায় থেকে উল্টানো: ৬টি live contract test ফাইল নির্ভর করে)। নতুন unreachable module যোগ হলে পুরনো কারণ-সহ নতুন commit-এ add করুন।",
   "_orphaned_by_pipeline_simplification": "2026-12-16 PR-queue simplification: pr-queue-events.yml / pr-queue-controller.yml retired (PR CI is now ci-pr.yml + native auto-merge), so scripts.ci.pr_ci_dispatch and scripts.ci.ci_failure_triage lost their only workflow callers. Kept (script-level tests remain in tests/ci/) rather than deleted; candidate for full retirement in a follow-up.",
