@@ -67,6 +67,23 @@ _FALLBACK_COUNTS: dict[tuple[str, str, str], int] = defaultdict(int)
 _FALLBACK_LATENCY_SUM: dict[tuple[str, str], float] = defaultdict(float)
 _FALLBACK_LATENCY_COUNT: dict[tuple[str, str], int] = defaultdict(int)
 
+# বাংলা (২০২৬-১২-২৯ audit Cat12 P2): p95 gauge-এর জন্য latency journal।
+# prometheus_client Histogram থাকলেও quantile সরাসরি পাওয়া যায় না
+# (bucket থেকে অনুমান করতে হয়), তাই fallback-এও সঠিক p95 দিতে একটি
+# bounded journal (সর্বোচ্চ ১০,০০০টি নমুনা, পুরনো বাদ) রাখা হয়।
+_FALLBACK_LATENCY_JOURNAL: dict[tuple[str, str], list[float]] = defaultdict(list)
+_MAX_JOURNAL_SAMPLES = 10_000
+
+
+def _fallback_p95(method: str, path: str) -> float | None:
+    """fallback journal থেকে সঠিক p95 (seconds); নমুনা না থাকলে None।"""
+    samples = _FALLBACK_LATENCY_JOURNAL.get((method, path))
+    if not samples:
+        return None
+    ordered = sorted(samples)
+    idx = min(len(ordered) - 1, int(0.95 * len(ordered)))
+    return ordered[idx]
+
 
 def record_request(method: str, path: str, status: int, duration_s: float) -> None:
     """Record a single request. Safe to call from middleware."""
@@ -79,21 +96,45 @@ def record_request(method: str, path: str, status: int, duration_s: float) -> No
             _FALLBACK_COUNTS[(method, norm_path, str(status))] += 1
             _FALLBACK_LATENCY_SUM[(method, norm_path)] += duration_s
             _FALLBACK_LATENCY_COUNT[(method, norm_path)] += 1
+            _record_journal_sample(method, norm_path, duration_s)
     except Exception as exc:  # pragma: no cover - never break request path
         import logging
         logging.getLogger(__name__).debug("Prometheus record_request failed (%s)", type(exc).__name__)
+    # বাংলা: prometheus_client পথেও journal-এ নমুনা রাখো — p95 gauge
+    # উভয় পথেই কাজ করে (render_metrics-এর prom পথও gauge যোগ করে)।
+    try:
+        _record_journal_sample(method, normalize_route_path(path), duration_s)
+    except Exception:  # noqa: BLE001 - journal কখনো request ভাঙবে না
+        pass
+
+
+def _p95_gauge_lines() -> list[str]:
+    lines = [
+        "# HELP gateway_http_request_duration_p95_seconds p95 latency (seconds, journal-based)",
+        "# TYPE gateway_http_request_duration_p95_seconds gauge",
+    ]
+    for (method, path), p95 in p95_gauge_values().items():
+        lines.append(
+            'gateway_http_request_duration_p95_seconds{method="%s",path="%s"} %.6f'
+            % (method, path, p95)
+        )
+    return lines
 
 
 def render_metrics() -> tuple[str, str]:
     """Return (body, content_type) for the /metrics endpoint."""
     if _PROM_AVAILABLE:
         try:
-            return generate_latest().decode("utf-8", "replace"), CONTENT_TYPE_LATEST
+            body = generate_latest().decode("utf-8", "replace")
+            return body.rstrip("\n") + "\n" + "\n".join(_p95_gauge_lines()) + "\n", CONTENT_TYPE_LATEST
         except Exception as exc:
             import logging
             logging.getLogger(__name__).debug("Prometheus render_metrics failed (%s)", type(exc).__name__)
     # Minimal text exposition fallback
     lines: list[str] = []
+    # বাংলা: সরাসরি p95 gauge (audit Cat12 P2) — Histogram bucket অনুমান নয়,
+    # journal-ভিত্তিক সঠিক quantile।
+    lines.extend(_p95_gauge_lines())
     lines.append("# HELP gateway_http_requests_total Total HTTP requests")
     lines.append("# TYPE gateway_http_requests_total counter")
     for (method, path, status), count in _FALLBACK_COUNTS.items():
@@ -116,11 +157,31 @@ def render_metrics() -> tuple[str, str]:
     return "\n".join(lines) + "\n", CONTENT_TYPE_LATEST
 
 
+# বাংলা: p95 journal-ভিত্তিক quantile — prometheus_client থাকলেও gauge
+# render-এর জন্য এটা দরকার (Histogram নিজে quantile দেয় না)।
+def _record_journal_sample(method: str, path: str, duration_s: float) -> None:
+    journal = _FALLBACK_LATENCY_JOURNAL[(method, path)]
+    journal.append(duration_s)
+    if len(journal) > _MAX_JOURNAL_SAMPLES:
+        del journal[: len(journal) - _MAX_JOURNAL_SAMPLES]
+
+
+def p95_gauge_values() -> dict[tuple[str, str], float]:
+    """প্রতি (method, path)-এর সঠিক p95 — /metrics gauge-এর উৎস।"""
+    out: dict[tuple[str, str], float] = {}
+    for method, path in sorted(set(_FALLBACK_LATENCY_JOURNAL) | set(_FALLBACK_LATENCY_SUM)):
+        p95 = _fallback_p95(method, path)
+        if p95 is not None:
+            out[(method, path)] = p95
+    return out
+
+
 def reset_for_tests() -> None:
     """Clear in-process fallback state (tests only)."""
     _FALLBACK_COUNTS.clear()
     _FALLBACK_LATENCY_SUM.clear()
     _FALLBACK_LATENCY_COUNT.clear()
+    _FALLBACK_LATENCY_JOURNAL.clear()
 
 
 def _parse_otlp_headers(raw: str) -> dict[str, str]:

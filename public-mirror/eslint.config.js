@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
 import tseslint from 'typescript-eslint';
 
 /**
@@ -45,8 +46,29 @@ export default tseslint.config(
       sourceType: 'module',
       globals: { ...globals.node, ...globals.browser },
     },
-    plugins: { 'react-hooks': reactHooks },
+    plugins: { 'react-hooks': reactHooks, 'jsx-a11y': jsxA11y },
     rules: {
+      // --- a11y (২০২৬-১২-২৯ audit Cat18 P2): jsx-a11y সক্রিয় করা হলো,
+      // তবে legacy violation-এর সংখ্যা (~১৩১, বেশিরভাগ label-has-associated-
+      // control) lint-কে লাল করে দেবে বলে recommended rules আপাতত
+      // warn-level (নিচের override) — সংখ্যা কমলে ধাপে ধাপে error করা হবে।
+      // পরিমাপ: এই কমেন্ট যোগের পর ``npx eslint .`` চলিয়ে গণনা করা হয়।
+      ...Object.fromEntries(
+        Object.entries(jsxA11y.configs.recommended.rules).map(([k, v]) => [
+          k,
+          v === 2 || v === 'error' ? 'warn' : v,
+        ])
+      ),
+      // বাংলা (২০২৬-১২-২৯ audit Cat18 P2): এই ৪টি rule recommended-এ
+      // error ছিল (বাকিগুলো warn-এ নামালেও ৩৮টি error থেকে যেত) — legacy
+      // interactive-div প্যাটার্নের কারণে আপাতত warn। বাকি recommended
+      // error গুলো (alt-text, label association ইত্যাদি) warn-এ আছে;
+      // মোট ১৩২টি problem (এর মধ্যে বেশিরভাগ label) ধাপে ধাপে কমিয়ে
+      // error-এ তোলা হবে।
+      'jsx-a11y/no-static-element-interactions': 'warn',
+      'jsx-a11y/no-noninteractive-element-interactions': 'warn',
+      'jsx-a11y/no-noninteractive-tabindex': 'warn',
+      'jsx-a11y/interactive-supports-focus': 'warn',
       // --- correctness: fail the build ---
       'react-hooks/rules-of-hooks': 'error',
       'no-const-assign': 'error',
