@@ -75,10 +75,134 @@ async def enforce_preflight_budget(tenant_id: str | None, prompt_text: str) -> N
 
 
 
+async def _preflight_budget_check(tenant_id: str | None, prompt_text: str) -> None:
+    """Pre-flight CostGuard budget check (extracted from acompletion)."""
+    # No shared ExperienceDB response lookup: inference attribution alone
+    # is not a verified user/session/model cache scope.
+    # বাংলা মন্তব্ব: Pre-flight cost guard
+    if tenant_id:
+        db = get_firestore_db()
+        if db:
+            cost_guard = CostGuard(db)
+            try:
+                from core.llm.prompt_utils import estimate_tokens
+
+                tokens = estimate_tokens(prompt_text)
+                estimated_cost = tokens * getattr(settings, "llm_cost_per_token", 0.00001)
+            except Exception:  # Safe fallback cost on token estimate failure
+                estimated_cost = 0.01
+            await cost_guard.check_budget(tenant_id, estimated_cost)
+
+
+async def _tier0_deterministic_result(prompt_text: str, task_type: str) -> dict[str, Any] | None:
+    """Tier 0 deterministic bypass result, or None when the LLM chain must run."""
+    import asyncio
+
+    # বাংলা মন্তব্জ: Tier 0 Fast-Path — deterministic tasks bypass ALL LLM calls (Needle 2-inspired).
+    # ConfidenceGatedDispatcher (reusing AdvancedModelRouter) evaluates prompt confidence;
+    # if >= threshold and pattern-matched, returns immediately with zero token cost.
+    from core.llm.advanced_model_router import get_advanced_router
+
+    decision = await asyncio.to_thread(
+        get_advanced_router().route_with_confidence, prompt_text, task_type
+    )
+    if decision.is_deterministic and decision.deterministic_result:
+        logger.info(
+            f"[LLMGateway] Tier 0 bypass: pattern={decision.matched_pattern} "
+            f"confidence={decision.confidence:.2f} — skipping LLM call chain"
+        )
+        return {
+            "success": True,
+            "text": json.dumps(decision.deterministic_result, indent=2),
+            "model": "tier0-deterministic",
+            "cost": 0.0,
+            "cached": False,
+            "tier0_bypass": True,
+        }
+    return None
+
+
+def _append_exploration_candidate(call_chain: list[str]) -> None:
+    """Sprint 5: append at most one measured exploration candidate to the chain tail."""
+    # Sprint 5 (§8.2): evidence-driven EXPLORATION — append at most ONE
+    # measured alternative candidate to the chain TAIL for limited
+    # measurement. The head of the chain (explicit routing policy) is
+    # never reordered; flag-gated; snapshot is refreshed by the
+    # LearningLoopAgent (no network here). Bounded + reversible.
+    try:
+        from core.learning.provider_scorer import (
+            exploration_candidate,
+            get_adaptive_routing_enabled,
+            score_snapshot,
+        )
+
+        if get_adaptive_routing_enabled() and score_snapshot:
+            _explorer = exploration_candidate(score_snapshot)
+            if _explorer is not None and _explorer.model not in call_chain:
+                call_chain.append(_explorer.model)
+                logger.info(
+                    f"[LLMGateway] adaptive exploration candidate appended: "
+                    f"{_explorer.model} (score={_explorer.score})"
+                )
+    except Exception as exc:  # best-effort adaptive routing — never block main call
+        logger.warning("[LLMGateway] adaptive routing scorer failed: %s", exc)
+
+
+def _apply_token_juice(messages_payload: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """TokenJuice content-aware pruning (R5); never breaks the call path."""
+    # ──────────────────────────────────────────────────────────────────
+    # R5 FIX: TokenJuice — content-aware pruning for HTML/JSON/logs/git_diff
+    # Saves 60-80% tokens on bulky tool outputs (Playwright DOM, API JSON,
+    # terminal logs, git diffs) before sending to LLM.
+    # Rollback: set env TOKEN_JUICE_ENABLED=false to disable.
+    # ──────────────────────────────────────────────────────────────────
+    if settings.token_juice_enabled:
+        try:
+            from core.engine.compression.token_juice import TokenJuice
+
+            _juicer = TokenJuice()
+            _TOKEN_JUICE_MIN_CHARS = 800  # skip small payloads (overhead > savings)
+            _tokens_saved_by_juice = 0
+
+            for _idx, _msg in enumerate(messages_payload):
+                _content = _msg.get("content") if isinstance(_msg, dict) else None
+                if not isinstance(_content, str) or len(_content) < _TOKEN_JUICE_MIN_CHARS:
+                    continue
+                _detected = _juicer.detect_content_type(_content)
+                if _detected in {"html", "dom", "json", "log", "terminal", "git_diff"}:
+                    _result = _juicer.compress(_content, content_type=_detected)
+                    if _result.compression_ratio > 0.20:  # only apply if >=20% saved
+                        messages_payload[_idx] = {
+                            **_msg,
+                            "content": _result.compressed_text,
+                            "_juice_meta": {
+                                "orig_chars": _result.original_chars,
+                                "comp_chars": _result.compressed_chars,
+                                "ratio": round(_result.compression_ratio, 3),
+                                "type": _detected,
+                            },
+                        }
+                        _tokens_saved_by_juice += (
+                            _result.estimated_original_tokens
+                            - _result.estimated_compressed_tokens
+                        )
+
+            if _tokens_saved_by_juice > 0:
+                logger.info(
+                    f"[LLMGateway] TokenJuice saved ~{_tokens_saved_by_juice} tokens "
+                    f"on this call (env TOKEN_JUICE_ENABLED=true)"
+                )
+        except Exception as _juice_err:
+            # TokenJuice should never break the LLM call path
+            logger.debug(f"[LLMGateway] TokenJuice skipped: {_juice_err}")
+    return messages_payload
+
+
 class CompletionMixin:
     """Main completion method for LLMGateway (verbatim move)."""
 
     @with_error_bus("acompletion")
+
     async def acompletion(
         self,
         prompt: str | list[dict[str, Any]] | None = None,
@@ -152,43 +276,11 @@ class CompletionMixin:
 
         prompt_text = normalize_prompt(prompt)
 
-        # No shared ExperienceDB response lookup: inference attribution alone
-        # is not a verified user/session/model cache scope.
-        # বাংলা মন্তব্ব: Pre-flight cost guard
-        if tenant_id:
-            db = get_firestore_db()
-            if db:
-                cost_guard = CostGuard(db)
-                try:
-                    from core.llm.prompt_utils import estimate_tokens
+        await _preflight_budget_check(tenant_id, prompt_text)
 
-                    tokens = estimate_tokens(prompt_text)
-                    estimated_cost = tokens * getattr(settings, "llm_cost_per_token", 0.00001)
-                except Exception:  # Safe fallback cost on token estimate failure
-                    estimated_cost = 0.01
-                await cost_guard.check_budget(tenant_id, estimated_cost)
-
-        # বাংলা মন্তব্জ: Tier 0 Fast-Path — deterministic tasks bypass ALL LLM calls (Needle 2-inspired).
-        # ConfidenceGatedDispatcher (reusing AdvancedModelRouter) evaluates prompt confidence;
-        # if >= threshold and pattern-matched, returns immediately with zero token cost.
-        from core.llm.advanced_model_router import get_advanced_router
-
-        decision = await asyncio.to_thread(
-            get_advanced_router().route_with_confidence, prompt_text, task_type
-        )
-        if decision.is_deterministic and decision.deterministic_result:
-            logger.info(
-                f"[LLMGateway] Tier 0 bypass: pattern={decision.matched_pattern} "
-                f"confidence={decision.confidence:.2f} — skipping LLM call chain"
-            )
-            return {
-                "success": True,
-                "text": json.dumps(decision.deterministic_result, indent=2),
-                "model": "tier0-deterministic",
-                "cost": 0.0,
-                "cached": False,
-                "tier0_bypass": True,
-            }
+        tier0_result = await _tier0_deterministic_result(prompt_text, task_type)
+        if tier0_result is not None:
+            return tier0_result
 
         # বাংলা মন্তব্য: SemanticCache হট-পাথ চেক — নন-স্ট্রিমিং কলে হিট হলে LLM কল বাইপাস (০ খরচ)।
         _sem_hit = await maybe_semantic_cache_lookup(
@@ -221,28 +313,7 @@ class CompletionMixin:
 
         call_chain = self._build_call_chain(model, provider, task_type)
 
-        # Sprint 5 (§8.2): evidence-driven EXPLORATION — append at most ONE
-        # measured alternative candidate to the chain TAIL for limited
-        # measurement. The head of the chain (explicit routing policy) is
-        # never reordered; flag-gated; snapshot is refreshed by the
-        # LearningLoopAgent (no network here). Bounded + reversible.
-        try:
-            from core.learning.provider_scorer import (
-                exploration_candidate,
-                get_adaptive_routing_enabled,
-                score_snapshot,
-            )
-
-            if get_adaptive_routing_enabled() and score_snapshot:
-                _explorer = exploration_candidate(score_snapshot)
-                if _explorer is not None and _explorer.model not in call_chain:
-                    call_chain.append(_explorer.model)
-                    logger.info(
-                        f"[LLMGateway] adaptive exploration candidate appended: "
-                        f"{_explorer.model} (score={_explorer.score})"
-                    )
-        except Exception as exc:  # best-effort adaptive routing — never block main call
-            logger.warning("[LLMGateway] adaptive routing scorer failed: %s", exc)
+        _append_exploration_candidate(call_chain)
 
         if isinstance(prompt, list):
             messages_payload = prompt
@@ -252,51 +323,7 @@ class CompletionMixin:
         # Apply OmniRoute Caveman-lite compression to save tokens
         messages_payload = compress_prompt_messages(messages_payload)
 
-        # ──────────────────────────────────────────────────────────────────
-        # R5 FIX: TokenJuice — content-aware pruning for HTML/JSON/logs/git_diff
-        # Saves 60-80% tokens on bulky tool outputs (Playwright DOM, API JSON,
-        # terminal logs, git diffs) before sending to LLM.
-        # Rollback: set env TOKEN_JUICE_ENABLED=false to disable.
-        # ──────────────────────────────────────────────────────────────────
-        if settings.token_juice_enabled:
-            try:
-                from core.engine.compression.token_juice import TokenJuice
-
-                _juicer = TokenJuice()
-                _TOKEN_JUICE_MIN_CHARS = 800  # skip small payloads (overhead > savings)
-                _tokens_saved_by_juice = 0
-
-                for _idx, _msg in enumerate(messages_payload):
-                    _content = _msg.get("content") if isinstance(_msg, dict) else None
-                    if not isinstance(_content, str) or len(_content) < _TOKEN_JUICE_MIN_CHARS:
-                        continue
-                    _detected = _juicer.detect_content_type(_content)
-                    if _detected in {"html", "dom", "json", "log", "terminal", "git_diff"}:
-                        _result = _juicer.compress(_content, content_type=_detected)
-                        if _result.compression_ratio > 0.20:  # only apply if >=20% saved
-                            messages_payload[_idx] = {
-                                **_msg,
-                                "content": _result.compressed_text,
-                                "_juice_meta": {
-                                    "orig_chars": _result.original_chars,
-                                    "comp_chars": _result.compressed_chars,
-                                    "ratio": round(_result.compression_ratio, 3),
-                                    "type": _detected,
-                                },
-                            }
-                            _tokens_saved_by_juice += (
-                                _result.estimated_original_tokens
-                                - _result.estimated_compressed_tokens
-                            )
-
-                if _tokens_saved_by_juice > 0:
-                    logger.info(
-                        f"[LLMGateway] TokenJuice saved ~{_tokens_saved_by_juice} tokens "
-                        f"on this call (env TOKEN_JUICE_ENABLED=true)"
-                    )
-            except Exception as _juice_err:
-                # TokenJuice should never break the LLM call path
-                logger.debug(f"[LLMGateway] TokenJuice skipped: {_juice_err}")
+        messages_payload = _apply_token_juice(messages_payload)
 
         if stream:
             # M16 P-A: streaming-এও একই accounting অর্থবোধ — tenant/tier context
@@ -638,3 +665,4 @@ class CompletionMixin:
             )
         )
         raise final_exception
+
