@@ -42,7 +42,7 @@ def with_error_bus(component_name: str = "GenericComponent") -> Callable:
                     # settings failure into a boot crash loop (update_failed).
                     try:
                         error_event_bus.emit(event)
-                    except Exception as bus_exc:  # noqa: BLE001 — preserve original error
+                    except Exception as bus_exc:
                         logger.warning(
                             f"[error_bus] emit failed for {component_name} "
                             f"({type(bus_exc).__name__}: {bus_exc}); "
@@ -72,7 +72,7 @@ def with_error_bus(component_name: str = "GenericComponent") -> Callable:
                     # exception is always the one that propagates.
                     try:
                         error_event_bus.emit(event)
-                    except Exception as bus_exc:  # noqa: BLE001 — preserve original error
+                    except Exception as bus_exc:
                         logger.warning(
                             f"[error_bus] emit failed for {component_name} "
                             f"({type(bus_exc).__name__}: {bus_exc}); "
