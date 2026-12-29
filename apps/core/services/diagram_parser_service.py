@@ -22,11 +22,11 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from core.cache import get_cache
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter
 
 from brain.model_router import ModelRouter
-from core.cache import get_cache
-from core.monitoring.logging_config import logger
 from services.config_service import ConfigService
 
 # ── Constants ────────────────────────────────────────────────────────────────
@@ -321,7 +321,7 @@ class VisionAnalyzer:
         # stack ever consumed (payloads were text-only). The read is kept for
         # exact file-validation parity; the kwarg is no longer forwarded.
         with open(image_path, "rb") as f:
-            base64_image = base64.b64encode(f.read()).decode("utf-8")  # noqa: F841 — see note above
+            base64_image = base64.b64encode(f.read()).decode("utf-8")
 
         # Build prompt based on diagram type
         prompts = {
