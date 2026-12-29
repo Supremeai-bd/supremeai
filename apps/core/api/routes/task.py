@@ -11,6 +11,12 @@ import re
 from typing import Any
 
 import anyio
+from core.llm.prompt_utils import format_unified_chat_prompt
+from core.monitoring.logging_config import logger
+
+# STABILIZE FIX: PromptAction now lives in core.routing.intent_router_v2 (canonical).
+# core.routing.intent_router re-exports it for backwards compat.
+from core.routing.intent_router import PromptAction
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, model_validator
@@ -18,12 +24,6 @@ from pydantic import BaseModel, model_validator
 # --- Local Imports ---
 # Moved imports to the top of the file to improve performance by avoiding repeated imports inside functions.
 from api.dependencies import get_current_user_token
-
-# STABILIZE FIX: PromptAction now lives in core.routing.intent_router_v2 (canonical).
-# core.routing.intent_router re-exports it for backwards compat.
-from core.routing.intent_router import PromptAction
-from core.monitoring.logging_config import logger
-from core.llm.prompt_utils import format_unified_chat_prompt
 
 router = APIRouter(dependencies=[Depends(get_current_user_token)])
 
