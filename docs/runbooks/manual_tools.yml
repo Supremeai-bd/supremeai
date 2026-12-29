@@ -575,3 +575,11 @@ tools:
     command: python ops/monitoring/slo_catalog.py --help
     requires: Python 3.11+
     help_safe: true
+
+  - path: ops/maintenance/backfill_memories_embeddings.py
+    category: maintenance
+    purpose: Backfill missing vector embeddings for existing memories rows so hybrid search vector leg is active.
+    when: Running one-off or scheduled embedding backfill against Supabase memories table.
+    command: python ops/maintenance/backfill_memories_embeddings.py --help
+    requires: Python 3.11+
+    help_safe: true
