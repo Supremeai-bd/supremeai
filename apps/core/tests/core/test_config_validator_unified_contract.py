@@ -9,7 +9,6 @@ from __future__ import annotations
 import core.configuration.config_validation as shim
 import core.configuration.config_validator as engine
 from core.configuration.config_validator import validate_config
-
 from core.secret_policy import JWT_SECRET_ENV
 
 _LEGACY_NAMES = (
