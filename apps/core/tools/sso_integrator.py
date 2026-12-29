@@ -6,7 +6,6 @@ from urllib.parse import parse_qs, urlparse
 
 import defusedxml.ElementTree as ET  # -- standard idiom (mirrors stdlib xml.etree.ElementTree as ET)
 import jwt
-
 from core.config import settings
 from core.monitoring.logging_config import logger
 
@@ -534,7 +533,7 @@ class SSOIntegrator:
             signing_key = jwks_client.get_signing_key_from_jwt(id_token)
             payload = jwt.decode(id_token, signing_key.key, options=options, **kwargs)
             return payload, None
-        except Exception as exc:  # noqa: BLE001 — any verification failure denies
+        except Exception as exc:
             # Never leak cryptographic detail into client-facing responses.
             logger.error("OIDC id_token signature verification failed: %s", exc)
             return None, "signature/claims verification failed (contact support)"
