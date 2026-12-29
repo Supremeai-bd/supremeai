@@ -9,110 +9,105 @@
   },
   "pairs": [
     {
-      "open": "gateway/main.py",
+      "open": "apps/gateway/main.py",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "main.py",
       "note": "satellite root entrypoint artifact - drift source of #1689; sync now maps gateway/main.py to root (admin_auth.py precedent)"
     },
     {
-      "open": "core/main.py",
+      "open": "apps/core/main.py",
       "satellite": "Supremeai-bd/supremeai-core",
       "path": "main.py"
     },
     {
-      "open": "browser/main.py",
+      "open": "apps/browser/main.py",
       "satellite": "Supremeai-bd/supremeai-browser",
       "path": "main.py"
     },
     {
-      "open": "vscode/package.json",
-      "satellite": "Supremeai-bd/supremeai-vscode",
-      "path": "package.json"
-    },
-    {
-      "open": "api-schemas/gateway.openapi.yaml",
+      "open": "config/api-schemas/gateway.openapi.yaml",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/openapi.yaml"
     },
     {
-      "open": "examples/gateway_client.py",
+      "open": "public-mirror/examples/gateway_client.py",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "ops/clients/gateway_client.py"
     },
     {
-      "open": "gateway/__init__.py",
+      "open": "apps/gateway/__init__.py",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "gateway/__init__.py",
       "note": "Dockerfile-load-bearing package marker (#1772 COPY gateway/ gateway/); satellite absence = the #3649 failed-deploy drift class (#3656)"
     },
     {
-      "open": "gateway/main.py",
+      "open": "apps/gateway/main.py",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "gateway/main.py",
       "note": "package entrypoint required by COPY gateway/ gateway/ and the gateway.* import namespace (#1772); distinct surface from the root main.py pair above (#3656)"
     },
     {
-      "open": "api-schemas/context-assembly.schema.json",
+      "open": "config/api-schemas/context-assembly.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/context-assembly.schema.json"
     },
     {
-      "open": "api-schemas/dashboard.schema.json",
+      "open": "config/api-schemas/dashboard.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/dashboard.schema.json"
     },
     {
-      "open": "api-schemas/federated-ci-failure.schema.json",
+      "open": "config/api-schemas/federated-ci-failure.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/federated-ci-failure.schema.json"
     },
     {
-      "open": "api-schemas/guardian-evaluation.schema.json",
+      "open": "config/api-schemas/guardian-evaluation.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/guardian-evaluation.schema.json"
     },
     {
-      "open": "api-schemas/heartbeat.schema.json",
+      "open": "config/api-schemas/heartbeat.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/heartbeat.schema.json"
     },
     {
-      "open": "api-schemas/instruction-envelope.schema.json",
+      "open": "config/api-schemas/instruction-envelope.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/instruction-envelope.schema.json"
     },
     {
-      "open": "api-schemas/memory-search.schema.json",
+      "open": "config/api-schemas/memory-search.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/memory-search.schema.json"
     },
     {
-      "open": "api-schemas/permissions.schema.json",
+      "open": "config/api-schemas/permissions.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/permissions.schema.json"
     },
     {
-      "open": "api-schemas/provider-registry.schema.json",
+      "open": "config/api-schemas/provider-registry.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/provider-registry.schema.json"
     },
     {
-      "open": "api-schemas/task-router.schema.json",
+      "open": "config/api-schemas/task-router.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/task-router.schema.json"
     },
     {
-      "open": "api-schemas/telemetry-log.schema.json",
+      "open": "config/api-schemas/telemetry-log.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/telemetry-log.schema.json"
     },
     {
-      "open": "api-schemas/webhook-notification.schema.json",
+      "open": "config/api-schemas/webhook-notification.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/webhook-notification.schema.json"
     },
     {
-      "open": "api-schemas/websocket-events.schema.json",
+      "open": "config/api-schemas/websocket-events.schema.json",
       "satellite": "Supremeai-bd/supremeai-api",
       "path": "contracts/schemas/websocket-events.schema.json"
     }

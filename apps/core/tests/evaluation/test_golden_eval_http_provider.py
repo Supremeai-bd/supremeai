@@ -226,8 +226,10 @@ def test_login_failure_is_not_measured_and_leaks_nothing():
         proc = _run_raw(server, _auth_env(server))
     finally:
         server.shutdown()
-    assert proc.returncode == 3
-    assert proc.stdout.strip().endswith("GOLDEN_EVAL_VERDICT=NOT_MEASURED")
+    # বাংলা (run_eval.py চুক্তি): credentials rejected → exit 4 AUTH_FAILED,
+    # fail-closed — CI-তে config_failed হয় (warn-only NOT_MEASURED নয়)।
+    assert proc.returncode == 4
+    assert proc.stdout.strip().endswith("GOLDEN_EVAL_VERDICT=AUTH_FAILED")
     assert "login failed (HTTP 401)" in proc.stderr
     # rate-limited route (5 / 10 min): a rejected password is never retried
     assert len([e for e in log if e["path"] == LOGIN_PATH]) == 1
@@ -241,9 +243,9 @@ def test_rejected_credentials_are_not_measured():
         proc = _run_raw(server, {"SUPREME_EVAL_TOKEN": "expired"})
     finally:
         server.shutdown()
-    assert proc.returncode == 3
+    assert proc.returncode == 4
     assert "HTTP 401" in proc.stderr
-    assert proc.stdout.strip().endswith("GOLDEN_EVAL_VERDICT=NOT_MEASURED")
+    assert proc.stdout.strip().endswith("GOLDEN_EVAL_VERDICT=AUTH_FAILED")
 
 
 def test_transient_5xx_is_retried_then_succeeds():

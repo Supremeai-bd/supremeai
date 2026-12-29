@@ -174,7 +174,7 @@ def test_load_ledger_rejects_bad_schema(tmp_path):
 
 def test_committed_baseline_ledger_is_valid():
     """A malformed committed ledger must born-red on main (suite-enforced)."""
-    ledger = load_ledger(REPO_ROOT / "gateway" / "model_churn_baseline.json")
+    ledger = load_ledger(REPO_ROOT / "apps" / "gateway" / "model_churn_baseline.json")
     assert isinstance(ledger["entries"], dict)
 
 
@@ -294,6 +294,6 @@ def test_cli_check_and_diff_check_wiring(tmp_path):
 
 def test_wired_into_fast_lane_and_tier1():
     roster = (REPO_ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
-    assert '["python", "gateway/model_churn_gate.py", "--check"]' in roster
+    assert '["python", "apps/gateway/model_churn_gate.py", "--check"]' in roster
     workflow = (REPO_ROOT / ".github" / "workflows" / "ci-pr.yml").read_text(encoding="utf-8")
-    assert 'gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"' in workflow
+    assert 'apps/gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"' in workflow

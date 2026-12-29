@@ -18,7 +18,7 @@ def monitor(monkeypatch):
     monkeypatch.setitem(sys.modules, "core.monitoring.logging_config", SimpleNamespace(logger=Mock()))
     psutil = SimpleNamespace(cpu_percent=lambda **_: 20, virtual_memory=lambda: SimpleNamespace(percent=30, available=1024**3))
     monkeypatch.setitem(sys.modules, "psutil", psutil)
-    path = Path(__file__).resolve().parents[1] / "core/health/health_monitor.py"
+    path = Path(__file__).resolve().parents[1] / "apps/core/health/health_monitor.py"
     spec = importlib.util.spec_from_file_location("health_monitor_probe_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

@@ -45,7 +45,7 @@ def test_registry_declares_a_frontend_origin():
 
 def test_cors_defaults_include_the_registry_frontend_origin():
     """The real deployed origin must be allowed. This is the regression."""
-    app_src = (REPO_ROOT / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
+    app_src = (REPO_ROOT / "apps" / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
     origin = _canonical_frontend_origin()
 
     # The origin must arrive via the registry helper, not by being typed in.
@@ -118,7 +118,7 @@ def test_config_fields_floor_is_not_a_hand_copy():
         "config_fields and cors_policy disagree on the user-origin floor"
     )
 
-    src = (REPO_ROOT / "core" / "configuration" / "config_fields.py").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "apps" / "core" / "configuration" / "config_fields.py").read_text(encoding="utf-8")
     assert "default=list(_DEFAULT_USER_CORS_FLOOR)" in src, (
         "user_cors_origins no longer derives its default from the policy module"
     )
@@ -128,7 +128,7 @@ def test_brain_origins_derive_from_the_shared_floor():
     """The brain's default was a comma-joined literal: it could not be extended by
     env, and it lacked the canonical Studio origin. It now composes from
     cors_policy like the gateway does."""
-    src = (REPO_ROOT / "core" / "services" / "brain" / "main.py").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "apps" / "core" / "services" / "brain" / "main.py").read_text(encoding="utf-8")
 
     assert "DEFAULT_USER_ALLOWED_ORIGINS" in src, (
         "brain/main.py no longer derives its CORS floor from cors_policy"
@@ -162,15 +162,15 @@ def test_brain_floor_resolves_to_include_the_canonical_origin():
 
 def test_localhost_origins_are_still_allowed():
     """The fix must not drop dev origins — that would break local frontend work."""
-    app_src = (REPO_ROOT / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
+    app_src = (REPO_ROOT / "apps" / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
     for dev in ("http://localhost:5173", "http://localhost:3000"):
         assert dev in app_src, f"dev origin {dev} vanished from the CORS defaults"
 
 
 def test_production_disables_default_localhost_origin_regex():
     """SA-17: gateway/core must not enable localhost origin regex by default in production."""
-    gw_src = (REPO_ROOT / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
-    srv_src = (REPO_ROOT / "core" / "api" / "server.py").read_text(encoding="utf-8")
+    gw_src = (REPO_ROOT / "apps" / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
+    srv_src = (REPO_ROOT / "apps" / "core" / "api" / "server.py").read_text(encoding="utf-8")
     assert "_cors_runtime_env" in gw_src and "local" in gw_src
     assert "_server_env" in srv_src and "local" in srv_src
 

@@ -1,4 +1,4 @@
-"""Finding -> guard-test draft generator (Decepticon vaccine loop, lite).
+"""GuardTestGenFinding -> guard-test draft generator (Decepticon vaccine loop, lite).
 
 বাংলা: generator-এর contract test — প্রতিটি template compilable হতে হবে,
 generated guard আসলেই pattern থাকলে fail / পরিষ্কার হলে pass করতে হবে,
@@ -14,7 +14,7 @@ import json
 import pytest
 
 from ops.ops.guard_test_gen import (
-    Finding,
+    GuardTestGenFinding,
     main,
     normalize_finding,
     render_guard_test,
@@ -32,7 +32,7 @@ def _load_generated(tmp_path, source: str, name: str):
     return module
 
 
-def _run_generated(tmp_path, monkeypatch, finding: Finding, files: dict[str, str], fn: str):
+def _run_generated(tmp_path, monkeypatch, finding: GuardTestGenFinding, files: dict[str, str], fn: str):
     (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
     for rel, content in files.items():
         target = tmp_path / rel
@@ -110,14 +110,14 @@ def test_slugify_sanitizes():
 
 
 _SAMPLES = [
-    Finding("T-1", "bad pattern", "forbidden-pattern", path="apps/x.py",
+    GuardTestGenFinding("T-1", "bad pattern", "forbidden-pattern", path="apps/x.py",
             pattern=r"eval\(", evidence="e", invariant="no eval"),
-    Finding("T-2", "star imports", "import-ban", path="apps/core"),
-    Finding("T-3", "banned module", "import-ban", path="a.py", module="os.path"),
-    Finding("T-4", "must exist", "required-symbol", path="a.py",
+    GuardTestGenFinding("T-2", "star imports", "import-ban", path="apps/core"),
+    GuardTestGenFinding("T-3", "banned module", "import-ban", path="a.py", module="os.path"),
+    GuardTestGenFinding("T-4", "must exist", "required-symbol", path="a.py",
             symbol="resolve_ingest_url"),
-    Finding("T-5", "spike", "metric-anomaly", metric="latency", service="brain"),
-    Finding("T-6", "stub", "custom"),
+    GuardTestGenFinding("T-5", "spike", "metric-anomaly", metric="latency", service="brain"),
+    GuardTestGenFinding("T-6", "stub", "custom"),
 ]
 
 
@@ -131,7 +131,7 @@ def test_render_compiles_for_every_category(finding):
 
 
 def test_summary_has_attack_defend_verify():
-    finding = Finding("SEC-9", "Token leak", "forbidden-pattern",
+    finding = GuardTestGenFinding("SEC-9", "Token leak", "forbidden-pattern",
                       path="apps/x.py", pattern="sk-", evidence="saw sk- in log",
                       invariant="no raw tokens in logs")
     summary = render_summary(finding)
@@ -145,7 +145,7 @@ def test_summary_has_attack_defend_verify():
 
 
 def test_generated_forbidden_pattern_guard_bites(tmp_path, monkeypatch):
-    finding = Finding("FP-1", "no eval", "forbidden-pattern", path="app/mod.py",
+    finding = GuardTestGenFinding("FP-1", "no eval", "forbidden-pattern", path="app/mod.py",
                       pattern=r"eval\(")
     dirty = {"app/mod.py": "x = 1\neval(user_input)\n"}
     with pytest.raises(AssertionError, match="FP-1"):
@@ -153,21 +153,21 @@ def test_generated_forbidden_pattern_guard_bites(tmp_path, monkeypatch):
 
 
 def test_generated_forbidden_pattern_guard_passes_clean(tmp_path, monkeypatch):
-    finding = Finding("FP-1", "no eval", "forbidden-pattern", path="app/mod.py",
+    finding = GuardTestGenFinding("FP-1", "no eval", "forbidden-pattern", path="app/mod.py",
                       pattern=r"eval\(")
     clean = {"app/mod.py": "x = 1\nprint(x)\n"}
     _run_generated(tmp_path, monkeypatch, finding, clean, "test_no_forbidden_pattern")
 
 
 def test_generated_star_import_guard_bites(tmp_path, monkeypatch):
-    finding = Finding("IB-1", "no star", "import-ban", path="pkg")
+    finding = GuardTestGenFinding("IB-1", "no star", "import-ban", path="pkg")
     files = {"pkg/__init__.py": "from os import *\n", "pkg/ok.py": "import os\n"}
     with pytest.raises(AssertionError, match=r"import \*"):
         _run_generated(tmp_path, monkeypatch, finding, files, "test_no_banned_imports")
 
 
 def test_generated_banned_module_guard_bites_and_passes(tmp_path, monkeypatch):
-    finding = Finding("IB-2", "no os.path", "import-ban", path="a.py", module="os.path")
+    finding = GuardTestGenFinding("IB-2", "no os.path", "import-ban", path="a.py", module="os.path")
     with pytest.raises(AssertionError, match="import os.path"):
         _run_generated(tmp_path, monkeypatch, finding,
                        {"a.py": "import os.path\n"}, "test_no_banned_imports")
@@ -176,7 +176,7 @@ def test_generated_banned_module_guard_bites_and_passes(tmp_path, monkeypatch):
 
 
 def test_generated_required_symbol_guard(tmp_path, monkeypatch):
-    finding = Finding("RS-1", "resolver must exist", "required-symbol",
+    finding = GuardTestGenFinding("RS-1", "resolver must exist", "required-symbol",
                       path="svc.py", symbol="resolve_ingest_url")
     _run_generated(tmp_path, monkeypatch, finding,
                    {"svc.py": "def resolve_ingest_url(x):\n    return x\n"},
@@ -188,7 +188,7 @@ def test_generated_required_symbol_guard(tmp_path, monkeypatch):
 
 
 def test_generated_metric_template_shape():
-    finding = Finding("M-1", "spike", "metric-anomaly", metric="error_rate")
+    finding = GuardTestGenFinding("M-1", "spike", "metric-anomaly", metric="error_rate")
     _filename, source = render_guard_test(finding)
     assert "importorskip" in source
     assert "SentinelAnomalyDetector.detect" in source
@@ -196,7 +196,7 @@ def test_generated_metric_template_shape():
 
 
 def test_generated_custom_template_is_honest_stub():
-    finding = Finding("C-1", "manual", "custom", invariant="encode me")
+    finding = GuardTestGenFinding("C-1", "manual", "custom", invariant="encode me")
     _filename, source = render_guard_test(finding)
     assert "pytest.skip" in source
 

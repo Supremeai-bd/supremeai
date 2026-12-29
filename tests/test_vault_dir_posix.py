@@ -61,7 +61,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TARGET = REPO_ROOT / "browser" / "ghost_tower" / "credential_vault.py"
+TARGET = REPO_ROOT / "apps" / "browser" / "ghost_tower" / "credential_vault.py"
 
 
 def _load_module():

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-ENDPOINTS_HEALTH = Path("core/api/routes/admin_dashboard/endpoints_health.py")
-GENERATOR = Path("core/scripts/tiny_brain_dataset_generator.py")
+ENDPOINTS_HEALTH = Path("apps/core/api/routes/admin_dashboard/endpoints_health.py")
+GENERATOR = Path("apps/core/scripts/tiny_brain_dataset_generator.py")
 
 
 def test_dead_hf_probe_is_gone():

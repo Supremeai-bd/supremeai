@@ -110,8 +110,9 @@ async def stream_events(
     async def _gen():
         try:
             # বাংলা: retry ফিল্ড — স্ন্যাপশট/স্ট্রিম বন্ধ হলে ক্লায়েন্ট ১.৫s টাইট-লুপে না পড়ে (ইস্যুর গ) প্রতিকার।
-            yield f"retry: {_STREAM_HEARTBEAT_S * 1000}\n"
-            yield _sse_event(
+            # মডিউল চুক্তি: প্রথম chunk-ই retry + connected একসাথে বহন করে।
+            retry_field = f"retry: {_STREAM_HEARTBEAT_S * 1000}\n"
+            yield retry_field + _sse_event(
                 "connected",
                 {
                     "status": "hub",

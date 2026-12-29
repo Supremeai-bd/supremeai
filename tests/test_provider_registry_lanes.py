@@ -62,7 +62,7 @@ def test_four_lanes_registered():
 def test_mistral_drift_closed_against_model_horizon():
     """model_horizon.json already tracks mistral/mistral-large-latest — the
     registry must now be able to route that exact model id."""
-    horizon = (REPO_ROOT / "gateway" / "model_horizon.json").read_text(encoding="utf-8")
+    horizon = (REPO_ROOT / "apps" / "gateway" / "model_horizon.json").read_text(encoding="utf-8")
     assert "mistral/mistral-large-latest" in horizon
     reg = _fresh_registry()
     mistral_models = {m["id"] for m in reg.get_provider("mistral").models}
@@ -100,7 +100,7 @@ def test_fail_closed_availability_without_env_keys(monkeypatch):
 
 
 def test_no_key_material_in_registry_source():
-    src = (REPO_ROOT / "core" / "services" / "dynamic_ai" / "provider_registry.py").read_text(
+    src = (REPO_ROOT / "apps" / "core" / "services" / "dynamic_ai" / "provider_registry.py").read_text(
         encoding="utf-8"
     )
     for marker in ("sk-", "ghp_", "github_pat_", "AKIA"):
