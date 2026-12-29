@@ -20,7 +20,6 @@ from collections.abc import AsyncGenerator
 
 # বাংলা মন্তব্য: aioredis মডিউল লেভেলে ইমপোর্ট করা হয়েছে যাতে টেস্টের সময় সঠিক মক ট্র্যাকিং বজায় থাকে।
 import redis.asyncio as aioredis  # type: ignore[import-untyped]
-
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
 
