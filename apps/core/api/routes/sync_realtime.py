@@ -85,7 +85,7 @@ def _publish(user_id: str, envelope: dict[str, Any]) -> None:
                 queue.get_nowait()
                 queue.put_nowait(envelope)
             except (asyncio.QueueEmpty, asyncio.QueueFull):
-                pass
+                logger.debug("sync queue race for user %s; envelope dropped", user_id)
 
 
 def _sse_event(event: str, data: dict[str, Any]) -> str:
@@ -142,7 +142,7 @@ async def stream_events(
             try:
                 subs.remove(queue)
             except ValueError:
-                pass
+                logger.debug("sync subscriber already removed for user %s", user_id)
             if not subs:
                 _subscribers.pop(user_id, None)
 

@@ -290,6 +290,9 @@ async def aggregate_cost_guard_spend() -> tuple[float, dict[str, float]]:
                     raw = await client.get(key)
                     value = float(raw) if raw is not None else 0.0
                 except (TypeError, ValueError):
+                    logger.warning(
+                        "corrupt cost_guard counter %r (raw=%r); skipped in total", key, raw
+                    )
                     continue
                 total += value
                 parts = key.split(":")

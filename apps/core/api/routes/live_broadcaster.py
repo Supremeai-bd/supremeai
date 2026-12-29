@@ -146,7 +146,9 @@ async def _handle_ws_lifecycle(websocket: WebSocket) -> None:
                 elif msg_type == "sync_request":
                     await broadcaster.broadcast_sync_complete({"status": "acknowledged"})
             except json.JSONDecodeError:
-                pass
+                logger.debug(
+                    "ignoring malformed websocket message: %s", raw_text[:120]
+                )
     except WebSocketDisconnect:
         broadcaster.disconnect(websocket)
     except Exception as exc:
