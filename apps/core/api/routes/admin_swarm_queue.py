@@ -19,10 +19,9 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from core.api.dependencies import get_current_admin
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-
-from core.api.dependencies import get_current_admin
 
 try:
     from api.routes.live_broadcaster import broadcaster
