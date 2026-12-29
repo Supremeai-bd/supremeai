@@ -29,7 +29,6 @@ Env: ``BACKUP_ENCRYPTION_KEY`` (Infisical থেকে, db-backup-এর এক�
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import subprocess
@@ -84,12 +83,9 @@ def confirm_ephemeral(env: dict[str, str]) -> bool:
     return (env.get("RESTORE_VERIFY_CONFIRM_EPHEMERAL") or "").strip() == "1"
 
 
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+from ops.backup.pg_nightly_backup import (
+    sha256_file,
+)
 
 
 def decrypt_cmd(src: Path, dst: Path) -> list[str]:

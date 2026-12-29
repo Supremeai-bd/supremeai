@@ -82,7 +82,6 @@ infra/tiny-brain-distill/tests/test_pipeline_corpus.py
 infra/tiny-brain-distill/tests/test_security_corpus.py
 infra/tiny-brain-distill/tests/test_trace_dataset.py
 apps/core/tests/security/test_codegen_gate_fail_closed.py
-# ২০২৬-১২-২৯ audit P0/P1 regression tests (PR #3041 + follow-up batches)
 apps/core/tests/core/test_agent_supervisor_lease.py
 apps/core/tests/core/test_distributed_budget.py
 apps/core/tests/core/test_mcp_client.py
