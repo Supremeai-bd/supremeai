@@ -9,12 +9,11 @@ generic per-session action executor. Routes register on the shared
 import logging
 from typing import Any, Literal
 
-from fastapi import Depends, HTTPException
-from pydantic import BaseModel, Field
-
 from core.api.deps import get_current_user_token
 from core.tools.browser.session_catalog import SavedBrowserSession, browser_session_catalog
 from core.tools.browser.session_manager import session_manager
+from fastapi import Depends, HTTPException
+from pydantic import BaseModel, Field
 
 from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
 
@@ -153,7 +152,7 @@ async def create_automation_session(
         )
     except PermissionError as exc:  # owner paused automation
         raise HTTPException(status_code=423, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001 — no browser → honest 503, not a fake 200
+    except Exception as exc:
         raise HTTPException(
             status_code=503, detail=f"Browser session could not be started: {exc}"
         ) from exc
@@ -190,7 +189,7 @@ async def execute_automation_action(
         verbatim reason instead of an opaque failure."""
         try:
             await locator.wait_for(state="visible", timeout=15_000)
-        except Exception as exc:  # noqa: BLE001 — playwright TimeoutError et al.
+        except Exception as exc:
             raise HTTPException(
                 status_code=408,
                 detail=f"Element {req.selector!r} not actionable for {action!r} within 15s: {exc}",
@@ -211,7 +210,7 @@ async def execute_automation_action(
         """Best-effort page title for real-browser UI chrome (never fatal)."""
         try:
             return await page.title()
-        except Exception:  # noqa: BLE001 — title is metadata, never fail the action
+        except Exception:
             _logger.debug("_page_title: exception suppressed", exc_info=True)
             return ""
     if action not in session.allowed_actions:
