@@ -30,10 +30,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar
 
-from brain.model_router import ModelRouter
 from core.cache import get_cache
 from core.cache.config_cache import config_cache
 from core.monitoring.logging_config import logger
+
+from brain.model_router import ModelRouter
 from database.tenant_db import TenantAwareFirestore
 
 T = TypeVar("T", bound="DataTrendAnomalyAgent")
