@@ -18,6 +18,9 @@ from __future__ import annotations
 import asyncio
 import hmac
 
+from core.api.dependencies import get_current_user_token
+from core.config import settings
+from core.monitoring.logging_config import logger
 from fastapi import (  # FIX: must be module-level — see below
     APIRouter,
     Depends,
@@ -26,10 +29,6 @@ from fastapi import (  # FIX: must be module-level — see below
     Response,
 )
 from pydantic import BaseModel, Field
-
-from core.api.dependencies import get_current_user_token
-from core.config import settings
-from core.monitoring.logging_config import logger
 
 from . import linking as link_svc
 from .handler import TelegramBotHandler
@@ -176,7 +175,7 @@ def create_telegram_router(handler: TelegramBotHandler):
             record = await link_svc.write_link(sub, identity)
         except link_svc.LinkingUnavailable as exc:
             raise HTTPException(status_code=503, detail=str(exc))
-        except Exception as exc:  # noqa: BLE001 — honest store failure, no fake success
+        except Exception as exc:
             logger.error(f"[telegram_link] widget link write failed: {type(exc).__name__}: {exc}")
             raise HTTPException(
                 status_code=503, detail="Linking store unavailable; try again."
