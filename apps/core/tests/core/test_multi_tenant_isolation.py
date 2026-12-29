@@ -8,10 +8,9 @@ from __future__ import annotations
 import sys
 
 import pytest
-from fastapi import HTTPException, status
-
 from core.api.dependencies import get_current_platform_admin
 from core.database.tenant_db import TenantAwareFirestore
+from fastapi import HTTPException, status
 
 # বাংলা মন্তব্য (#1580): `get_current_platform_admin` যে module-এর `settings` পড়ে সেটিই patch —
 # আগে dotted string `api.dependencies.settings...` dual-copy/package-attribute-এ ভেঙে যেত।
