@@ -45,12 +45,8 @@ from core.startup_validator import StartupValidator
 from core.utils.http_client import set_shared_client
 
 
-@asynccontextmanager
-async def app_lifespan(app):
-    """
-    SupremeAI 2.0 Core Lifespan Manager.
-    Handles high-concurrency initialization and defensive teardowns.
-    """
+async def _bootstrap_state_and_validation(app):
+    """Silent catcher, state hydration, startup validation (extracted)."""
     logger.info("🌐 Core Infrastructure Bootstrapping Active...")
 
     # Initialize Intelligent Silent Catcher for real-time observability
@@ -139,6 +135,9 @@ async def app_lifespan(app):
         {"subsystem": "config"},
     )
 
+async def _bootstrap_http_client(app):
+    """Global HTTP client pool initialization (extracted)."""
+
     # ── Parallelized Startup Phase 1: Independent services ──────────────────
     # বাংলা মন্তব্ব্য: P2 Fix — startup latency এবং cold start freeze এড়াতে
     # স্বাধীন সার্ভিসগুলো asyncio.gather() দিয়ে সমান্তরালে চালানো হচ্ছে।
@@ -154,6 +153,9 @@ async def app_lifespan(app):
     set_shared_client(service_container.global_http_client)
     service_container.model_router._http_client = service_container.global_http_client
     logger.info("✅ Global HTTP Connection Pool initialized [Max Cons: 200].")
+
+async def _bootstrap_independent_services(app):
+    """Phase-1 independent services init (extracted)."""
 
     # Parallel Phase: DB pool, Config cache, Redis, Tracing, CostGuard
     # Phase 1: independent infrastructure initialization.
@@ -185,6 +187,9 @@ async def app_lifespan(app):
             )
         )
 
+async def _bootstrap_orchestrator(app):
+    """Orchestrator initialization (extracted)."""
+
     # ── Sequential Phase 2: Services that depend on Phase 1 ───────��─────────
     # Orchestrator initialization (depends on HTTP client + DB)
     try:
@@ -206,6 +211,9 @@ async def app_lifespan(app):
             )
         )
         app.state.orchestrator = None
+
+async def _bootstrap_database_schema(app):
+    """Supabase schema bootstrap (extracted)."""
 
     # Supabase schema bootstrap (depends on DB pool)
     import os
@@ -263,6 +271,9 @@ async def app_lifespan(app):
             )
         )
 
+async def _bootstrap_zero_cost(app):
+    """Zero-Cost Architecture initialization (extracted)."""
+
     # Zero-Cost Architecture subsystem (issue #1830): adaptive circuit
     # breakers + learning engine + in-process queue (2k+ lines, heavily
     # unit-tested) shipped DARK — lifespan_manager() was never referenced by
@@ -291,6 +302,9 @@ async def app_lifespan(app):
             )
         )
 
+async def _bootstrap_background_services(app):
+    """Background maintenance/agents startup (extracted)."""
+
     # Background maintenance and agents are kept in a dedicated startup module.
     from core.startup.agents import start_background_services
 
@@ -309,7 +323,8 @@ async def app_lifespan(app):
             )
         )
 
-    yield  # এখানে অ্যাপ্লিকেশন ট্রাফিক রিসিভ করবে
+async def _shutdown_lifespan(app):
+    """Zero-Cost shutdown + shutdown_services (extracted)."""
 
     # Zero-Cost Architecture shutdown (issue #1830): stop queue worker +
     # learning engine gracefully. Fail-soft — shutdown must always continue.
@@ -324,3 +339,21 @@ async def app_lifespan(app):
     from core.shutdown import shutdown_services
 
     await shutdown_services(app)
+
+
+@asynccontextmanager
+async def app_lifespan(app):
+    """
+    SupremeAI 2.0 Core Lifespan Manager.
+    Handles high-concurrency initialization and defensive teardowns.
+    """
+    await _bootstrap_state_and_validation(app)
+    await _bootstrap_http_client(app)
+    await _bootstrap_independent_services(app)
+    await _bootstrap_orchestrator(app)
+    await _bootstrap_database_schema(app)
+    await _bootstrap_zero_cost(app)
+    await _bootstrap_background_services(app)
+
+    yield  # এখানে অ্যাপ্লিকেশন ট্রাফিক রিসিভ করবে
+    await _shutdown_lifespan(app)

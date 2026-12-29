@@ -50,189 +50,157 @@ if "pytest" not in sys.modules and os.getenv("CI") != "true":
     setup_logging()
 
 
-def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
-    """Create and configure the FastAPI application with all middleware and routes.
-
-    বাংলা মন্তব্ব্য: মিডলওয়্যার ইম্পোর্ট লেজিভাবে ফাংশনের ভিতরে করা হয়েছে
-    যাতে মডিউল লোড হতে দেরি না হয় এবং কোল্ড স্টার্ট ২০% দ্রুত হয়।
-    """
-
-    # বাংলা মন্তব্ব্য: লেজি ইম্পোর্ট — মিডলওয়্যার ক্লাস শুধু create_app() কল করলেই লোড হবে
-    from core.api.middleware import (
-        RequestIdMiddleware,
-        ResponseStandardizationMiddleware,
-        SupremeContextMiddleware,
-        TenantExtractionMiddleware,
-    )
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    # 🔬 Evolution v3.0: Enhanced lifespan with validation & health checks
+    import asyncio
     from core.lifespan import app_lifespan
-    from core.middleware.chaos_injector import ChaosInjectorMiddleware
 
-    # P0 (production docs exposure policy): gates /docs, /redoc and openapi.json.
-    from core.middleware.docs_auth import DocsAuthMiddleware
-    from core.middleware.idempotency_middleware import IdempotencyMiddleware
+    from core.api.routes.health_routes import register_check, set_liveness
+    from core.configuration.config_validator import print_config_summary, validate_config
+    from core.tools.browser.session_manager import shutdown_browser_sessions
+    from core.utils.platform_detect import DETECTED_PLATFORM, auto_set_platform_env
 
-    # RESTORE-AND-WIRE (2026-09-14): QueryTimingMiddleware was previously deleted as
-    # "orphan"; per the repo doctrine (wire-next before archive) it is now restored
-    # and wired — slow-request logging + rolling percentile history for /metrics.
-    from core.middleware.query_timing import QueryTimingMiddleware
-    from core.middleware.security import RequestValidationMiddleware, SecurityHeadersMiddleware
-    from core.monitoring.http_request_context import RequestContextMiddleware
-    from core.observability.observability_middleware import ObservabilityMiddleware
-    from core.rate_limit import RateLimitMiddleware
-    from core.security.api_key_middleware import APIKeyAuthMiddleware
-    from core.security.authentication.auth_middleware import AuthMiddleware
-    from core.security.autonoguard_middleware import AutonoGuardMiddleware
-    from core.security.origin_validator import TrustedOriginMiddleware
-    from core.security.protection.honeypot import HoneypotMiddleware
-    from fastapi.middleware.cors import CORSMiddleware
-
-    @asynccontextmanager
-    async def _lifespan(app: FastAPI):
-        # 🔬 Evolution v3.0: Enhanced lifespan with validation & health checks
-        import asyncio
-
-        from core.api.routes.health_routes import register_check, set_liveness
-        from core.configuration.config_validator import print_config_summary, validate_config
-        from core.tools.browser.session_manager import shutdown_browser_sessions
-        from core.utils.platform_detect import DETECTED_PLATFORM, auto_set_platform_env
-
-        if os.getenv("OPENAPI_GENERATION", "false").lower() == "true":
-            logger.info("🛠️ OPENAPI_GENERATION mode active. Bypassing lifespan checks.")
-            async with app_lifespan(app):
-                yield
-            await shutdown_browser_sessions()
-            return
-
-        logger.debug("\n" + "=" * 60)
-        logger.debug(f"🚀 SupremeAI Starting on {DETECTED_PLATFORM.platform.value.upper()}...")
-        logger.debug("=" * 60)
-
-        # Auto-detect platform
-        platform = auto_set_platform_env()
-        logger.debug(f"📍 Platform: {platform}")
-
-        # Validate configuration (Fail-Fast)
-        logger.debug("\n🔧 Validating configuration...")
-        result = validate_config()
-        if not result.is_valid:
-            logger.critical(result.format_errors())
-            if any(e.severity.value == "error" for e in result.errors):
-                logger.critical("❌ Fatal configuration errors. Exiting.")
-                import sys
-
-                sys.exit(1)
-        else:
-            logger.debug("✅ Configuration valid.")
-
-        # Print summary (masked secrets)
-        print_config_summary()
-
-        # Register health checks
-        logger.debug("\n🏥 Registering health checks...")
-
-        async def _check_database() -> bool:
-            # Audit fix (patch v3 session): two prior defects made this critical
-            # readiness check fail in EVERY environment:
-            #   1. ``from core.db import engine`` always yielded None (lazy
-            #      placeholder never resolved) → None.connect() AttributeError.
-            #   2. even with a real engine, the SYNC connect()/execute() API was
-            #      used against the ASYNC engine (asyncpg).
-            # Failures were also swallowed silently — now logged server-side.
-            try:
-                from core.db import get_engine
-                from core.secret_utils import unwrap_secret
-                from sqlalchemy import text
-
-                engine = get_engine()
-                async with engine.connect() as conn:
-                    await conn.execute(text("SELECT 1"))
-                return True
-            except Exception as exc:
-                # Direct Supabase REST ping fallback
-                try:
-                    import httpx
-
-                    supa_url = getattr(settings, "supabase_url", "")
-                    supa_key = unwrap_secret(
-                        getattr(settings, "supabase_service_key", "")
-                    ) or unwrap_secret(getattr(settings, "supabase_key", ""))
-                    if supa_url and supa_key:
-                        async with httpx.AsyncClient(timeout=4.0) as client:
-                            r = await client.get(
-                                f"{supa_url}/rest/v1/",
-                                headers={"apikey": supa_key, "Authorization": f"Bearer {supa_key}"},
-                            )
-                            if r.status_code in (200, 404):
-                                return True
-                except Exception as rest_exc:
-                    logger.debug(f"Supabase REST health fallback check failed: {rest_exc}")
-                logger.warning(f"Database health check failed: {exc}")
-                # বাংলা (P1 — role-aware DB degradation policy):
-                # একক সোর্স অব ট্রুথ core/health/health_policy.py::db_failure_readiness —
-                #   core (prod/stage): DB ফেল = NOT READY (degradation flag উপেক্ষিত)
-                #   core (dev/local):  flag দিলে dev convenience-এর জন্য allowed
-                #   worker/scraper/mcp: সব এনভে degradation allowed
-                from core.health.health_policy import db_failure_readiness
-
-                role = os.getenv("SUPREMEAI_SERVICE_ROLE", "core")
-                degradation_requested = (
-                    os.getenv("SUPABASE_ALLOW_DB_DEGRADATION", "false").lower() == "true"
-                )
-                serve_ready, reason = db_failure_readiness(
-                    role, settings.env, degradation_requested
-                )
-                if serve_ready:
-                    logger.warning(f"Database degraded mode ACTIVE: {reason}")
-                else:
-                    logger.error(f"Database readiness refused: {reason}")
-                return serve_ready
-
-        def _check_memory() -> bool:
-            try:
-                import psutil
-
-                mem = psutil.virtual_memory()
-                return mem.percent < 90
-            except ImportError:
-                return True
-
-        # In standalone scraper/worker roles, DB is not a critical gating check
-        # বাংলা: criticality সিদ্ধান্তও একক পলিসি মডিউল থেকে (P1 consistency)
-        from core.health.health_policy import is_critical_db_check
-
-        register_check(
-            "database",
-            _check_database,
-            critical=is_critical_db_check(os.getenv("SUPREMEAI_SERVICE_ROLE", "")),
-        )
-        register_check("memory", _check_memory, critical=False)
-
-        monitoring_task = None
-        healer = None
-        if settings.AUTO_HEALING_ENABLED:
-            try:
-                from core.services.auto_healer import get_healer
-
-                healer = get_healer()
-                monitoring_task = asyncio.create_task(healer.start_monitoring())
-            except Exception as e:
-                logger.warning(f"⚠️ Auto-healer unavailable, continuing without it: {e}")
-                healer = None
-
+    if os.getenv("OPENAPI_GENERATION", "false").lower() == "true":
+        logger.info("🛠️ OPENAPI_GENERATION mode active. Bypassing lifespan checks.")
         async with app_lifespan(app):
-            # বাংলা মন্তব্য (#1580): shutdown-এ set_liveness(False) হয়, কিন্তু startup-এ True-তে
-            # ফেরানো হতো না — একই process-এ দ্বিতীয় app lifecycle (in-process restart/টেস্ট)
-            # শুরু থেকেই /health/live-এ 503 "dead" দিত। এখন প্রতিটি startup নিজেই liveness দাবি করে।
-            set_liveness(True)
             yield
-
-        logger.debug("\n🛑 SupremeAI shutting down...")
-        set_liveness(False)
         await shutdown_browser_sessions()
+        return
 
-        if settings.AUTO_HEALING_ENABLED and monitoring_task and healer:
-            healer.stop_monitoring()
-            await monitoring_task
+    logger.debug("\n" + "=" * 60)
+    logger.debug(f"🚀 SupremeAI Starting on {DETECTED_PLATFORM.platform.value.upper()}...")
+    logger.debug("=" * 60)
+
+    # Auto-detect platform
+    platform = auto_set_platform_env()
+    logger.debug(f"📍 Platform: {platform}")
+
+    # Validate configuration (Fail-Fast)
+    logger.debug("\n🔧 Validating configuration...")
+    result = validate_config()
+    if not result.is_valid:
+        logger.critical(result.format_errors())
+        if any(e.severity.value == "error" for e in result.errors):
+            logger.critical("❌ Fatal configuration errors. Exiting.")
+            import sys
+
+            sys.exit(1)
+    else:
+        logger.debug("✅ Configuration valid.")
+
+    # Print summary (masked secrets)
+    print_config_summary()
+
+    # Register health checks
+    logger.debug("\n🏥 Registering health checks...")
+
+    async def _check_database() -> bool:
+        # Audit fix (patch v3 session): two prior defects made this critical
+        # readiness check fail in EVERY environment:
+        #   1. ``from core.db import engine`` always yielded None (lazy
+        #      placeholder never resolved) → None.connect() AttributeError.
+        #   2. even with a real engine, the SYNC connect()/execute() API was
+        #      used against the ASYNC engine (asyncpg).
+        # Failures were also swallowed silently — now logged server-side.
+        try:
+            from core.db import get_engine
+            from core.secret_utils import unwrap_secret
+            from sqlalchemy import text
+
+            engine = get_engine()
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+            return True
+        except Exception as exc:
+            # Direct Supabase REST ping fallback
+            try:
+                import httpx
+
+                supa_url = getattr(settings, "supabase_url", "")
+                supa_key = unwrap_secret(
+                    getattr(settings, "supabase_service_key", "")
+                ) or unwrap_secret(getattr(settings, "supabase_key", ""))
+                if supa_url and supa_key:
+                    async with httpx.AsyncClient(timeout=4.0) as client:
+                        r = await client.get(
+                            f"{supa_url}/rest/v1/",
+                            headers={"apikey": supa_key, "Authorization": f"Bearer {supa_key}"},
+                        )
+                        if r.status_code in (200, 404):
+                            return True
+            except Exception as rest_exc:
+                logger.debug(f"Supabase REST health fallback check failed: {rest_exc}")
+            logger.warning(f"Database health check failed: {exc}")
+            # বাংলা (P1 — role-aware DB degradation policy):
+            # একক সোর্স অব ট্রুথ core/health/health_policy.py::db_failure_readiness —
+            #   core (prod/stage): DB ফেল = NOT READY (degradation flag উপেক্ষিত)
+            #   core (dev/local):  flag দিলে dev convenience-এর জন্য allowed
+            #   worker/scraper/mcp: সব এনভে degradation allowed
+            from core.health.health_policy import db_failure_readiness
+
+            role = os.getenv("SUPREMEAI_SERVICE_ROLE", "core")
+            degradation_requested = (
+                os.getenv("SUPABASE_ALLOW_DB_DEGRADATION", "false").lower() == "true"
+            )
+            serve_ready, reason = db_failure_readiness(
+                role, settings.env, degradation_requested
+            )
+            if serve_ready:
+                logger.warning(f"Database degraded mode ACTIVE: {reason}")
+            else:
+                logger.error(f"Database readiness refused: {reason}")
+            return serve_ready
+
+    def _check_memory() -> bool:
+        try:
+            import psutil
+
+            mem = psutil.virtual_memory()
+            return mem.percent < 90
+        except ImportError:
+            return True
+
+    # In standalone scraper/worker roles, DB is not a critical gating check
+    # বাংলা: criticality সিদ্ধান্তও একক পলিসি মডিউল থেকে (P1 consistency)
+    from core.health.health_policy import is_critical_db_check
+
+    register_check(
+        "database",
+        _check_database,
+        critical=is_critical_db_check(os.getenv("SUPREMEAI_SERVICE_ROLE", "")),
+    )
+    register_check("memory", _check_memory, critical=False)
+
+    monitoring_task = None
+    healer = None
+    if settings.AUTO_HEALING_ENABLED:
+        try:
+            from core.services.auto_healer import get_healer
+
+            healer = get_healer()
+            monitoring_task = asyncio.create_task(healer.start_monitoring())
+        except Exception as e:
+            logger.warning(f"⚠️ Auto-healer unavailable, continuing without it: {e}")
+            healer = None
+
+    async with app_lifespan(app):
+        # বাংলা মন্তব্য (#1580): shutdown-এ set_liveness(False) হয়, কিন্তু startup-এ True-তে
+        # ফেরানো হতো না — একই process-এ দ্বিতীয় app lifecycle (in-process restart/টেস্ট)
+        # শুরু থেকেই /health/live-এ 503 "dead" দিত। এখন প্রতিটি startup নিজেই liveness দাবি করে।
+        set_liveness(True)
+        yield
+
+    logger.debug("\n🛑 SupremeAI shutting down...")
+    set_liveness(False)
+    await shutdown_browser_sessions()
+
+    if settings.AUTO_HEALING_ENABLED and monitoring_task and healer:
+        healer.stop_monitoring()
+        await monitoring_task
+
+def _build_fastapi_app(title):
+    """Docs-exposure policy + FastAPI construction (extracted from create_app)."""
 
     # বাংলা (P0 — production docs/OpenAPI exposure policy):
     # আগে এখানে getattr(settings, "docs_enabled", True) ছিল — settings-এ
@@ -260,6 +228,10 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
         openapi_url=openapi_url,
         lifespan=_lifespan,
     )
+    return app
+
+def _resolve_cors_origins():
+    """CORS origins/credentials resolution (extracted from create_app)."""
 
     # বাংলা মন্তব্ব্য: মিডলওয়্যার চেইন — ORDER IS CRITICAL FOR SECURITY
     #
@@ -328,6 +300,37 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
                 "Set USER_CORS_ORIGINS and/or ADMIN_CORS_ORIGINS env vars for strict security."
             )
             origins = [f"https://{h}" for h in settings.allowed_hosts if h != "testserver"]
+    return origins, cors_allow_credentials
+
+def _install_middleware(app, origins, cors_allow_credentials):
+    """Middleware chain installation (extracted from create_app)."""
+    # বাংলা মন্তব্ব্য: লেজি ইম্পোর্ট — মিডলওয়্যার ক্লাস শুধু create_app() কল করলেই লোড হবে
+    from core.api.middleware import (
+        RequestIdMiddleware,
+        ResponseStandardizationMiddleware,
+        SupremeContextMiddleware,
+        TenantExtractionMiddleware,
+    )
+    from core.middleware.chaos_injector import ChaosInjectorMiddleware
+
+    # P0 (production docs exposure policy): gates /docs, /redoc and openapi.json.
+    from core.middleware.docs_auth import DocsAuthMiddleware
+    from core.middleware.idempotency_middleware import IdempotencyMiddleware
+
+    # RESTORE-AND-WIRE (2026-09-14): QueryTimingMiddleware was previously deleted as
+    # "orphan"; per the repo doctrine (wire-next before archive) it is now restored
+    # and wired — slow-request logging + rolling percentile history for /metrics.
+    from core.middleware.query_timing import QueryTimingMiddleware
+    from core.middleware.security import RequestValidationMiddleware, SecurityHeadersMiddleware
+    from core.monitoring.http_request_context import RequestContextMiddleware
+    from core.observability.observability_middleware import ObservabilityMiddleware
+    from core.rate_limit import RateLimitMiddleware
+    from core.security.api_key_middleware import APIKeyAuthMiddleware
+    from core.security.authentication.auth_middleware import AuthMiddleware
+    from core.security.autonoguard_middleware import AutonoGuardMiddleware
+    from core.security.origin_validator import TrustedOriginMiddleware
+    from core.security.protection.honeypot import HoneypotMiddleware
+    from fastapi.middleware.cors import CORSMiddleware
 
     # 1. RequestContextMiddleware - Always first to establish context
     app.add_middleware(RequestContextMiddleware)
@@ -463,6 +466,9 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
     # Fail-open: ENV ≠ production বা ORIGIN_VERIFY_KEY সেট না থাকলে middleware no-op।
     app.add_middleware(OriginShieldMiddleware)
 
+def _register_routers(app):
+    """Router registration (extracted from create_app)."""
+
     # বাংলা মন্তব্ব্য: canonical browser session/action routes
     # Keep browser routes mounted explicitly so route discovery cannot depend on
     # the optional safe-import registry in api.routes.__init__.
@@ -536,6 +542,9 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
     except Exception as exc:  # fail-visible, never fail-silent
         logger.error(f"Unified router registry failed to mount: {exc}")
         raise
+
+def _install_root_and_handlers(app):
+    """Root/release endpoints, exception handler, instrumentation (extracted)."""
 
     # বাংলা (#2080 Phase 3): এক রুটে একাধিক method দিলে FastAPI **সব method-এ একই**
     # `unique_id` বসায় (শেষ method থেকে) → GET ও HEAD দুটোরই `root__head`, আর কোনটা
@@ -636,6 +645,18 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
     except ImportError:
         logger.warning("⚠️ opentelemetry-instrumentation-fastapi not installed.")
 
+
+def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
+    """Create and configure the FastAPI application with all middleware and routes.
+
+    বাংলা মন্তব্ব্য: মিডলওয়্যার ইম্পোর্ট লেজিভাবে ফাংশনের ভিতরে করা হয়েছে
+    যাতে মডিউল লোড হতে দেরি না হয় এবং কোল্ড স্টার্ট ২০% দ্রুত হয়।
+    """
+    app = _build_fastapi_app(title)
+    origins, cors_allow_credentials = _resolve_cors_origins()
+    _install_middleware(app, origins, cors_allow_credentials)
+    _register_routers(app)
+    _install_root_and_handlers(app)
     return app
 
 

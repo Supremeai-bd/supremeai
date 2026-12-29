@@ -353,16 +353,8 @@ def _audit(
 # =============================================================================
 
 
-def build_server() -> Server:
-    """
-    SupremeAI Memory MCP Server তৈরি করে সব tools সহ।
-    বাংলা মন্তব্য: Official MCP SDK-এর Server class ব্যবহার করা হচ্ছে।
-    """
-    if not _MCP_AVAILABLE:
-        raise RuntimeError("mcp package not installed. Run: poetry add mcp")
-
-    server = Server("supremeai-memory")
-
+def _build_memory_stores():
+    """Memory layers built once (extracted from build_server)."""
     # বাংলা মন্তব্য: Memory layers একবারই initialize করা হচ্ছে (singleton pattern)
     chroma = ChromaDBStore(collection_name="supremeai_kg") if _CHROMA_OK else None
     kg = KnowledgeGraph(chroma_store=chroma)
@@ -371,17 +363,11 @@ def build_server() -> Server:
     supabase = SupabaseStore() if _SUPABASE_OK else None
     rag = RAGPipeline(vector_store=chroma) if _RAG_OK and chroma else None
 
-    # =========================================================================
-    # Tool Definitions
-    # =========================================================================
+    return chroma, kg, episodic, sliding, supabase, rag
 
-    # বাংলা মন্তব্য (prod-audit P1-9): handler registration নিচে build_server-এর শেষে —
-    # mcp>=1.30 SDK-এ Server.list_tools()/call_tool() decorator নেই (add_request_handler API),
-    # তাই সরাসরি decorator ব্যবহার করলে HTTP mount-ই ভাঙত। পুরনো SDK হলে নিচের branch-এ
-    # একই decorator দিয়ে register হয়।
-    async def _list_tools_impl() -> list[Tool]:
-        """সকল available tools এর তালিকা।"""
-        return [
+
+def _knowledge_graph_tools() -> list[Tool]:
+    return [
             # --- Knowledge Graph (Official MCP compatible) ---
             Tool(
                 name="create_entities",
@@ -538,6 +524,11 @@ def build_server() -> Server:
                     "required": ["names"],
                 },
             ),
+    ]
+
+
+def _document_rag_tools() -> list[Tool]:
+    return [
             # --- Vector / Semantic ---
             Tool(
                 name="store_document",
@@ -600,6 +591,11 @@ def build_server() -> Server:
                     "required": ["doc_id", "content"],
                 },
             ),
+    ]
+
+
+def _episode_session_tools() -> list[Tool]:
+    return [
             # --- Episodic Memory ---
             Tool(
                 name="record_task",
@@ -705,6 +701,11 @@ def build_server() -> Server:
                     },
                 },
             ),
+    ]
+
+
+def _learned_fact_tools() -> list[Tool]:
+    return [
             # --- Long Term Facts (Supabase) ---
             Tool(
                 name="remember_fact",
@@ -742,35 +743,238 @@ def build_server() -> Server:
                     "required": ["query"],
                 },
             ),
-        ]
+    ]
 
-    # =========================================================================
-    # Resources (MCP Protocol — Data/State Exposure)
-    # বাংলা মন্তব্য: AI clients এই resources পড়তে পারে সরাসরি — কোনো tool call ছাড়াই
-    # =========================================================================
 
-    async def _list_resources_impl() -> list[types.Resource]:
-        """সকল available resources এর তালিকা।"""
-        return [
-            types.Resource(
-                uri="mcp://memory/knowledge-graph",
-                name="Knowledge Graph",
-                description="Complete knowledge graph state — entities, relations, observations",
-                mimeType="application/json",
-            ),
-            types.Resource(
-                uri="mcp://memory/session-stats",
-                name="Session Statistics",
-                description="Sliding window memory statistics — token counts, window summaries",
-                mimeType="application/json",
-            ),
-            types.Resource(
-                uri="mcp://memory/health",
-                name="Memory System Health",
-                description="Health status of all memory layers (ChromaDB, Supabase, Episodic, RAG)",
-                mimeType="application/json",
-            ),
-        ]
+# =========================================================================
+# Tool Definitions
+# =========================================================================
+
+# বাংলা মন্তব্য (prod-audit P1-9): handler registration নিচে build_server-এর শেষে —
+# mcp>=1.30 SDK-এ Server.list_tools()/call_tool() decorator নেই (add_request_handler API),
+# তাই সরাসরি decorator ব্যবহার করলে HTTP mount-ই ভাঙত। পুরনো SDK হলে নিচের branch-এ
+# একই decorator দিয়ে register হয়।
+async def _list_tools_impl() -> list[Tool]:
+    """সকল available tools এর তালিকা।"""
+    return [
+        *_knowledge_graph_tools(),
+        *_document_rag_tools(),
+        *_episode_session_tools(),
+        *_learned_fact_tools(),
+    ]
+
+
+
+# =========================================================================
+# Resources (MCP Protocol — Data/State Exposure)
+# বাংলা মন্তব্য: AI clients এই resources পড়তে পারে সরাসরি — কোনো tool call ছাড়াই
+# =========================================================================
+
+async def _list_resources_impl() -> list[types.Resource]:
+    """সকল available resources এর তালিকা।"""
+    return [
+        types.Resource(
+            uri="mcp://memory/knowledge-graph",
+            name="Knowledge Graph",
+            description="Complete knowledge graph state — entities, relations, observations",
+            mimeType="application/json",
+        ),
+        types.Resource(
+            uri="mcp://memory/session-stats",
+            name="Session Statistics",
+            description="Sliding window memory statistics — token counts, window summaries",
+            mimeType="application/json",
+        ),
+        types.Resource(
+            uri="mcp://memory/health",
+            name="Memory System Health",
+            description="Health status of all memory layers (ChromaDB, Supabase, Episodic, RAG)",
+            mimeType="application/json",
+        ),
+    ]
+
+
+
+# =========================================================================
+# Prompts (MCP Protocol — Reusable Workflow Templates)
+# বাংলা মন্তব্য: AI clients এই prompt templates ব্যবহার করে জটিল workflow automate করতে পারে
+# =========================================================================
+
+async def _list_prompts_impl() -> list[types.Prompt]:
+    """সকল available prompt templates এর তালিকা।"""
+    return [
+        types.Prompt(
+            name="heal_error",
+            description="Analyze an error, search memory for similar past fixes, and generate a healing plan",
+            arguments=[
+                types.PromptArgument(
+                    name="error_message",
+                    description="The error message or stack trace to analyze",
+                    required=True,
+                ),
+                types.PromptArgument(
+                    name="context",
+                    description="Additional context about where the error occurred",
+                    required=False,
+                ),
+            ],
+        ),
+        types.Prompt(
+            name="deploy_preflight",
+            description="Run a complete deployment preflight check — memory state, service health, and readiness",
+            arguments=[
+                types.PromptArgument(
+                    name="target_environment",
+                    description="Target environment (staging, production)",
+                    required=True,
+                ),
+            ],
+        ),
+        types.Prompt(
+            name="recall_context",
+            description="Recall relevant context from all memory layers for a given topic or query",
+            arguments=[
+                types.PromptArgument(
+                    name="query",
+                    description="The topic or query to recall context for",
+                    required=True,
+                ),
+                types.PromptArgument(
+                    name="max_results",
+                    description="Maximum number of results to return (default: 5)",
+                    required=False,
+                ),
+            ],
+        ),
+    ]
+
+
+
+async def _get_prompt_impl(name: str, arguments: dict[str, Any] | None) -> types.GetPromptResult:
+    """নির্দিষ্ট prompt template return করে।"""
+    if arguments is None:
+        arguments = {}
+
+    if name == "heal_error":
+        error_msg = arguments.get("error_message", "Unknown error")
+        ctx = arguments.get("context", "No additional context provided")
+        prompt_text = f"""## Error Healing Workflow
+
+### Error to Analyze
+{error_msg}
+
+### Context
+{ctx}
+
+### Instructions
+1. Search memory for similar past errors using `search_semantic` tool
+2. Check episodic memory for past fixes using `get_similar_tasks`
+3. Analyze the root cause
+4. Generate a step-by-step healing plan
+5. If successful, record the fix using `record_task` for future reference
+
+### Policy Note
+This workflow operates under R2 risk level — read-only memory access unless explicitly approved for mutations.
+"""
+        return types.GetPromptResult(
+            description="Error healing workflow prompt",
+            messages=[
+                types.PromptMessage(
+                    role="user", content=types.TextContent(type="text", text=prompt_text)
+                )
+            ],
+        )
+
+    elif name == "deploy_preflight":
+        env = arguments.get("target_environment", "staging")
+        prompt_text = f"""## Deployment Preflight Check — {env}
+
+### Checklist
+1. **Memory Health**: Read `mcp://memory/health` to verify all memory layers are operational
+2. **Knowledge Graph**: Read `mcp://memory/knowledge-graph` to check entity/relation integrity
+3. **Session Stats**: Read `mcp://memory/session-stats` to verify sliding window state
+4. **Recent Episodes**: Use `get_recent_episodes` to check for recent deployment-related events
+5. **Similar Tasks**: Use `get_similar_tasks` to find past deployment experiences
+
+### Authorization
+- Target environment: {env}
+- Risk level: R3 (REQUIRE_APPROVAL for production deployments)
+- Human approval required before any deployment action
+
+### Output Format
+Return a structured preflight report with:
+- overall_status: "ready" | "blocked" | "degraded"
+- checks: array of individual check results
+- blockers: array of issues preventing deployment
+- recommendations: array of suggested actions
+"""
+        return types.GetPromptResult(
+            description=f"Deployment preflight checklist for {env}",
+            messages=[
+                types.PromptMessage(
+                    role="user", content=types.TextContent(type="text", text=prompt_text)
+                )
+            ],
+        )
+
+    elif name == "recall_context":
+        query = arguments.get("query", "")
+        max_results = arguments.get("max_results", 5)
+        prompt_text = f"""## Context Recall — {query}
+
+### Instructions
+Search all memory layers for relevant context about: **{query}**
+
+### Steps
+1. Use `search_semantic` to find vector-similar documents (n={max_results})
+2. Use `search_nodes` to find knowledge graph entities related to the query
+3. Use `get_similar_tasks` to find past similar task executions
+4. Use `recall_facts` to find stored long-term facts
+5. Synthesize all results into a coherent context summary
+
+### Output Format
+Return a structured context report with:
+- summary: synthesized context summary
+- sources: array of sources (knowledge graph, episodic, semantic, facts)
+- confidence: overall confidence score (0-1)
+- gaps: array of missing information
+
+### Query Details
+- Original query: {query}
+- Max results per layer: {max_results}
+"""
+        return types.GetPromptResult(
+            description=f"Context recall workflow for: {query}",
+            messages=[
+                types.PromptMessage(
+                    role="user", content=types.TextContent(type="text", text=prompt_text)
+                )
+            ],
+        )
+
+    return types.GetPromptResult(
+        description="Unknown prompt",
+        messages=[
+            types.PromptMessage(
+                role="user",
+                content=types.TextContent(type="text", text=f"Unknown prompt: {name}"),
+            )
+        ],
+    )
+
+
+
+def build_server() -> Server:
+    """
+    SupremeAI Memory MCP Server তৈরি করে সব tools সহ।
+    বাংলা মন্তব্য: Official MCP SDK-এর Server class ব্যবহার করা হচ্ছে।
+    """
+    if not _MCP_AVAILABLE:
+        raise RuntimeError("mcp package not installed. Run: poetry add mcp")
+
+    server = Server("supremeai-memory")
+
+    chroma, kg, episodic, sliding, supabase, rag = _build_memory_stores()
 
     async def _read_resource_impl(uri: str) -> str:
         """নির্দিষ্ট URI থেকে resource data পড়ে।"""
@@ -803,171 +1007,6 @@ def build_server() -> Server:
             return json.dumps(health, ensure_ascii=False, indent=2)
 
         return json.dumps({"error": f"Unknown resource: {uri}"})
-
-    # =========================================================================
-    # Prompts (MCP Protocol — Reusable Workflow Templates)
-    # বাংলা মন্তব্য: AI clients এই prompt templates ব্যবহার করে জটিল workflow automate করতে পারে
-    # =========================================================================
-
-    async def _list_prompts_impl() -> list[types.Prompt]:
-        """সকল available prompt templates এর তালিকা।"""
-        return [
-            types.Prompt(
-                name="heal_error",
-                description="Analyze an error, search memory for similar past fixes, and generate a healing plan",
-                arguments=[
-                    types.PromptArgument(
-                        name="error_message",
-                        description="The error message or stack trace to analyze",
-                        required=True,
-                    ),
-                    types.PromptArgument(
-                        name="context",
-                        description="Additional context about where the error occurred",
-                        required=False,
-                    ),
-                ],
-            ),
-            types.Prompt(
-                name="deploy_preflight",
-                description="Run a complete deployment preflight check — memory state, service health, and readiness",
-                arguments=[
-                    types.PromptArgument(
-                        name="target_environment",
-                        description="Target environment (staging, production)",
-                        required=True,
-                    ),
-                ],
-            ),
-            types.Prompt(
-                name="recall_context",
-                description="Recall relevant context from all memory layers for a given topic or query",
-                arguments=[
-                    types.PromptArgument(
-                        name="query",
-                        description="The topic or query to recall context for",
-                        required=True,
-                    ),
-                    types.PromptArgument(
-                        name="max_results",
-                        description="Maximum number of results to return (default: 5)",
-                        required=False,
-                    ),
-                ],
-            ),
-        ]
-
-    async def _get_prompt_impl(name: str, arguments: dict[str, Any] | None) -> types.GetPromptResult:
-        """নির্দিষ্ট prompt template return করে।"""
-        if arguments is None:
-            arguments = {}
-
-        if name == "heal_error":
-            error_msg = arguments.get("error_message", "Unknown error")
-            ctx = arguments.get("context", "No additional context provided")
-            prompt_text = f"""## Error Healing Workflow
-
-### Error to Analyze
-{error_msg}
-
-### Context
-{ctx}
-
-### Instructions
-1. Search memory for similar past errors using `search_semantic` tool
-2. Check episodic memory for past fixes using `get_similar_tasks`
-3. Analyze the root cause
-4. Generate a step-by-step healing plan
-5. If successful, record the fix using `record_task` for future reference
-
-### Policy Note
-This workflow operates under R2 risk level — read-only memory access unless explicitly approved for mutations.
-"""
-            return types.GetPromptResult(
-                description="Error healing workflow prompt",
-                messages=[
-                    types.PromptMessage(
-                        role="user", content=types.TextContent(type="text", text=prompt_text)
-                    )
-                ],
-            )
-
-        elif name == "deploy_preflight":
-            env = arguments.get("target_environment", "staging")
-            prompt_text = f"""## Deployment Preflight Check — {env}
-
-### Checklist
-1. **Memory Health**: Read `mcp://memory/health` to verify all memory layers are operational
-2. **Knowledge Graph**: Read `mcp://memory/knowledge-graph` to check entity/relation integrity
-3. **Session Stats**: Read `mcp://memory/session-stats` to verify sliding window state
-4. **Recent Episodes**: Use `get_recent_episodes` to check for recent deployment-related events
-5. **Similar Tasks**: Use `get_similar_tasks` to find past deployment experiences
-
-### Authorization
-- Target environment: {env}
-- Risk level: R3 (REQUIRE_APPROVAL for production deployments)
-- Human approval required before any deployment action
-
-### Output Format
-Return a structured preflight report with:
-- overall_status: "ready" | "blocked" | "degraded"
-- checks: array of individual check results
-- blockers: array of issues preventing deployment
-- recommendations: array of suggested actions
-"""
-            return types.GetPromptResult(
-                description=f"Deployment preflight checklist for {env}",
-                messages=[
-                    types.PromptMessage(
-                        role="user", content=types.TextContent(type="text", text=prompt_text)
-                    )
-                ],
-            )
-
-        elif name == "recall_context":
-            query = arguments.get("query", "")
-            max_results = arguments.get("max_results", 5)
-            prompt_text = f"""## Context Recall — {query}
-
-### Instructions
-Search all memory layers for relevant context about: **{query}**
-
-### Steps
-1. Use `search_semantic` to find vector-similar documents (n={max_results})
-2. Use `search_nodes` to find knowledge graph entities related to the query
-3. Use `get_similar_tasks` to find past similar task executions
-4. Use `recall_facts` to find stored long-term facts
-5. Synthesize all results into a coherent context summary
-
-### Output Format
-Return a structured context report with:
-- summary: synthesized context summary
-- sources: array of sources (knowledge graph, episodic, semantic, facts)
-- confidence: overall confidence score (0-1)
-- gaps: array of missing information
-
-### Query Details
-- Original query: {query}
-- Max results per layer: {max_results}
-"""
-            return types.GetPromptResult(
-                description=f"Context recall workflow for: {query}",
-                messages=[
-                    types.PromptMessage(
-                        role="user", content=types.TextContent(type="text", text=prompt_text)
-                    )
-                ],
-            )
-
-        return types.GetPromptResult(
-            description="Unknown prompt",
-            messages=[
-                types.PromptMessage(
-                    role="user",
-                    content=types.TextContent(type="text", text=f"Unknown prompt: {name}"),
-                )
-            ],
-        )
 
     # =========================================================================
     # Tool Handlers
