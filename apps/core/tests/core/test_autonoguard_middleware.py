@@ -13,13 +13,12 @@ This module tests:
 
 from unittest.mock import AsyncMock, patch
 
-from fastapi import FastAPI
-from fastapi.responses import PlainTextResponse
-from fastapi.testclient import TestClient
-
 import core.autonoguard_engine as engine_module
 from core.autonoguard_engine import OperationContext
 from core.security.autonoguard_middleware import AutonoGuardMiddleware
+from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
+from fastapi.testclient import TestClient
 
 # --- Middleware Tests ---
 
