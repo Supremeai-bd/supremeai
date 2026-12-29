@@ -1294,7 +1294,7 @@ async def health_aggregation():
             last_err = None
             for probe_url in candidates:
                 try:
-                    r = await client.get(probe_url)
+                    r = await client.get(probe_url, headers={"User-Agent": "Mozilla/5.0 (compatible; SupremeAI-HealthProbe/1.0)"})
                     res_status = r.status_code
                     if res_status == 200:
                         break
