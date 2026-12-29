@@ -13,11 +13,9 @@ from typing import Any
 from core.bg_tasks import spawn
 from core.monitoring.logging_config import logger
 
-try:
-    from .circuit_breaker import CircuitBreakerManager
-except ImportError:
-    # Fallback to the canonical resilience circuit breaker (issue #2250)
-    from core.resilience.circuit_breaker import RedisCircuitBreaker as CircuitBreakerManager
+# বাংলা মন্তব্য (সরলীকরণ, অডিট 2026-12-30): আগের `.circuit_breaker` মডিউলটি রিপোতে
+# নেই — try-শাখা কখনো সফল হত না, সবসময় fallback-ই চলত। সরাসরি canonical (issue #2250)।
+from core.resilience.circuit_breaker import RedisCircuitBreaker as CircuitBreakerManager
 
 
 # ── Canonical vocabulary (Issue #1097) ────────────────────────────────

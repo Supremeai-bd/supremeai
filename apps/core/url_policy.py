@@ -203,6 +203,14 @@ def host_literal_is_blocked(host: str) -> bool:
         if cleaned.endswith(suffix):
             return True
     for prefix in PRIVATE_PREFIXES:
+        # বাংলা মন্তব্য (bug-fix, অডিট 2026-12-30): "fc" = IPv6 unique-local (fc00::/7)
+        # প্রিফিক্স — শুধু IPv6-literal-এ (colon থাকলে) প্রযোজ্য। আগে bare startswith
+        # সব hostname-এ চলত: fcbayern.com / fcbarcelona.com-এর মতো বৈধ ডোমেইন
+        # "private" ধরে ব্লক হয়ে যেত (false-positive)। hostname-এ colon থাকতে পারে না।
+        if prefix == "fc":
+            if cleaned.startswith(prefix) and ":" in cleaned:
+                return True
+            continue
         if cleaned.startswith(prefix):
             return True
     try:

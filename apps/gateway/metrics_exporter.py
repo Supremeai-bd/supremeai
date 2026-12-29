@@ -24,15 +24,22 @@ _OTLP_LOCK = threading.Lock()
 try:
     from core.observability.metrics_registry import normalize_route_path
 except ImportError:
-    _UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
-    _NUM_RE = re.compile(r"/(?:\d+)(?=/|$|\?)")
+    # বাংলা মন্তব্য (অডিট 2026-12-30): fallback-আগে কেবল UUID+numeric জানত — canonical
+    # (core.observability.metrics_registry) resource-id (`key_…`, `task_…`) ও hex-token
+    # `{hash}` নিয়মও বসায়; missing নিয়ম = Prometheus-লেবেলে PII/cardinality লিক।
+    # এখন ৪ নিয়মই canonical-এর হুবহু ক্রমে; parity-test দিয়ে লক করা
+    # (tests/test_route_path_fallback_parity.py)।
+    _FALLBACK_ROUTE_RULES = (
+        (re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), "{id}"),
+        (re.compile(r"/(?:usr|user|task|sess|session|key|chatcmpl|msg|req)_[a-zA-Z0-9_\-]+(?=/|$|\?)", re.IGNORECASE), "/{id}"),
+        (re.compile(r"\b[0-9a-fA-F]{16,}\b"), "{hash}"),
+        (re.compile(r"/(?:\d+)(?=/|$|\?)"), "/{id}"),
+    )
 
     def normalize_route_path(path: str) -> str:
-        if not path:
-            return "/"
-        clean = path.split("?")[0]
-        clean = _UUID_RE.sub("{id}", clean)
-        clean = _NUM_RE.sub("/{id}", clean)
+        clean = path.split("?")[0] if path else "/"
+        for pattern, repl in _FALLBACK_ROUTE_RULES:
+            clean = pattern.sub(repl, clean)
         return clean
 
 try:
