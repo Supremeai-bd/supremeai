@@ -16,11 +16,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from core.agents.runtime.agent_registry import AgentRecord, get_agent_registry
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
 from api.dependencies import get_project_admin
-from core.agents.runtime.agent_registry import AgentRecord, get_agent_registry
 
 router = APIRouter(prefix="/api/v1/agents", tags=["agent-registry"])
 
