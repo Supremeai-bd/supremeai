@@ -22,6 +22,7 @@ class RoutingExecutionMode(StrEnum):
 
 
 # বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+ExecutionMode = RoutingExecutionMode
 
 
 class TaskClass(StrEnum):

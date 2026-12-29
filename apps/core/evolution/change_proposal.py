@@ -34,6 +34,7 @@ class ChangeProposalState(StrEnum):
 
 
 # বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+ProposalState = ChangeProposalState
 
 
 class ChangeType(StrEnum):
