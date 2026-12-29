@@ -11,15 +11,14 @@ import os
 import time
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
-
 from core.cache.redis_manager import redis_manager
 from core.database.db_schema_gate import check_schema_status, production_schema_incompatible
 from core.degraded_mode import db_degraded
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, HTTPException, Response
+from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 router = APIRouter()
 
@@ -80,7 +79,7 @@ def _router_drops() -> dict | None:
     """
     try:
         from core.api import routers as routers_module
-    except Exception as exc:  # noqa: BLE001 — health probe কখনো crash করবে না
+    except Exception as exc:
         # বাংলা: নীরব `return` নয় — ``test_no_silent_exception_swallow`` (issue #1743
         # শ্রেণি) ঠিক এই প্যাটার্নটাই ধরে। "কোনো ড্রপ নেই" বনাম "জানা যায়নি"-র
         # পার্থক্য ডিবাগে জরুরি, তাই অন্তত ডিবাগ-লগ রাখি।
@@ -94,7 +93,7 @@ def _router_import_failures() -> list[dict] | None:
     """`core.api.routes.import_failures()` — import-স্তরের ব্যর্থতা (P0-৩ স্তর ১)।"""
     try:
         from core.api import routes as routes_module
-    except Exception as exc:  # noqa: BLE001 — health probe কখনো crash করবে না
+    except Exception as exc:
         logger.debug("router_import_failures unavailable: %s", exc)
         return None
     reader = getattr(routes_module, "import_failures", None)
@@ -102,7 +101,7 @@ def _router_import_failures() -> list[dict] | None:
         return None
     try:
         value = reader()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.debug("router_import_failures reader failed: %s", exc)
         return None
     return value if isinstance(value, list) else None
@@ -251,7 +250,7 @@ async def readiness_check():
     try:
         schema_reason = await asyncio.to_thread(production_schema_incompatible)
         schema_status = await asyncio.to_thread(check_schema_status)
-    except Exception as exc:  # noqa: BLE001 — probe must never crash readiness
+    except Exception as exc:
         logger.warning(f"schema gate probe error (treated as unknown): {exc}")
         schema_reason = None
         schema_status = {"checked": False, "reason": "probe error", "missing": [], "present": []}
