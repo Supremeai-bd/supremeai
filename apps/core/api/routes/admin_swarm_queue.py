@@ -1,8 +1,17 @@
 """Admin Swarm Workers & Task Queue Management API.
 
-বাংলা: SupremeAI Swarm Workers এবং Task Queue ম্যানেজমেন্ট এন্ডপয়েন্টস।
-ফ্রন্টএন্ডের AdminSwarmView এবং AdminTaskQueueView-কে আসল ব্যাকগ্রাউন্ড
-ওয়ার্কার এবং কিউ জবস স্টেট সরবরাহ করে।
+বাংলা (সৎ বিজ্ঞাপন — ২০২৬-১২-২৯ audit P0 ফিক্স): এই endpoint-গুলোর ডেটা
+আসল ব্যাকগ্রাউন্ড ওয়ার্কার/কিউ-এর live state নয়। ``_SWARM_WORKERS`` ও
+``_QUEUE_JOBS`` hardcoded demo ডেটা, আর toggle/scale/retry-এর মতো mutation
+শুধু ওই in-memory কপিটাই বদলায় — কোনো আসল worker/job-এ এর প্রভাব নেই।
+আসল swarm/queue state-এর উৎস (``agent_supervisor``, presence registry,
+mesh tasks) এখনো এই endpoint-এ wired হয়নি; wired না হওয়া পর্যন্ত
+প্রতিটা response-এ ``simulated: true`` লেবেল থাকে।
+
+নিরাপত্তা: আগে router-এ কোনো auth dependency ছিল না এবং registry
+mount-এও ``is_admin`` ছিল না — অর্থাৎ যেকোনো unauthenticated caller
+mutating endpoint গুলো ডাকতে পারত। এখন router-level
+``Depends(get_current_admin)`` + registry-তে ``is_admin: True`` দুটোই আছে।
 """
 
 from __future__ import annotations
@@ -10,8 +19,13 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+
+try:
+    from api.dependencies import get_current_admin
+except ImportError:  # pragma: no cover - dual-root import fallback
+    from core.api.dependencies import get_current_admin  # type: ignore[no-redef]
 
 try:
     from api.routes.live_broadcaster import broadcaster
@@ -21,7 +35,20 @@ except ImportError:
     except ImportError:
         broadcaster = None
 
-router = APIRouter(tags=["Admin Swarm & Queue"])
+router = APIRouter(
+    tags=["Admin Swarm & Queue"],
+    dependencies=[Depends(get_current_admin)],
+)
+
+# সৎ লেবেল: এই ডেটা hardcoded demo — আসল worker/queue state নয়।
+SIMULATED_NOTICE = (
+    "এই ডেটা hardcoded simulated demo — আসল swarm worker / task queue state "
+    "এই endpoint-এ এখনো wired হয়নি"
+)
+
+
+def _simulated_fields() -> dict[str, Any]:
+    return {"simulated": True, "data_source": "hardcoded_demo", "notice": SIMULATED_NOTICE}
 
 # Canonical active swarm workers
 _SWARM_WORKERS: list[dict[str, Any]] = [
@@ -179,7 +206,7 @@ _QUEUE_JOBS: list[dict[str, Any]] = [
 @router.get("/api/swarm/workers")
 async def get_swarm_workers() -> dict[str, Any]:
     """Retrieve list of all active autonomous swarm workers."""
-    return {"workers": copy.deepcopy(_SWARM_WORKERS)}
+    return {"workers": copy.deepcopy(_SWARM_WORKERS), **_simulated_fields()}
 
 
 @router.post("/api/admin/swarm/{worker_id}/toggle")
@@ -195,7 +222,7 @@ async def toggle_swarm_worker(worker_id: str) -> dict[str, Any]:
                 except Exception as exc:
                     import logging
                     logging.getLogger(__name__).debug("Swarm/queue broadcast failed (%s)", type(exc).__name__)
-            return {"success": True, "worker": worker}
+            return {"success": True, "worker": worker, **_simulated_fields()}
 
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
@@ -213,7 +240,7 @@ async def scale_swarm_worker(worker_id: str, payload: ScaleWorkerRequest) -> dic
     for worker in _SWARM_WORKERS:
         if worker["id"] == worker_id:
             worker["cpuPercent"] = max(1.0, min(95.0, round(worker["cpuPercent"] + payload.delta * 4, 1)))
-            return {"success": True, "worker": worker}
+            return {"success": True, "worker": worker, **_simulated_fields()}
 
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
@@ -230,7 +257,7 @@ async def scale_swarm_worker(worker_id: str, payload: ScaleWorkerRequest) -> dic
 @router.get("/api/queue/jobs")
 async def get_queue_jobs() -> dict[str, Any]:
     """Retrieve all task queue jobs."""
-    return {"jobs": copy.deepcopy(_QUEUE_JOBS)}
+    return {"jobs": copy.deepcopy(_QUEUE_JOBS), **_simulated_fields()}
 
 
 @router.post("/api/admin/queue/retry/{job_id}")
@@ -247,7 +274,7 @@ async def retry_queue_job(job_id: str) -> dict[str, Any]:
                 except Exception as exc:
                     import logging
                     logging.getLogger(__name__).debug("Swarm/queue broadcast failed (%s)", type(exc).__name__)
-            return {"success": True, "job": job}
+            return {"success": True, "job": job, **_simulated_fields()}
 
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
@@ -266,7 +293,7 @@ async def flush_dead_letter_queue() -> dict[str, Any]:
             job.pop("errorDetails", None)
             requeued_count += 1
 
-    return {"success": True, "requeuedCount": requeued_count, "jobs": copy.deepcopy(_QUEUE_JOBS)}
+    return {"success": True, "requeuedCount": requeued_count, "jobs": copy.deepcopy(_QUEUE_JOBS), **_simulated_fields()}
 
 
 @router.delete("/api/admin/queue/completed")
@@ -276,4 +303,4 @@ async def clear_completed_queue_jobs() -> dict[str, Any]:
     initial_len = len(_QUEUE_JOBS)
     _QUEUE_JOBS = [job for job in _QUEUE_JOBS if job["status"] != "completed"]
     purged_count = initial_len - len(_QUEUE_JOBS)
-    return {"success": True, "purgedCount": purged_count, "jobs": copy.deepcopy(_QUEUE_JOBS)}
+    return {"success": True, "purgedCount": purged_count, "jobs": copy.deepcopy(_QUEUE_JOBS), **_simulated_fields()}

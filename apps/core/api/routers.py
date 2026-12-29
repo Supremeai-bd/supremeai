@@ -525,7 +525,12 @@ ALL_ROUTERS = [
     {"path": "api.routes.customers", "prefix": "", "is_critical": False},
     {"path": "api.routes.webhooks_outbound", "prefix": "", "is_critical": False},
     {"path": "api.routes.live_broadcaster", "prefix": "", "is_critical": False},
-    {"path": "api.routes.admin_swarm_queue", "prefix": "", "is_critical": False},
+    # ২০২৬-১২-২৯ audit P0: আগে is_admin ছিল না → register_all_routers কোনো
+    # auth dependency-ই দেয়নি, আর router-এর নিজেরও কোনো gate ছিল না
+    # (unauthenticated mutating admin endpoint)। এখন router-level
+    # get_current_admin আছে; registry-তেও is_admin: True (mount-level
+    # Depends(get_current_user_token) layer-এর জন্য)।
+    {"path": "api.routes.admin_swarm_queue", "prefix": "", "is_admin": True, "is_critical": False},
     {"path": "orchestration.periodic_task_scheduler", "prefix": "", "is_admin": True, "is_critical": False},
     # Audit fix (2026-11-24): user-contributed API key pool (pool.py) had a real,
     # fully-guarded router (strict provider key validation + Fernet encryption +

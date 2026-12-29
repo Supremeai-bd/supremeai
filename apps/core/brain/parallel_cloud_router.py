@@ -6,6 +6,11 @@ from core.config import settings
 from core.messaging.upstash_redis_queue import UpstashRedisQueue
 from core.monitoring.logging_config import logger
 
+try:  # dual-root import (apps/core ভেতরে ``core.*``; বাইরে থেকে ``brain.*``)
+    from core.brain import cloud_kill_switch
+except ImportError:  # pragma: no cover - path-dependent fallback
+    from brain import cloud_kill_switch  # type: ignore[no-redef]
+
 
 class ParallelCloudRouter:
     """
@@ -62,6 +67,25 @@ class ParallelCloudRouter:
         if self.upstash.configured:
             logger.info("Connected to Upstash Redis REST for ParallelCloudRouter state tracking.")
         self._health_check_all(force=True)
+
+    # ── Kill-switch (২০২৬-১২-২৯ audit P0) ──────────────────────────────
+    # Kill flag-এর একমাত্র সত্যি উৎস cloud_kill_switch store। Killed
+    # provider weighted বাছাই থেকে বাদ পড়ে (effective weight = 0) এবং
+    # health-check তাকে আবার "active" করতে পারে না।
+    def _is_killed(self, provider: str) -> bool:
+        try:
+            return cloud_kill_switch.is_killed(provider)
+        except Exception as exc:  # pragma: no cover - store কখনো raise করা উচিত নয়
+            logger.warning("kill-switch check ব্যর্থ provider=%s: %s", provider, exc)
+            return False
+
+    def kill_provider(self, provider: str, reason: str = "") -> dict[str, Any]:
+        """Provider-কে kill করে store-এ flag বসায় (restart-proof backend থাকলে)।"""
+        return cloud_kill_switch.set_killed(provider, reason=reason)
+
+    def restore_provider(self, provider: str) -> dict[str, Any]:
+        """Provider-এর kill flag সরায় (env-পিন করা হলে env থাকা পর্যন্ত killed-ই)।"""
+        return cloud_kill_switch.clear_killed(provider)
 
     def _get_current_requests(self, provider: str) -> int:
         if self.upstash.configured:
@@ -134,6 +158,10 @@ class ParallelCloudRouter:
         self.last_checked = now
 
         for name, config in self.PROVIDERS.items():
+            if self._is_killed(name):
+                # Kill করা provider-কে health-check জাগাতে পারে না — status
+                # যাই হোক, বাছাই থেকে বাদ থাকে store flag দিয়ে।
+                continue
             if not config["url"]:
                 self._set_status(name, "inactive")
                 continue
@@ -159,13 +187,29 @@ class ParallelCloudRouter:
         active_providers = {
             name: config
             for name, config in self.PROVIDERS.items()
-            if self._get_status(name) in ["active", "degraded"] and config["url"]
+            if self._get_status(name) in ["active", "degraded"]
+            and config["url"]
+            and not self._is_killed(name)
         }
 
         if not active_providers:
+            # Fallback-ও kill flag মানবে: সব provider kill করা থাকলে killed
+            # node-এ চুপিচুপি পাঠানোই পুরনো stub আচরণের মতো হবে — তাই সৎ raise।
+            configured = [
+                name
+                for name, config in self.PROVIDERS.items()
+                if config["url"] and not self._is_killed(name)
+            ]
+            if configured:
+                logger.warning("ALL PROVIDERS DOWN or unconfigured! Falling back to local/default.")
+                return configured[0]
+            if any(self._is_killed(name) for name in self.PROVIDERS):
+                raise RuntimeError(
+                    "সব cloud provider kill-switched — cloud-mesh kill-switch "
+                    "restore না করা পর্যন্ত routing বন্ধ"
+                )
             logger.warning("ALL PROVIDERS DOWN or unconfigured! Falling back to local/default.")
-            configured = [name for name, config in self.PROVIDERS.items() if config["url"]]
-            return configured[0] if configured else "gcp_cloud_run"
+            return "gcp_cloud_run"
 
         is_latency_sensitive = (
             task_type in ["completion", "voice", "realtime"]
@@ -228,6 +272,12 @@ class ParallelCloudRouter:
         return {
             name: {
                 "status": self._get_status(name),
+                "killed": self._is_killed(name) or cloud_kill_switch.is_global_killed(),
+                "effective_weight": (
+                    0.0
+                    if (self._is_killed(name) or cloud_kill_switch.is_global_killed())
+                    else config["weight"]
+                ),
                 "current_requests": self._get_current_requests(name),
                 "capacity_remaining": max(0, config["capacity"] - self._get_current_requests(name)),
                 "utilization_pct": (self._get_current_requests(name) / max(config["capacity"], 1))
@@ -243,6 +293,8 @@ class ParallelCloudRouter:
         Rebalance weights based on actual usage.
         """
         for name, config in self.PROVIDERS.items():
+            if self._is_killed(name):
+                continue
             status = self._get_status(name)
             if status != "active":
                 continue

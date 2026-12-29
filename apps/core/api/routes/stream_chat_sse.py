@@ -420,6 +420,30 @@ async def _metered(events: AsyncIterator[str], user_id: str, prompt: str) -> Asy
         await finops_guard.record(user_id, tokens)
 
 
+def _enforce_kill_switch() -> None:
+    """Cloud-mesh kill-switch gate (২০২৬-১২-২৯ audit P0 ফিক্স)।
+
+    Global kill flag বা DEFCON 1 (maintenance) চালু থাকলে chat entry
+    এখানেই 503 দিয়ে থেমে যায় — LLM call পর্যন্ত পৌঁছায় না। Gateway-র
+    tool-loop env kill-switch (``SUPREMEAI_AUTO_TOOLS=0``)
+    আর core-এর এই persistent flag একই উদ্দেশ্যের দুই স্তর: env হলো
+    deploy-time brake, এই store হলো runtime brake (API দিয়ে চালু/বন্ধ,
+    backend থাকলে restart-এর পরেও টিকে থাকে)।
+    """
+    from core.brain import cloud_kill_switch
+
+    if cloud_kill_switch.is_global_killed() or cloud_kill_switch.maintenance_mode():
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": "Chat temporarily unavailable — cloud-mesh kill-switch / DEFCON 1 maintenance mode চালু আছে",
+                "reason": "cloud_mesh_kill_switch",
+                "defcon_level": cloud_kill_switch.get_defcon(),
+            },
+            headers={"Retry-After": "60"},
+        )
+
+
 async def _enforce_finops(user_id: str, payload: dict) -> None:
     decision = await finops_guard.check(user_id, payload)
     if not decision.allowed:
@@ -516,6 +540,7 @@ async def stream_chat_post(
     if not user_id or (not tenant_id and payload.get("role") != "admin"):
         raise HTTPException(status_code=403, detail="Tenant context required")
 
+    _enforce_kill_switch()
     await _enforce_finops(user_id, payload)
     effective_prompt = body.prompt or body.message or ""
     return StreamingResponse(
@@ -554,6 +579,7 @@ async def stream_chat_sse(
     if not user_id or (not tenant_id and payload.get("role") != "admin"):
         raise HTTPException(status_code=403, detail="Tenant context required")
 
+    _enforce_kill_switch()
     await _enforce_finops(user_id, payload)
     return StreamingResponse(
         _metered(_event_stream(prompt, user_id, task_type, tenant_id=tenant_id), user_id, prompt),

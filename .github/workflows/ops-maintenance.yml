@@ -507,6 +507,95 @@ jobs:
           --severity critical --source db-backup --title "Nightly DB backup failed"
           --body "$RUN_URL" --dedupe db-backup-failed
 
+  # ── Automated restore drill (২০২৬-১২-২৯ audit P0: drill জীবনে ০টা) ───────
+  # একই run-এর db-backup artifact ephemeral Postgres-এ restore করে
+  # টেবিল সংখ্যা মেপে evidence artifact রাখে। Script-এর safety guard
+  # (ops/backup/restore_verify.py) production DSN refuse করে — target
+  # এখানে CI service-এর localhost restore_verify DB।
+  db-restore-verify:
+    name: "Nightly · restore-verify (ephemeral Postgres drill)"
+    needs: [db-backup]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' &&
+        (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',db-restore-verify,') ||
+         contains(format(',{0},', inputs.arms), ',db-backup,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: db-restore-verify
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: restore
+          POSTGRES_PASSWORD: restore-local-only
+          POSTGRES_DB: restore_verify
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore -d restore_verify"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Setup Python
+        uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Download tonight's encrypted backup (same run)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: supremeai-db-backup
+          path: db-backup
+      - name: Install postgresql-client-17 (PGDG)
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Restore + verify (secrets from Infisical)
+        env:
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          RESTORE_VERIFY_DSN: postgresql://restore:restore-local-only@127.0.0.1:5432/restore_verify
+          RESTORE_VERIFY_CONFIRM_EPHEMERAL: "1"
+        run: |
+          set -euo pipefail
+          DUMP=$(find db-backup -name '*.enc' | head -n 1)
+          test -n "$DUMP"
+          python ops/runtime/infisical_bootstrap.py python ops/backup/restore_verify.py --dump "$DUMP" --out restore-evidence --min-tables 10
+      - name: Upload restore evidence (30 days)
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: db-restore-evidence
+          path: restore-evidence/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Alert admins on failure
+        if: failure()
+        env:
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          python ops/runtime/infisical_bootstrap.py python ops/ops/send_alert.py
+          --severity critical --source db-restore-verify --title "Nightly DB restore-verify failed"
+          --body "$RUN_URL" --dedupe db-restore-verify-failed
+
   # ── Folded from codeql-weekly.yml ─────────────────────────────────────────
   codeql-weekly:
     name: "Weekly · CodeQL (${{ matrix.language }})"
