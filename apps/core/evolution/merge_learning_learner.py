@@ -66,7 +66,7 @@ async def learn_from_merge_reports(
     # Fetch ALL merges in the lookback window (not just held — we need clean ones too)
     try:
         all_merges = await list_merge_learning(limit=500)
-    except Exception as exc:  # noqa: BLE001 — DB may be unavailable in degraded mode
+    except Exception as exc:
         logger.warning(
             f"learn_from_merge_reports: could not read merge_learning_reports ({exc}) — skipping tick"
         )
