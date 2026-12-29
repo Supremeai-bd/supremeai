@@ -56,10 +56,9 @@ def main():
     ap.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = ap.parse_args()
     if args.self_test:
-        rc = self_test(as_json=args.json)
-        if args.json:
-            print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
-        return rc
+        from _ci_cli_helpers import run_self_test_cli
+
+        return run_self_test_cli(self_test, as_json=args.json)
     if args.check:
         all_v = []
         for path in sorted(glob.glob(".github/workflows/*.yml")) + sorted(glob.glob(".github/workflows/*.yaml")):
