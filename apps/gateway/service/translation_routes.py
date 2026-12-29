@@ -121,7 +121,7 @@ async def dynamic_ai_translate(req: TranslationRequest) -> dict[str, Any]:
                         headers={"Authorization": f"Bearer {_rest_token}"},
                     )
                 _cached = (_resp.json() or {}).get("result") if _resp.status_code == 200 else None
-            except Exception as _exc:  # noqa: BLE001 — cache miss-ই নিরাপদ fallback
+            except Exception as _exc:
                 logger.debug(f"[translation_bridge] upstash read skipped: {_exc}")
                 _cached = None
             if _cached:
