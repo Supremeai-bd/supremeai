@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 
-from core.services.preview.ts_braces import _find_brace_end  # noqa: F401 — re-export
+from core.services.preview.ts_braces import _find_brace_end
 from core.services.preview.ts_params import (  # noqa: F401 — re-export
     _looks_like_param_list,
     _matching,
