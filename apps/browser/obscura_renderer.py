@@ -7,11 +7,14 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import shutil
 from typing import Any
 
 from .security import is_safe_url
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT_SECS = 20
 MAX_HTML_BYTES = 2 * 1024 * 1024  # 2 MB cap
