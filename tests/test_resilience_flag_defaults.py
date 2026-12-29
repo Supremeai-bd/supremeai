@@ -58,3 +58,24 @@ def test_budget_downgrade_default_on(monkeypatch):
     assert downgrade_enabled({}) is True
     assert downgrade_enabled({"SUPREMEAI_BUDGET_DOWNGRADE_ENABLED": "off"}) is False
     assert downgrade_enabled({"SUPREMEAI_BUDGET_DOWNGRADE_ENABLED": "1"}) is True
+
+
+def test_loop_guard_default_on(monkeypatch):
+    """LoopGuard (tool_loop surface + module) — audit P1 triage: default ON।"""
+    from core.agents.runtime.loop_guard import _feature_enabled as mod_enabled
+    from core.tool_loop import loop_guard_enabled
+
+    _check(monkeypatch, "SUPREMEAI_LOOP_GUARD_ENABLED", mod_enabled)
+    _check(monkeypatch, "SUPREMEAI_LOOP_GUARD_ENABLED", loop_guard_enabled)
+
+
+def test_adoption_module_flags_default_on(monkeypatch):
+    """Dormant adoption modules (audit P1 triage): production wiring এখনো নেই,
+    কিন্তু pattern consistent রাখা — default ON, explicit off-এ বন্ধ।"""
+    from core.agents.skill_catalog import _feature_enabled as skill_enabled
+    from core.jobs.runtime import _feature_enabled as jobs_enabled
+    from core.knowledge.workspace_context import _feature_enabled as ws_enabled
+
+    _check(monkeypatch, "SUPREMEAI_SKILL_CATALOG_ENABLED", skill_enabled)
+    _check(monkeypatch, "SUPREMEAI_WORKSPACE_CONTEXT_ENABLED", ws_enabled)
+    _check(monkeypatch, "SUPREMEAI_JOBS_ENABLED", jobs_enabled)

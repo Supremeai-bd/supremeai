@@ -35,7 +35,7 @@
 | ১৪ | Code Quality | **OPEN — সামান্য খারাপ** | `except Exception` **২,৮৫৮** (আগে ২,৮৪৬); BLE001 **২,০৫১** (আগে ২,০০২); pyproject config-set **১,২০৬** (আগে ১,১৯৭)। ভালো দিক: TODO/FIXME মাত্র ৫৮। |
 | ১৫ | FinOps | **FIXED** | Budget degrade counter; downgrade default ON; free-tier monitors scheduled। |
 | ১৬ | Governance | PARTIAL | Lease + honest simulated labels fixed। VERSION controlled (sync_versions.py gate PASS) ✓। |
-| ১৭ | CI/CD | PARTIAL | Frozen installs fixed (edge `npm ci`; studio lockfile-aware)। Workflows ১৮ ফাইল / ৮,১৩৮ লাইন (বেড়েছে)। **mypy pyproject-এ configured কিন্তু কোনো workflow-এই চলে না** — comment অনুযায়ী CI-তে চলার কথা। Ruff fatal gate documented follow-up সহ অপরিবর্তিত। |
+| ১৭ | CI/CD | PARTIAL | Frozen installs fixed (edge `npm ci`; studio lockfile-aware)। Workflows ১৮ ফাইল / ৮,১৩৮ লাইন (বেড়েছে)। **mypy scoped strict wiring সম্পন্ন** (§৭ — ৭ ফাইল, mypy==1.14.1); gateway (~৪২২) ও llm_gateway (~৮৭) legacy strict errors scope-এর বাইরে burn-down-এ। Ruff fatal gate documented follow-up সহ অপরিবর্তিত। |
 | ১৮ | Frontend | PARTIAL | jsx-a11y: **public-এ fixed** (PR #1375 merged — ১২টি core rule `error` level, ০ warning; live যাচাই); core mirror-এ এখনো sync হয়নি (config-এ a11y অনুপস্থিত) — 1-way sync-এ আসবে (Rule 10)। i18n প্রায় parity: en **১,৫৪৮** vs bn **১,৫৪৭** key — ঠিক **১টি key (`Example`) bn-এ নেই**। `html lang` runtime-এ বদলায় (`App.tsx:277`) — আগের অডিটের দাবি ভুল ছিল। |
 | ১৯ | Cross-repo | **CLOSED** | Public রেপোর `security-scan.yml` সরাসরি যাচাই: `branches: [main]` — **typo কোথাও নেই**। Mirror sync চলমান। (একমাত্র বাকি: mirror `package-lock.json` main-এ নেই।) |
 | ২০ | DR | PARTIAL | Nightly automated restore-verify job (CI service DB-তে) merged। **Manual production drill + RPO/RTO প্রমাণ এখনো বাকি** (M1)। |
@@ -56,8 +56,8 @@
 
 ### P1 — code-fixable
 
-2. **Default-OFF gate triage (~২১টি)** — একই pattern-এর বাকি gate গুলো: `SUPREMEAI_HOOKS_ENABLED`, `SUPREMEAI_LOOP_GUARD_ENABLED`, `SUPREMEAI_SKILL_CATALOG_ENABLED`, `SUPREMEAI_GAP_BASELINE_ENABLED`, `SUPREMEAI_REPO_MAP_ENABLED`, `SUPREMEAI_SESSION_CORPUS_ENABLED`, `SUPREMEAI_TS_REPO_MAP_ENABLED`, `SUPREMEAI_JOBS_ENABLED`, `SUPREMEAI_WORKSPACE_CONTEXT_ENABLED`, `SUPREMEAI_TELEMETRY_ENABLED`, `SUPREMEAI_PLAN_ACT_ENABLED`, `SUPREMEAI_SUBAGENTS_ENABLED`, `SUPREMEAI_CAPABILITY_SEAM_ENABLED`, `SUPREMEAI_PROFILES_ENABLED`, `SUPREMEAI_SANDBOX_RUNNER_ENABLED`, `SUPREMEAI_CREDENTIAL_SEAM_ENABLED`, `SUPREMEAI_BRAIN_MINILM_ENABLED`, `SUPREMEAI_SESSION_EVENTS_ENABLED`, `SUPREMEAI_RECIPES_ENABLED`, `SUPREMEAI_ATTACHMENTS_ENABLED`, `SUPREMEAI_SCHEMA_CATALOG_ENABLED` (+ `telemetry_redaction`/`write_only_vault` একই ধরনের)। Safety-critical (`SANDBOX_RUNNER`, `CREDENTIAL_SEAM`) OFF-ই থাক; feature গুলো আগের ৫টির মতো default-ON + explicit-off। **Owner সিদ্ধান্ত লাগবে কোনগুলো**, তারপর এক PR।
-3. **mypy CI-তে চালু করা** — অন্তত scoped path-এ; অথবা pyproject comment সংশোধন (configured-but-not-run অবস্থা দূর করা)।
+2. **Default-OFF gate triage (~২১টি)** — একই pattern-এর বাকি gate গুলো: `SUPREMEAI_HOOKS_ENABLED`, `SUPREMEAI_LOOP_GUARD_ENABLED`, `SUPREMEAI_SKILL_CATALOG_ENABLED`, `SUPREMEAI_GAP_BASELINE_ENABLED`, `SUPREMEAI_REPO_MAP_ENABLED`, `SUPREMEAI_SESSION_CORPUS_ENABLED`, `SUPREMEAI_TS_REPO_MAP_ENABLED`, `SUPREMEAI_JOBS_ENABLED`, `SUPREMEAI_WORKSPACE_CONTEXT_ENABLED`, `SUPREMEAI_TELEMETRY_ENABLED`, `SUPREMEAI_PLAN_ACT_ENABLED`, `SUPREMEAI_SUBAGENTS_ENABLED`, `SUPREMEAI_CAPABILITY_SEAM_ENABLED`, `SUPREMEAI_PROFILES_ENABLED`, `SUPREMEAI_SANDBOX_RUNNER_ENABLED`, `SUPREMEAI_CREDENTIAL_SEAM_ENABLED`, `SUPREMEAI_BRAIN_MINILM_ENABLED`, `SUPREMEAI_SESSION_EVENTS_ENABLED`, `SUPREMEAI_RECIPES_ENABLED`, `SUPREMEAI_ATTACHMENTS_ENABLED`, `SUPREMEAI_SCHEMA_CATALOG_ENABLED` (+ `telemetry_redaction`/`write_only_vault` একই ধরনের)। Safety-critical (`SANDBOX_RUNNER`, `CREDENTIAL_SEAM`) OFF-ই থাক; feature গুলো আগের ৫টির মতো default-ON + explicit-off। **Owner সিদ্ধান্ত লাগবে কোনগুলো**, তারপর এক PR। ✅ **সম্পন্ন (§৭): ১৬টি default ON করা হয়েছে (loop_guard wired surface-সহ), ৫টি safety/artifact gate ইচ্ছাকৃত OFF রাখা হয়েছে।**
+3. **mypy CI-তে চালু করা** — অন্তত scoped path-এ; অথবা pyproject comment সংশোধন (configured-but-not-run অবস্থা দূর করা)। ✅ **সম্পন্ন (§৭): scoped strict mypy (৭ ফাইল, mypy==1.14.1) ci-pr + unified-এ wiring হয়েছে; comment সত্য করা হয়েছে।**
 4. ~~VERSION sync~~ — **বাতিল (live যাচাই):** `sync_versions.py` SSOT gate-এ VERSION controlled ও surfaces aligned (gate PASS); tag নিয়ে drift নয় (§৩-৪)।
 5. ~~mirror lockfile commit~~ — **করবেন না:** Rule 10 অনুযায়ী lockfile-এর SSOT `supremeai-public` (live-এ আছে, ৫৪৪,২৪৯ bytes); core mirror-এ 1-way sync-এই আসবে। Local untracked copy (৫৪২KB) পুরনো — core-এ হাতে commit করা নিষেধ।
 6. **i18n bn key** — `Example` key যোগ করতে হবে **`supremeai-public`-এ** (Frontend-SSOT, Rule 10); core mirror-এ হাতে edit করা যাবে না — sync-এ আসবে।
@@ -105,3 +105,28 @@
 - ⚠️ **P1-6 i18n `Example`**: fix `supremeai-public`-এ করতে হবে (Frontend-SSOT), core mirror-এ নয়।
 - 🔧 **Bonus fix:** validation-এ ধরা পড়া pre-existing failure — `apps/browser/url_policy.py` বনাম `apps/core/url_policy.py` import-order drift (শুধু `import logging` line 31↔33) byte-identical contract test ভাঙছিল; browser copy core-এর সাথে align করা হয়েছে (125 tests green)।
 
+## ৭. P1 বাস্তবায়ন অবস্থা (২০২৬-১২-২৯ follow-up)
+
+### P1-3 mypy — সম্পন্ন (scoped strict wiring)
+- CI step যোগ: `ci-pr.yml` (checks job) + `unified-pipeline.yml` twin — `mypy==1.14.1`, config `apps/core/pyproject.toml` (strict), scope ৭ ফাইল: `llm/distributed_budget.py`, `brain/cloud_kill_switch.py`, `knowledge/context_compaction.py`, `url_policy.py` (core+browser, byte-identical বজায়), `ops/ci/check_opportunistic_audit.py`, `ops/ci/resolve_execution_tier.py` — সব clean।
+- সাথে ছোট annotation fixes: cloud_kill_switch Any-return ×২, gateway main.py (handler return annotation, `_noop_attempt` Endpoint/bytes, status walrus), llm_gateway gateway/__init__ annotations, context_compaction dict generics, url_policy network tuple generics।
+- **Scope-এর বাইরে (burn-down):** gateway strict ≈৪২২ errors (৫৭ ফাইল), llm_gateway ≈৮৭ — সংখ্যা কমলে scope বাড়বে। নতুন ফাইল scope-এ যোগ করলে একই config-এ clean প্রমাণ করতে হবে।
+
+### P1-2 flag triage — সম্পন্ন (১৬ ON, ৫ OFF ইচ্ছাকৃত)
+Importer যাচাইতে দেখা গেছে ২১টির মধ্যে ১৫টির production importer-ই নেই (dormant adoption library; `_feature_enabled()`-এর caller নেই) — flip করলে আজ runtime-এ পরিবর্তন নেই, কিন্তু ভবিষ্যৎ wiring-এ feature ON থাকবে (আগের ৫টির pattern)। Wired `loop_guard` (tool_loop surface) সত্যিকারের ON করা হয়েছে (repeat guard + লেখা 30s tool timeout default সহ)।
+
+**Default ON করা (১৬):** loop_guard (module+surface), skill_catalog, hooks, gap_baseline, repo_map, session_corpus, ts_repo_map, jobs, workspace_context, plan_act, subagent_tree, profiles, session_events, recipes, attachments, schema_catalog।
+
+**ইচ্ছাকৃত OFF রাখা (৫):**
+- `SUPREMEAI_CAPABILITY_SEAM_ENABLED` — enforcement seam (#3044); retry_failover/ssot_provider-এ wired, semantics বদলাবে — dedicated rollout দরকার।
+- `SUPREMEAI_SANDBOX_RUNNER_ENABLED` — code execution policy।
+- `SUPREMEAI_CREDENTIAL_SEAM_ENABLED` (write_only_vault) — credential handling।
+- `SUPREMEAI_BRAIN_MINILM_ENABLED` — trained adapter artifact ছাড়া অকার্যকর (P2-17)।
+- `SUPREMEAI_TELEMETRY_ENABLED` — consent-based emission; redaction utility গুলো flag ছাড়াই usable।
+
+টেস্ট: `test_adoption_wiring` আপডেট (loop_guard default + spill explicit-off; spill testটি আগের flip থেকে pre-existing ভাঙা ছিল), `test_resilience_flag_defaults`-এ loop_guard surface + dormant module assertions যোগ।
+
+### P2 — পরবর্তী ধাপের নকশা-নোট (এই দফায় কোড নয়, সিদ্ধান্ত-নির্ভর)
+- **P2-8 semantic cache:** `SemanticCache.get(prompt, task_type, user_id)` API-তে user scoping আছে, কিন্তু `completion.py`-তে wiring করলে return-shape reconstruction (cache string → gateway response shape), tenant+model+system+temperature scoping, streaming/tool-call exclusion, task-type exclusion (code/reasoning-এ similarity-cache ঝুঁকি) দরকার। ভুল wiring = নীরবে ভুল উত্তর। Dedicated design + fake-DB tests নিয়ে আলাদা PR প্রস্তাবিত।
+- **P2-14 embedding fill:** edge save-path embedding ভরে না; core `embed_for_pgvector` (zero-cost) দিয়ে backfill script সম্ভব, কিন্তু schedule (nightly job + secrets) ও dry-run/apply নিরাপত্তা নকশা দরকার। Script + schedule আলাদা PR প্রস্তাবিত।
+- **P2-13 except hot-path counts:** stream_chat_sse ৭, gateway main ৭, completion ১২, tool_loop ১, retry_failover ১ — মোটের (২,৮৫৮) বড় অংশ hot-path-এর বাইরে; burn-down hot-path থেকে শুরু করলে ঝুঁকি কম।

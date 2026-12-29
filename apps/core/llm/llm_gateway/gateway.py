@@ -134,7 +134,7 @@ class LLMGateway(
                 return None
             return raw.split(",")[0].strip() or None
 
-    async def async_generate(self, prompt: str, use_moe: bool = False, **kwargs) -> dict[str, Any]:
+    async def async_generate(self, prompt: str, use_moe: bool = False, **kwargs: Any) -> dict[str, Any]:
         """Backward-compatible helper alias for acompletion & MoE integration."""
         # বাংলা মন্তব্য (B-V2-01 fix): শুধুমাত্র সত্যিই inject করা router থাকলে MoE
         # শাখা চলে; use_moe=True কিন্তু router না থাকলে loud warning-সহ সৎ

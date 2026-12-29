@@ -29,7 +29,7 @@ def _feature_enabled() -> bool:
 import hashlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 
 # ---------------------------------------------------------------- token estimate
@@ -79,7 +79,7 @@ class ToolOutputSpiller:
 
     def __init__(
         self,
-        storage,
+        storage: MemorySpillStorage,
         max_inline_tokens: int = 1_500,
         protected_tools: Sequence[str] = ("skill", "skills"),
         preview_chars: int = 600,
@@ -187,7 +187,7 @@ class CompactionResult:
     compacted: bool
     tokens_before: int
     tokens_after: int
-    events: list[dict] = field(default_factory=list)
+    events: list[dict[str, Any]] = field(default_factory=list)
 
 
 class Compactor:
@@ -207,7 +207,7 @@ class Compactor:
 
     def compact_if_needed(self, messages: Sequence[Message]) -> CompactionResult:
         before = total_tokens(messages)
-        events: list[dict] = []
+        events: list[dict[str, Any]] = []
         if before <= self.token_budget:
             return CompactionResult(list(messages), False, before, before, events)
 
