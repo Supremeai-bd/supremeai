@@ -25,7 +25,6 @@ import time as _time
 from typing import Any
 
 import pytest
-
 from core.llm.distributed_budget import _KEY_PREFIX, DistributedTokenBudget
 
 MODULE_NAME = "core.llm.distributed_budget"
@@ -89,7 +88,7 @@ class FakeTime:
     def __init__(self, epoch: float) -> None:
         self._epoch = epoch
 
-    def gmtime(self, secs: float | None = None) -> struct.StructTimeLike:  # noqa: N803
+    def gmtime(self, secs: float | None = None) -> struct.StructTimeLike:
         return _time.gmtime(self._epoch)
 
     def strftime(self, fmt: str, t: Any = None) -> str:
