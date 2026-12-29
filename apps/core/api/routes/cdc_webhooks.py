@@ -2,13 +2,12 @@ import hashlib
 import hmac
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from pydantic import BaseModel
-
 from core.config import settings
 from core.errors.error_bus import with_error_bus
 from core.http_client import get_shared_async_client
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/cdc", tags=["cdc"])
 
