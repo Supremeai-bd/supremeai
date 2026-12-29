@@ -58,7 +58,7 @@ def file_hash(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
-def self_test():
+def self_test(as_json: bool = False):
     import tempfile
     d = tempfile.mkdtemp()
     ap = os.path.join(d, "audit.txt")
@@ -67,7 +67,10 @@ def self_test():
     assert "FOO_KEY" in data and len(data["FOO_KEY"]["files"]) == 2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     nodes, edges = build_graph(data)
     assert len(nodes) == 3 and len(edges) == 2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    print("self-test: PASS (1/1)")
+    if as_json:
+        print("self-test: PASS (1/1)", file=sys.stderr)
+    else:
+        print("self-test: PASS (1/1)")
     return 0
 
 
@@ -77,12 +80,20 @@ def main():
     ap.add_argument("--regen", action="store_true")
     ap.add_argument("--strict", action="store_true")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = ap.parse_args()
     if args.self_test:
-        return self_test()
+        rc = self_test(as_json=args.json)
+        if args.json:
+            print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
+        return rc
 
     if not os.path.exists(AUDIT):
-        print("audit file missing; skipping")
+        if args.json:
+            print("audit file missing; skipping", file=sys.stderr)
+            print(json.dumps({"skipped": True, "reason": "audit file missing"}, ensure_ascii=False, indent=2))
+        else:
+            print("audit file missing; skipping")
         return 0
 
     data = parse_audit(AUDIT)
@@ -91,12 +102,19 @@ def main():
     if args.regen:
         json.dump(nodes, open(NODES, "w", encoding="utf-8"), indent=1)
         json.dump(edges, open(EDGES, "w", encoding="utf-8"), indent=1)
-        print(f"regenerated: {len(nodes)} nodes, {len(edges)} edges")
+        if args.json:
+            print(json.dumps({"regenerated": True, "nodes": len(nodes), "edges": len(edges)}, ensure_ascii=False, indent=2))
+        else:
+            print(f"regenerated: {len(nodes)} nodes, {len(edges)} edges")
         return 0
 
     if args.check:
         if not os.path.exists(NODES) or not os.path.exists(EDGES):
-            print("graph files missing")
+            if args.json:
+                print("graph files missing", file=sys.stderr)
+                print(json.dumps({"ok": False, "reason": "graph files missing", "strict": args.strict}, ensure_ascii=False, indent=2))
+            else:
+                print("graph files missing")
             return 1 if args.strict else 0
         cur_nodes = json.load(open(NODES, encoding="utf-8"))
         cur_edges = json.load(open(EDGES, encoding="utf-8"))
@@ -106,11 +124,17 @@ def main():
         rebuilt_edges = sorted(edges, key=lambda x: (x["source"], x["target"]))
         cur_nodes_s = sorted(cur_nodes, key=lambda x: x["id"])
         if cur_nodes_s == rebuilt_nodes and cur_ref_edges == rebuilt_edges:
-            print(f"OK: graph in sync ({len(nodes)} nodes, {len(edges)} ref edges; {len(cur_edges)-len(cur_ref_edges)} alias edges extra)")
+            if args.json:
+                print(json.dumps({"ok": True, "nodes": len(nodes), "ref_edges": len(edges), "alias_edges_extra": len(cur_edges) - len(cur_ref_edges)}, ensure_ascii=False, indent=2))
+            else:
+                print(f"OK: graph in sync ({len(nodes)} nodes, {len(edges)} ref edges; {len(cur_edges)-len(cur_ref_edges)} alias edges extra)")
             return 0
-        print("DRIFT: graph out of sync with audit")
-        print(f"  committed: {len(cur_nodes)} nodes, {len(cur_ref_edges)} ref edges")
-        print(f"  rebuilt:   {len(nodes)} nodes, {len(edges)} ref edges")
+        print("DRIFT: graph out of sync with audit", file=sys.stderr if args.json else sys.stdout)
+        print(f"  committed: {len(cur_nodes)} nodes, {len(cur_ref_edges)} ref edges", file=sys.stderr if args.json else sys.stdout)
+        print(f"  rebuilt:   {len(nodes)} nodes, {len(edges)} ref edges", file=sys.stderr if args.json else sys.stdout)
+        if args.json:
+            print(json.dumps({"ok": False, "committed": {"nodes": len(cur_nodes), "ref_edges": len(cur_ref_edges)},
+                              "rebuilt": {"nodes": len(nodes), "ref_edges": len(edges)}, "strict": args.strict}, ensure_ascii=False, indent=2))
         return 1 if args.strict else 0
 
     ap.print_help()
