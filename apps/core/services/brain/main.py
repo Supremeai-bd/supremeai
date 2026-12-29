@@ -209,7 +209,7 @@ BRAIN_SECURITY_HEADERS: dict[str, str] = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy-Report-Only": (
+    "Content-Security-Policy": (  # বাংলা (D13): gateway-baseline parity — enforced নাম; Report-Only মান অপরিবর্তিত
         "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     ),
     "Referrer-Policy": "strict-origin-when-cross-origin",
