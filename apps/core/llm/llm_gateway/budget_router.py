@@ -138,7 +138,7 @@ async def read_spend(
 
             getter = redis_manager.get_cache
         raw = await getter(key)
-    except Exception as read_err:  # noqa: BLE001 - hot path: data নেই মানে keep
+    except Exception as read_err:
         logger.debug(f"[BudgetRouter] spend read unavailable — keeping model | key={key} | err={read_err}")
         return None
     return _valid_amount(raw)
@@ -182,6 +182,6 @@ async def maybe_downgrade_model(
             )
             return decision.model
         return current_model
-    except Exception as router_err:  # noqa: BLE001 - budget পথ inference ভাঙবে না
+    except Exception as router_err:
         logger.warning(f"[BudgetRouter] downgrade check skipped — keeping {current_model} | err={router_err}")
         return current_model
