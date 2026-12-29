@@ -171,7 +171,7 @@ def _load_all() -> Dict[str, Dict[str, Any]]:
             _CACHE_AT = time.monotonic()
             _set_error("")
             return table
-    except Exception as exc:  # noqa: BLE001 — fail-open for both SQLite and Postgres
+    except Exception as exc:
         # বাংলা (CodeQL py/stack-trace-exposure): admin HTTP response-এ শুধু
         # exception type যায়; পূর্ণ message শুধু server log-এ থাকে (raw exc text
         # state-এ জমা হলে status_snapshot দিয়ে stack/ internals ফাঁস হত)।
@@ -407,7 +407,7 @@ def recent_audit(limit: int = 50) -> List[Dict[str, Any]]:
             finally:
                 conn.close()
         return [dict(r) for r in rows]
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         # বাংলা: audit read-ও same contract — state-এ type-only, detail log-এ।
         logger.warning("model_bindings: audit read failed (%s: %s)", type(exc).__name__, exc)
         _set_error(type(exc).__name__)
@@ -490,7 +490,7 @@ def apply_to_runtime(actor: str = "admin") -> Dict[str, Any]:
                 if entry.active_model_name != binding["default_model"]:
                     entry.active_model_name = binding["default_model"]
                     details.append({"surface": "dual_pool", "model_id": entry.model_id, "active_model": entry.active_model_name})
-    except Exception as exc:  # noqa: BLE001 — partial application is fine, TTL covers the rest
+    except Exception as exc:
         details.append({"surface": "dual_pool", "error": type(exc).__name__})
     # 2) Federation squad slots: preferred_model per matching provider pool.
     try:
@@ -513,7 +513,7 @@ def apply_to_runtime(actor: str = "admin") -> Dict[str, Any]:
                         slot.supported_models.add(model_name)
                         slot.unsupported_models.discard(model_name)
                 details.append({"surface": "squad", "provider": provider_name, "slots": len(pool.slots)})
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         details.append({"surface": "squad", "error": type(exc).__name__})
     return {"actor": actor, "bindings": len(bindings), "details": details}
 
@@ -530,7 +530,7 @@ def catalog_summary() -> Dict[str, Any]:
             from gateway.service.providers.adapters import PROVIDER_CONFIGS
         except ImportError:
             from service.providers.adapters import PROVIDER_CONFIGS  # type: ignore[no-redef]
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         _set_error(f"catalog: {type(exc).__name__}")
         return {}
     key_env_map: Dict[str, List[str]] = {}
@@ -540,7 +540,7 @@ def catalog_summary() -> Dict[str, Any]:
         except ImportError:
             from provider_chain import _POOL_ENV as _KEY_ENV_MAP  # type: ignore[no-redef]
         key_env_map = {k: list(v) for k, v in _KEY_ENV_MAP.items()}
-    except Exception:  # noqa: BLE001 — catalog must render even without provider_chain
+    except Exception:
         key_env_map = {}
     table = _load_all()
     web_providers: List[str] = []
@@ -550,7 +550,7 @@ def catalog_summary() -> Dict[str, Any]:
         except ImportError:
             from service.providers.web_engines import WEB_ENGINES_BY_PROVIDER  # type: ignore[no-redef]
         web_providers = sorted(WEB_ENGINES_BY_PROVIDER)
-    except Exception:  # noqa: BLE001
+    except Exception:
         web_providers = []
     squad_learned: Dict[str, Dict[str, Any]] = {}
     try:
@@ -572,7 +572,7 @@ def catalog_summary() -> Dict[str, Any]:
                     "learned_supported": len(supported),
                     "preferred": sorted(set(preferred))[:5],
                 }
-    except Exception:  # noqa: BLE001
+    except Exception:
         squad_learned = {}
     catalog: Dict[str, Any] = {}
     all_providers = sorted(set(PROVIDER_CONFIGS) | set(web_providers))
