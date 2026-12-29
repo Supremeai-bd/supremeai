@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
 from core.security.protection.prompt_firewall import (
     PromptFirewall,
     classify_intent,
