@@ -15,7 +15,6 @@ import contextlib
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.lifespan import app_lifespan
 from core.startup.api_key_tables import ensure_api_key_tables
 
