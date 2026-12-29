@@ -410,13 +410,6 @@ jobs:
         run: python ops/ci/check_gateway_context.py
       - name: Install guard dependencies
         run: |
-          last_subject="$(git log -1 --format=%s)"
-          last_author="$(git log -1 --format=%an)"
-          if [ "$last_author" = "github-actions[bot]" ] && [ "$last_subject" = "chore(ci): auto-regenerate stale derived files" ]; then
-            echo "HEAD is already an autofix-preflight commit — skipping to prevent double-push loops."
-            echo "pushed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           pip install --quiet pyyaml pytest pyjwt requests asyncpg
           pip install --quiet -r requirements-dev.lock
       - name: Architecture + config + wiring guard roster (fast lane)
