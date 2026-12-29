@@ -42,6 +42,7 @@ from ..prompt_utils import (
 from .context import InferenceContext, context_from_legacy_user_id
 from .errors import GatewayError
 from .registry import _provider_key_pool, _resolve_litellm_target
+from .semantic_cache_hook import maybe_semantic_cache_lookup, maybe_semantic_cache_store
 from .spend_meter import settle_gateway_spend
 from .train_lane import TrainLaneError
 
@@ -281,6 +282,16 @@ class CompletionMixin:
         if tier0_result is not None:
             return tier0_result
 
+        # বাংলা মন্তব্য: SemanticCache হট-পাথ চেক — নন-স্ট্রিমিং কলে হিট হলে LLM কল বাইপাস (০ খরচ)।
+        _sem_hit = await maybe_semantic_cache_lookup(
+            prompt_text=prompt_text,
+            task_type=task_type,
+            tenant_id=tenant_id,
+            stream=stream,
+        )
+        if _sem_hit is not None:
+            return _sem_hit
+
         # Use performance optimizer to select best model if not specified
         if not model:
             model = await self.performance_optimizer.optimize_model_selection(
@@ -482,9 +493,19 @@ class CompletionMixin:
                         logger.warning(
                             f"[LLMGateway] key-pool mark_success failed for {provider_name}: {pool_exc}"
                         )
+                    response_text = response["choices"][0]["message"]["content"]
+                    await maybe_semantic_cache_store(
+                        prompt_text=prompt_text,
+                        response_text=response_text,
+                        provider=provider_name,
+                        model=current_model,
+                        task_type=task_type,
+                        tenant_id=tenant_id,
+                        stream=stream,
+                    )
                     return {
                         "success": True,
-                        "text": response["choices"][0]["message"]["content"],
+                        "text": response_text,
                         "model": current_model,
                         "cost": cost,
                     }
