@@ -23,9 +23,13 @@ class CircleName(StrEnum):
 
 
 # Duplicate of core/task_contract.py's RiskLevel (identical values). Now one.
-from core.contracts.canonical import RiskLevel  # noqa: F401
 # The canonical ExecutionStatus is already the SSOT.
-from core.contracts.canonical import ExecutionStatus  # noqa: F401
+from core.contracts.canonical import (
+    ExecutionStatus,
+    RiskLevel,
+)
+
+
 class ExecutionContext(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
