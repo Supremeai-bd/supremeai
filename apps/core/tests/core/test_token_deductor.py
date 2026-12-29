@@ -2,7 +2,6 @@ from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
 from core.llm.token_deductor import TokenDeductor
 
 
