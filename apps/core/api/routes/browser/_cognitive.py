@@ -8,10 +8,9 @@ exactly as before.
 
 import asyncio
 
+from core.api.deps import get_current_user_token
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
-
-from core.api.deps import get_current_user_token
 
 from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
 from ._tasks import GoalRequest
@@ -89,7 +88,6 @@ async def run_autonomous_goal(req: GoalRequest, user: dict = Depends(get_current
     cannot be launched it answers 503 instead of pretending to work.
     """
     from browser.autonomous_browser import AutonomousBrowserAgent
-
     from core.tools.browser.session_manager import session_manager
 
     # Owner identity: ``get_current_user_token`` returns a dict — use its ``sub``
@@ -100,7 +98,7 @@ async def run_autonomous_goal(req: GoalRequest, user: dict = Depends(get_current
 
     try:
         session = await session_manager.create(owner_id, label="autonomous-goal")
-    except Exception as exc:  # noqa: BLE001 — browser launch failures must surface, not fake success
+    except Exception as exc:
         raise HTTPException(
             status_code=503,
             detail=f"No browser session could be started: {exc}",
@@ -113,7 +111,7 @@ async def run_autonomous_goal(req: GoalRequest, user: dict = Depends(get_current
     finally:
         try:
             await session_manager.close(session.id, owner_id)
-        except Exception:  # noqa: BLE001 — release is best-effort; idle sweeper reclaims stragglers
+        except Exception:
             import logging
 
             logging.getLogger(__name__).warning(
