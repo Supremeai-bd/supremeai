@@ -42,9 +42,10 @@ async def runs_tables(client):
     """আসল অ্যাপ-ইঞ্জিনের sqlite test.db-তে runs টেবিল তৈরি রাখে (একবারই)।"""
     global _runs_tables_ready
     if not _runs_tables_ready:
-        import database.session as dbs
         from core.models.base import Base
         from core.runs.models import Run, RunEvent
+
+        import database.session as dbs
 
         dbs.init_engine()
         engine = dbs.engine
@@ -167,9 +168,10 @@ class TestMissionConcurrentSeal:
         উভয় ক্রমেই অপরিবর্তনীয়তা ভাঙে না: ঠিক একটি টার্মিনাল ফল, হারোয়ান
         নথিভুক্ত পথে যায় (বাতিল হারলে cancel_ignored no-op, সমাপ্তি হারলে
         IllegalTransition conflict), ইভেন্ট-স্ট্রিম দ্বৈত-মুক্ত।"""
-        import database.session as dbs
         from core.runs.service import RunService
         from core.runs.state_machine import CANCELLED, SUCCEEDED, IllegalTransition
+
+        import database.session as dbs
 
         arm_pair, disarm_pair = _install_pair_staging(monkeypatch)
         svc = RunService()
@@ -270,9 +272,10 @@ class TestMissionConcurrentSeal:
         জেতে: স্টেট finalized, ঠিক একটি finalized ইভেন্ট, দেরিতে বাতিল শুধুই
         নথিভুক্ত cancel_ignored no-op; সিলের পরে আর কোনো মিউটেশন/দ্বিতীয় সিল
         সম্ভব নয় (audit-lock)।"""
-        import database.session as dbs
         from core.runs.service import RunService
         from core.runs.state_machine import CANCELLED, FINALIZED, RUNNING, IllegalTransition
+
+        import database.session as dbs
 
         arm_pair, disarm_pair = _install_pair_staging(monkeypatch)
         svc = RunService()
@@ -349,9 +352,10 @@ class TestMissionDegradedRecovery:
         """বাংলা: ভাঙা ইঞ্জিন → সৎ degraded সংকেত (প্রোব unhealthy, /ready 503
         core-এর জন্য fail-closed, সহনশীল role-এ দৃশ্যমান role-tolerated);
         ইঞ্জিন ফিরে এলে একই প্রোব সুস্থ সংকেত দেয় — সততা দুই দিকেই সত্য।"""
-        import database.session as dbs
         from core.api.routes.health import _check_database
         from core.database.session import check_engine_health
+
+        import database.session as dbs
 
         real_engine = dbs._engine_instance
         assert real_engine is not None  # অ্যাপ ইঞ্জিন বুট হয়েই আছে
