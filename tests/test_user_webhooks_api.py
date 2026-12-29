@@ -12,7 +12,12 @@ API = "/api/user/webhooks"
 
 
 @pytest.fixture
-def app():
+def app(monkeypatch):
+    # বাংলা: full-suite order pollution থেকে চুক্তি রক্ষা — test-auth bypass
+    # নিষ্ক্রিয় না করলে বেনামী কল 401-এর বদলে 503 পায় (bypass admin identity)।
+    from core.config import settings
+
+    monkeypatch.setattr(settings, "allow_test_auth_bypass", False, raising=False)
     api = FastAPI()
     api.include_router(router)
     return api

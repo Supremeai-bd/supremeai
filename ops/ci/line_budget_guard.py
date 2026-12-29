@@ -53,7 +53,7 @@ BUDGETS: dict[str, int] = {
     # 3342 -> 44: the 3,276-line metadata table moved out. The shrink-only
     # ratchet requires the ceiling to follow it down exactly.
     # #2199: config family moved to core/configuration/ (paths follow, ceilings same)
-    "apps/core/configuration/config_classification.py": 44,
+    "apps/core/configuration/config_classification.py": 43,
     # The table's new home, budgeted from day one so it cannot grow back into
     # the module it was extracted from.
     "apps/core/configuration/config_specs_data.py": 70,
@@ -63,7 +63,7 @@ BUDGETS: dict[str, int] = {
     # ফ্যাসাড এখন কেবল spine + ordered transplant (1336 → 361 — ratchet down)।
     # 361 -> 356: 2026-12-21 — ফাইল আরো ৫ লাইন কমেছে (#2643-era cleanup); shrink-only
     # ratchet অনুযায়ী ceiling নামানো বাধ্যতামূলক (stale_budgets --check gate)।
-    "apps/gateway/service/frontend_compat.py": 356,
+    "apps/gateway/service/frontend_compat.py": 353,
     # ── 2026-12-09: বর্তমান প্রকৃত বাল্কার (মাপা লাইন-সংখ্যা, shrink-only ratchet) ──
     # continuous_agent_loop retired ও bridge.tools.ts রিস্ট্রাকচারের পর নতুন
     # শীর্ষ-বাল্কারগুলো বাজেটে নেওয়া হলো (tests/test_maintainability_guards.py-র
@@ -82,7 +82,7 @@ BUDGETS: dict[str, int] = {
     # Documented raise per this file's precedent (2140 -> 2142 for #2578);
     # the ratchet still forbids growth beyond the new ceiling without a
     # reviewable reason.
-    "ops/ci/architecture_gap_guardian.py": 2370,
+    "ops/ci/architecture_gap_guardian.py": 2369,
     # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
     # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 495 (ratchet); একই try/except ব্লক supabase_query_helpers.py-তে একীভূত।
     # 495 -> 469: 2026-12-21 shrink-only follow-down (measured 469; stale --check gate).
@@ -93,7 +93,7 @@ BUDGETS: dict[str, int] = {
     # #2074 B2 (2026-12-11): admin-gate + step-up resolution src/http/admin_step_up.ts-এ
     # সরানোর পর, ও name-only denial helper src/http/common.ts-এ — এখন 806 (ratchet down)।
     # 806 -> 799: 2026-12-21 shrink-only follow-down (measured 799; stale --check gate).
-    "infra/mcp-control-plane/src/http_server.ts": 799,
+    "infra/mcp-control-plane/src/http_server.ts": 796,
 }
 
 def check_budgets() -> list[str]:

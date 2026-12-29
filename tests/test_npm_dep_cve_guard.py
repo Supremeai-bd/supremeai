@@ -71,9 +71,10 @@ def write_lock(root: Path, rel: str, packages: dict) -> None:
 
 TOWER_LOCK = "infra/mcp-control-plane/package-lock.json"
 AUDIT_LOCK = ".agents/skills/devtools-audit/package-lock.json"
-WORKER_LOCK = "browser/cloudflare-worker/package-lock.json"
-VSCODE_LOCK = "vscode/package-lock.json"
-VSCODE_EXT_LOCK = "vscode/extension/package-lock.json"
+WORKER_LOCK = "apps/browser/cloudflare-worker/package-lock.json"
+VSCODE_LOCK = "infra/edge-gateway/package-lock.json"
+VSCODE_EXT_LOCK = "public-mirror/packages/vscode-extension/package-lock.json"
+AGENT_MONITOR_LOCK = "public-mirror/packages/vscode-agent-monitor/package-lock.json"
 
 
 def make_temp_repo(tmp: Path, baseline_pairs: dict | None = None) -> Path:
@@ -86,14 +87,16 @@ def make_temp_repo(tmp: Path, baseline_pairs: dict | None = None) -> Path:
         "node_modules/devthing": {"version": "1.0.0", "dev": True}})
     write_lock(tmp, VSCODE_EXT_LOCK, {
         "node_modules/devonly": {"version": "2.0.0", "dev": True}})
+    write_lock(tmp, AGENT_MONITOR_LOCK, {
+        "node_modules/mon": {"version": "1.0.0", "dev": True}})
     (tmp / "infra/mcp-control-plane/render.yaml").parent.mkdir(
         parents=True, exist_ok=True
     )
     (tmp / "infra/mcp-control-plane/render.yaml").write_text("services: []\n")
-    (tmp / "browser/cloudflare-worker/wrangler.toml").parent.mkdir(
+    (tmp / "apps/browser/cloudflare-worker/wrangler.toml").parent.mkdir(
         parents=True, exist_ok=True
     )
-    (tmp / "browser/cloudflare-worker/wrangler.toml").write_text(
+    (tmp / "apps/browser/cloudflare-worker/wrangler.toml").write_text(
         'name = "temp-worker"\n')
     (tmp / "ops/ci").mkdir(parents=True, exist_ok=True)
     if baseline_pairs is not None:
@@ -341,17 +344,19 @@ def test_live_baseline_check() -> None:
 def test_widened_surface_constants() -> None:
     # Compare POSIX-normalised: the guard stores native Path objects, whose
     # str() is backslash-separated on Windows and slash-separated on POSIX. The
-    # R46 roster is the four real tracked npm locks (the bogus vscode/extension
-    # entry — no package.json there — was dropped).
+    # বাংলা: tracked npm-lock roster — monorepo পাথ ও widened five-lock সেট
+    # (guard নিজের মন্তব্য: git ls-files '*package-lock.json' হুবহু)।
     paths = [p.as_posix() for p in guard.LOCK_PATHS]
     assert paths == [
         "infra/mcp-control-plane/package-lock.json",
         ".agents/skills/devtools-audit/package-lock.json",
-        "browser/cloudflare-worker/package-lock.json",
-        "vscode/package-lock.json",
+        "apps/browser/cloudflare-worker/package-lock.json",
+        "infra/edge-gateway/package-lock.json",
+        "public-mirror/packages/vscode-extension/package-lock.json",
+        "public-mirror/packages/vscode-agent-monitor/package-lock.json",
     ]
-    assert "browser/cloudflare-worker/wrangler.toml" in guard.SURFACE_PATHS
-    assert "infra/mcp-control-plane/render.yaml" in guard.SURFACE_PATHS
+    assert "apps/browser/cloudflare-worker/wrangler.toml" in guard.SURFACE_PATHS
+    assert "render.yaml" in guard.SURFACE_PATHS  # monorepo: single root blueprint
 
 
 def _worker_floor(pairs):

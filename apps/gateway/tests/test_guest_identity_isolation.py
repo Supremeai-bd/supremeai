@@ -203,7 +203,19 @@ def test_legacy_cross_process_competing_owner_cannot_insert():
         "    sys.exit(0)",
         "sys.exit(2)",
     ])
-    env = {**os.environ, "SUPREMEAI_DB_PATH": storage._DB_PATH}
+    # বাংলা: monorepo-তে gateway প্যাকেজ apps/gateway-তে — subprocess-এর
+    # PYTHONPATH-এ repo root ও apps/ দরকার (নইলে import ব্যর্থ)।
+    from pathlib import Path as _P
+
+    _repo = _P(__file__).resolve().parents[3]
+    env = {
+        **os.environ,
+        "SUPREMEAI_DB_PATH": storage._DB_PATH,
+        "PYTHONPATH": os.pathsep.join(
+            [str(_repo), str(_repo / "apps")]
+            + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])
+        ),
+    }
     workers = [subprocess.Popen([sys.executable, "-c", script], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(3)]
     for i in range(6):
         storage.add_message("cross-process", "user", f"owner-{i}", user_id="alice")

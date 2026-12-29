@@ -103,7 +103,7 @@ ALLOWLISTED_PREFIXES: tuple[tuple[str, str], ...] = (
      "guards the control-plane's OWN registry source (embedded strings)"),
     ("tests/test_mcp_access_policy_guard.py",
      "tests the control-plane registry guard, quotes its embedded pins"),
-    ("core/tools/mcp/",
+    ("apps/core/tools/mcp/",
      ("core satellite's OWN MCP tool surface — its own registry names, calls "
      "GitHub REST directly, never the tower (same doctrine as the "
      "control-plane pins, #2493 scope note)")),
@@ -113,12 +113,12 @@ ALLOWLISTED_PREFIXES: tuple[tuple[str, str], ...] = (
     ("docs/",
      ("historical receipts/specs — the evidence trail is allowed to name the "
       "past; the strict surface is code")),
-    ("core/tests/tools/test_mcp_github_write.py",
+    ("apps/core/tests/tools/test_mcp_github_write.py",
      ("tests of core/tools/mcp's OWN live registry names — "
       "mcp_github_cicd.py registers name=github_create_issue/github_search_code "
       "as that plane's live tools; the tests assert dispatch under those live "
       "names (same doctrine as the core/tools/mcp/ self-allowlist)")),
-    ("core/tests/tools/test_mcp_github_write_tools.py",
+    ("apps/core/tests/tools/test_mcp_github_write_tools.py",
      ("same as test_mcp_github_write.py — MCP plane's own live registry "
       "names asserted under their registered spellings")),
     # (public-mirror/src/{data/mcpAuditData.ts,data/towerAuditV1Data.ts,
@@ -127,6 +127,36 @@ ALLOWLISTED_PREFIXES: tuple[tuple[str, str], ...] = (
     ("public-mirror/docs/",
      ("mirror of the docs evidence trail — dated receipts name the recorded "
       "past (same doctrine as docs/)")),
+    ("ops/ci/mcp_tower_live_conformance.py",
+     ("its tools/list fixtures quote github_create_issue/github_list_prs as "
+      "valid names on purpose — the control-plane's index.ts sanitizes dot->"
+      "underscore, so those spellings are that plane's legal wire names "
+      "(the file's own header comment documents this; retired-marker data, "
+      "not live Tower callers)")),
+    ("ops/knowledge/pools/",
+     ("recorded audit-run receipts (final_audit_r*_pool.json) — the evidence "
+      "trail names the past verbatim; rewriting receipts would falsify the "
+      "record (same doctrine as docs/)")),
+    ("tests/ci/test_mcp_tower_live_conformance.py",
+     ("tests of the conformance script's fixtures — quotes the same "
+      "sanitizer-plane names as ops/ci/mcp_tower_live_conformance.py "
+      "(same justification)")),
+    ("public-mirror/src/",
+     ("mirror client's control-plane shared fixtures/tests quote sanitizer-"
+      "plane names and tombstones (#2493 scope: mirror has its own plane; "
+      "the #1972 deletion note in this file predates the mirror's restore)")),
+    ("apps/core/tests/brain/test_brain_capability_discovery.py",
+     ("brain capability-catalog fixtures: capability_name follows the brain "
+      "plane's own contract (^[A-Za-z0-9_-]+$) — these are catalog records for "
+      "the planner, not Tower wire calls; the dotted spelling is illegal here")),
+    ("apps/core/tests/brain/test_brain_dynamic_planning.py",
+     ("same brain-plane capability fixtures (capability_name contract) — "
+      "not Tower wire payloads")),
+    ("tests/test_tower_bridge_authz.py",
+     ("tests of core/mcp_runtime/tower_authz.py — that plane's input contract "
+      "is the POST-sanitize underscore form (control-plane index.ts rewrites "
+      "dot->underscore before authz; tool_category's own docstring examples "
+      "are underscore), so the authz tests quote the sanitized spelling")),
 )
 
 # Tracked text extensions scanned. Code + config + docs that carry wire

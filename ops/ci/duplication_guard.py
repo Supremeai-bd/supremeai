@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CANONICAL_HOMES = dict.fromkeys(
     ("HealthStatus", "TaskType"), "apps/core/contracts/canonical_status.py"
 )
-SCAN_ROOTS = ("core", "gateway", "browser", "scripts")
+SCAN_ROOTS = ("apps/core", "apps/gateway", "apps/browser", "ops/ci")
 EXCLUDED = {"tests", "test", "archive", "__pycache__", ".venv", "venv", "node_modules"}
 
 
