@@ -8,10 +8,9 @@ in-memory guard — never unlimited allow, never full deny-outage.
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastapi import HTTPException
-
 from core.limits.rate_limit_quota import DailyQuotaLimiter
 from core.security.api_key_limiter import enforce_api_key_rate_limit
+from fastapi import HTTPException
 
 
 def _broken_quota_limiter() -> DailyQuotaLimiter:
