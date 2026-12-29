@@ -402,6 +402,9 @@ async def list_uploads(user: dict = Depends(get_current_user_token)):
             try:
                 stat = os.stat(fpath)
             except OSError:
+                logger.debug(
+                    "attachment vanished before stat; skipping in listing: %s", fpath
+                )
                 continue
             items.append(
                 {
