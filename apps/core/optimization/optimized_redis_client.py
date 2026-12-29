@@ -3,8 +3,8 @@ import os
 import time
 
 from core.monitoring.logging_config import logger
-from core.resilience.states import CircuitBreakerState
 from core.resilience.retry_handler import retry_handler
+from core.resilience.states import CircuitBreakerState
 
 try:
     import redis.asyncio as aioredis
