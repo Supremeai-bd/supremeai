@@ -119,8 +119,12 @@ def test_importlinter_config_declares_the_core_gateway_boundary() -> None:
     """The contract that was silently BROKEN must stay declared."""
     text = (ROOT / ".importlinter").read_text(encoding="utf-8")
     assert "core-never-imports-gateway" in text
-    assert "browser" in text.split("root_packages")[1].split("[")[0], (
-        "browser must be a root package or browser->core/gateway contracts cannot be expressed"
+    # বাংলা মন্তব্য (2026-12-30): #2567 reorg-পরে root_packages = apps — browser এখন
+    # apps.browser; তাই হয় root-packages-এ browser, নয়তো contract-4-এর
+    # source_modules-এ apps.browser ঘোষিত থাকতে হবে (আগের শর্ত দুই লেআউটেই মানে)।
+    assert "browser" in text.split("root_packages")[1].split("[")[0] or "apps.browser" in text, (
+        "browser must be a root package (or apps.browser under root_packages=apps) "
+        "or browser->core/gateway contracts cannot be expressed"
     )
 
 

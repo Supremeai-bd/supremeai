@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import re
@@ -70,10 +71,13 @@ async def get_evolution_logs(admin: dict = Depends(require_admin_token)):
     if not log_path.exists():
         return {"logs": []}
     try:
-        with open(log_path, encoding="utf-8") as f:
-            lines = f.readlines()
-        logs = [json.loads(line) for line in lines if line.strip()]
-        return {"logs": logs}
+        # বাংলা মন্তব্য (perf, অডিট 2026-12-30): async route-এ sync ফাইল-পড়া event loop
+        # ব্লক করত — এখন to_thread-এ (sibling global_memory-প্যাটার্ন)।
+        def _read_jsonl() -> list[dict]:
+            with open(log_path, encoding="utf-8") as f:
+                return [json.loads(line) for line in f if line.strip()]
+
+        return {"logs": await asyncio.to_thread(_read_jsonl)}
     except Exception as e:
         logger.error(f"Failed to read evolution logs: {e}")
         raise HTTPException(status_code=500, detail="Failed to read evolution logs") from e
