@@ -1,9 +1,9 @@
+from core.connection_registry import connection_registry
+from core.mcp_runtime.mcp_client import MCPRegistryClient
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, HttpUrl
 
 from api.dependencies import get_current_user_token
-from core.connection_registry import connection_registry
-from core.mcp_runtime.mcp_client import MCPRegistryClient
 from tools.tenant_rate_limiter import TenantRateLimiter
 
 router = APIRouter(prefix="/api/v1/mcp", tags=["mcp"])
