@@ -21,10 +21,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]  # backend/
 sys.path.insert(0, str(REPO_ROOT))
 
-import httpx  # noqa: E402
-import pytest  # noqa: E402
-
-from core.http_client import (  # noqa: E402
+import httpx
+import pytest
+from core.http_client import (
     close_shared_async_client,
     get_shared_async_client,
     reset_shared_client,
