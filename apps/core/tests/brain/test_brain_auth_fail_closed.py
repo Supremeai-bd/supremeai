@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from core.services.brain import main as brain_main
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-
-from core.services.brain import main as brain_main
 
 
 def test_verify_brain_token_fails_closed_in_production_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
