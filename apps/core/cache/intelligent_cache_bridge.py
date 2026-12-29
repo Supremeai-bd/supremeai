@@ -13,7 +13,6 @@ import hashlib
 import json
 from dataclasses import dataclass, field  # noqa: F401
 from datetime import timedelta
-
 from typing import Any
 
 from core.cache import get_redis_client
@@ -133,7 +132,7 @@ class TokenJuiceCompressor:
         prompt: str,
         task_type: str,
         user_id: str | None = None,
-        min_confidence: float = 0.95,  # noqa: ARG002
+        min_confidence: float = 0.95,
     ) -> CacheEntry | None:
         """Check cache for an existing response."""
         cache_key = self.generate_cache_key(prompt, task_type, user_id)
@@ -213,9 +212,9 @@ class IntelligentCacheBridge:
         self,
         prompt: str,
         task_type: str,
-        max_tokens: int = 1000,  # noqa: ARG002
+        max_tokens: int = 1000,
         user_id: str | None = None,
-        **kwargs: Any,  # noqa: ARG002
+        **kwargs: Any,
     ) -> dict[str, Any]:
         """
         Route with smart caching.
