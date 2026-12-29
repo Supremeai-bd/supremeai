@@ -9,11 +9,11 @@ All HTTP is scripted — no network access.
 
 from __future__ import annotations
 
+import importlib.util
+from pathlib import Path
+
 import httpx
 import pytest
-
-from pathlib import Path
-import importlib.util
 
 # Import by file path so the test always exercises the canonical
 # ``apps/core/tools/browser/web_scraper.py`` regardless of sys.path order (the old
