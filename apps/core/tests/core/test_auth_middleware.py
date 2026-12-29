@@ -4,7 +4,6 @@ import secrets
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.security.authentication.auth_middleware import (
     AuthMiddleware,
     _get_bearer_token,
