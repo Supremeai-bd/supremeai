@@ -530,7 +530,7 @@ class CorePythonDetector(BaseDetector):
         self.generic_visit(node)
 
     # ---- StopIteration in generator (PEP 479) ----
-    def visit_Raise_pep479(self, node: ast.Raise) -> None:  # noqa: N802
+    def visit_Raise_pep479(self, node: ast.Raise) -> None:
         pass
 
     # ---- Try/Except tracking ----
