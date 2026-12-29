@@ -16,10 +16,6 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
-
 from core.api.deps import get_current_user_token
 from core.api.middleware import CSRFMiddleware, GlobalRateLimiterMiddleware
 from core.factory import SupremeAIFactory, get_factory
@@ -27,6 +23,9 @@ from core.integration_layer import SupremeAIIntegrator
 from core.monitoring.logging_config import logger
 from core.neon_repository import close_neon_pool
 from core.startup.services import initialize_independent_services
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 ai_integrator: SupremeAIIntegrator | None = None
 factory: SupremeAIFactory | None = None
