@@ -65,6 +65,13 @@ def ledger(tmp_path, monkeypatch):
     monkeypatch.setattr(billing, "STRIPE_WEBHOOK_SECRET", SecretStr(SECRET))
     monkeypatch.setattr(billing.settings, "allow_test_auth_bypass", False)
     monkeypatch.setenv("ALLOW_TEST_AUTH_BYPASS", "false")
+
+    # বাংলা মন্তব্য (#3015): অফলাইন কন্ট্রাক্ট টেস্টে Supabase admin নেই —
+    # tier_metadata_writer-এর নিজস্ব চুক্তি test_tier_metadata_writer.py-এ যাচাইকৃত।
+    async def _noop_write_user_tier(user_id: str, tier: str, *, source: str = "billing") -> str:
+        return tier
+
+    monkeypatch.setattr(billing.tier_metadata_writer, "write_user_tier", _noop_write_user_tier)
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'billing.sqlite'}")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
 
