@@ -3,7 +3,6 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from core.errors.error_remediation import ErrorRemediation
 
 pytestmark = pytest.mark.anyio
