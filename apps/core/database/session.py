@@ -8,6 +8,10 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
+from core.config import settings
+from core.degraded_mode import allow_db_degradation
+from core.monitoring.logging_config import logger
+from core.secret_utils import unwrap_secret
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -15,11 +19,6 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.pool import NullPool, StaticPool
-
-from core.config import settings
-from core.degraded_mode import allow_db_degradation
-from core.monitoring.logging_config import logger
-from core.secret_utils import unwrap_secret
 
 _sys.modules.setdefault("database.session", _sys.modules[__name__])
 _sys.modules.setdefault("core.database.session", _sys.modules[__name__])
