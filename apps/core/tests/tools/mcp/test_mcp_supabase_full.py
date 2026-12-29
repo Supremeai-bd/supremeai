@@ -484,7 +484,7 @@ class TestDescribeTable:
         class MultiCursor(FakeCursor):
             _call = 0
 
-            def execute(self, query, params=None):  # noqa: ANN001
+            def execute(self, query, params=None):
                 type(self)._call += 1
                 script = results[min(type(self)._call - 1, len(results) - 1)]
                 self._rows = list(script["rows"])
