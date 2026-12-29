@@ -61,19 +61,24 @@ def is_autofix_authorized() -> bool:
 # আলাদা করে os.getenv("SUPABASE_URL") পড়ত, কেউ strip করত কেউ করত না। এখন এক নিয়ম; কল-টাইমে
 # পড়া হয় (cache নয়), তাই টেস্টের monkeypatch.setenv আগের মতোই কাজ করে।
 # গার্ড: ops/ci/check_config_control_plane.py (core/ ও gateway/-এ সরাসরি পাঠ = 0)।
+def _read_env(*names: str) -> str:
+    for name in names:
+        val = os.getenv(name)
+        if val:
+            return val.strip()
+    return ""
+
+
 def supabase_url() -> str:
     """Canonical ``SUPABASE_URL``: whitespace-stripped, no trailing ``/``, ``""`` when unset."""
-    return (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
+    return _read_env("SUPABASE_URL").rstrip("/")
 
 
 def supabase_service_key() -> str:
     """Service-role key (``SUPABASE_SERVICE_ROLE_KEY``, legacy ``SUPABASE_SERVICE_KEY``) or ``""``."""
-    return (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_SERVICE_KEY") or "").strip()
+    return _read_env("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_KEY")
 
 
-# বাংলা (scattered-env ratchet, 2026-12-29): DATABASE_URL-এর canonical fallback পাঠক।
-# caps শুধুমাত্র shrink হয়; নতুন সরাসরি os.environ["DATABASE_URL"] পাঠ গার্ড ধরবে —
-# নতুন কল-সাইট এই accessor ব্যবহার করবে।
 def database_url() -> str:
     """Direct ``DATABASE_URL`` fallback (Render provisions it outside the pooler), ``""`` when unset."""
     return os.environ.get("DATABASE_URL", "")
