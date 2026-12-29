@@ -4,11 +4,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from fastapi import HTTPException
-
 from core.api.routes import admin
 from core.cache import multi_layer_cache as cache
 from core.swarm_pubsub import swarm_streamer
+from fastapi import HTTPException
 
 
 @pytest.fixture
@@ -71,11 +70,10 @@ async def test_worker_notification_failure_reports_purge_success_with_honest_not
 
 
 def test_legacy_probe_endpoint_stays_admin_only_and_never_dispatches(monkeypatch):
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-
     from core.api.routes.admin_routing import get_current_admin, router
     from core.config import settings
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
 
     # বাংলা মন্তব্য (#1580): conftest-এর ALLOW_TEST_AUTH_BYPASS token-হীন request-কে test-admin
     # বানায় — তখন 401-এর বদলে endpoint-এর 503 আসত, অর্থাৎ admin-gate আসলে যাচাই হতো না।
