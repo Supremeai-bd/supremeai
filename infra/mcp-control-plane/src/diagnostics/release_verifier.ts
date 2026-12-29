@@ -237,20 +237,33 @@ export async function verifyReleaseCandidate(
   const deploymentMatches = Boolean(sourceCommit && deploymentCommit && sourceCommit === deploymentCommit);
   const runtimeMatches = Boolean(sourceCommit && runtimeCommit && sourceCommit === runtimeCommit);
   const commitMatched = deploymentMatches && runtimeMatches && deploymentCommit === runtimeCommit;
+  const isStandbySlot = Boolean(target?.role && /\b(slot\s*b|green|standby)\b/i.test(target.role));
+  const slotRole = isStandbySlot ? "standby_green" : "active_blue";
   const commitMismatch = Boolean(sourceCommit && ((deploymentCommit && sourceCommit !== deploymentCommit) ||
     (runtimeCommit && sourceCommit !== runtimeCommit)) || (deploymentCommit && runtimeCommit && deploymentCommit !== runtimeCommit));
+  // বাংলা মন্তব্য: Blue/Green স্লট স্পষ্টীকরণ — Standby স্লটে আগের স্টেবল SHA থাকা স্বাভাবিক (rollback safety)।
+  const shaStatus = commitMatched
+    ? "matched"
+    : isStandbySlot && deploymentCommit === runtimeCommit
+      ? "standby_old_sha"
+      : "drift_behind";
   const smokeTestResult = createEvidenceEnvelope({
     status: smokeStatus,
     canonicalServiceId: canonicalId,
     providerId: serviceRef?.providerId ?? "render",
     ...(deploymentRef ? { deploymentRef } : {}),
     correlationId,
-    ...(commitMismatch ? { errorClass: "commit_mismatch" } : {}),
+    ...(commitMismatch && shaStatus !== "standby_old_sha" ? { errorClass: "commit_mismatch" } : {}),
     rawObservation: smokeRaw,
     normalizedObservation: {
       commitMatched,
       deploymentMatches,
       runtimeMatches,
+      slotRole,
+      shaStatus,
+      expectedCommit: sourceCommit,
+      deployedCommit: deploymentCommit,
+      liveRuntimeCommit: runtimeCommit,
       sourceCommit,
       deploymentCommit,
       runtimeCommit,
@@ -262,11 +275,11 @@ export async function verifyReleaseCandidate(
     redisParityResult.status === "fail" ||
     supabaseParityResult.status === "fail" ||
     smokeTestResult.status === "fail" ||
-    commitMismatch
+    (commitMismatch && shaStatus !== "standby_old_sha")
   ) {
     finalStatus = "blocked";
   } else if (
-    commitMatched && ciRunId &&
+    (commitMatched || shaStatus === "standby_old_sha") && ciRunId &&
     redisParityResult.status === "pass" &&
     supabaseParityResult.status === "pass" &&
     smokeTestResult.status === "pass"
