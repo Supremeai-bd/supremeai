@@ -12,11 +12,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastapi import HTTPException
-
 from core.cache.redis_manager import redis_manager as _redis_manager
 from core.config import settings
 from core.rate_limit import RateLimiter, RateLimitMiddleware, rate_limit
+from fastapi import HTTPException
 
 
 def _fake_request(
