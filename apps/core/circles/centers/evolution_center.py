@@ -60,7 +60,7 @@ class EvolutionCenter(CircleCenter):
             return "kind is required for evolution.approval.required"
         return None
 
-    def resolve_adapter(self, envelope: ExecutionEnvelope):  # noqa: ANN201
+    def resolve_adapter(self, envelope: ExecutionEnvelope):
         from adaptive_engine.approval_workflow import get_approval_workflow
 
         return get_approval_workflow()
