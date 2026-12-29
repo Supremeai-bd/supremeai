@@ -112,7 +112,7 @@ def main() -> int:
         for tbl in required_tables:
             rls_pattern = rf"ALTER\s+TABLE\s+([a-zA-Z0-9_]+\.)?{tbl}\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY"
             if not re.search(rls_pattern, all_migration_text, re.IGNORECASE):
-                missing_rls.append(tbl)
+                rls_missing.append(tbl)
         if rls_missing:
             print(f"[WARN] schema_contract: {len(rls_missing)} table(s) without explicit ENABLE ROW LEVEL SECURITY in migrations (discretionary):", file=dest)
             for t in rls_missing[:5]:
