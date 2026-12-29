@@ -10,7 +10,6 @@ CI-safe: scan() সম্পূর্ণ লোকাল regex।
 from __future__ import annotations
 
 import pytest
-
 from core.security.intelligence.guardian_ai import (
     PromptInjectionDefender,
     ThreatCategory,
