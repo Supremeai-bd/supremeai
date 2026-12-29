@@ -6,7 +6,7 @@ Create Date: 2026-10-06 16:20:15.039403
 
 """
 
-from typing import Sequence  # noqa: UP035, UP007 — alembic template style pinned by graph-unification file
+from typing import Sequence
 
 
 # revision identifiers, used by Alembic.
