@@ -47,3 +47,11 @@ title = "SupremeAI Gitleaks Config"
     '''secrets-allowlist''',
     '''gitleaks.toml''',
   ]
+
+# বাংলা মন্তব্য (অডিট 2026-12-30): Groq gsk_ keys — runbook-এ first-class provider,
+# কিন্তু built-in বা custom কোনো নিয়মই ধরত না।
+[[rules]]
+id = "groq-api-key"
+description = "Groq API key"
+regex = '''gsk_[a-zA-Z0-9]{20,}'''
+tags = ["key", "groq"]

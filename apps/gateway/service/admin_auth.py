@@ -898,6 +898,13 @@ _admin_auth_attempts: dict[str, list[float]] = {}
 _admin_auth_lock = asyncio.Lock()
 
 
+
+
+def _rate_limit_client_ip(request) -> str:
+    """বাংলা: rate-limit-এর client-IP — request.client অগ্রাধিকার; না থাকলে XFF-এর শেষ-hop।"""
+    raw = getattr(request.client, "host", None) or request.headers.get("x-forwarded-for", "unknown")
+    return str(raw).split(",")[-1].strip()
+
 async def _enforce_admin_auth_rate_limit(client_ip: str) -> None:
     """Fail-closed sliding-window guard for /login and /totp-verify."""
     now = time.time()
@@ -933,8 +940,10 @@ async def admin_login(
     credential অনুপস্থিত হলে fail-closed 401 — কোনো bypass নেই।
     """
     # --- Path 1: DB-backed trusted browser (7-day remember) — BEFORE credentials ---
-    client_ip = getattr(request.client, "host", None) or request.headers.get("x-forwarded-for", "unknown")
-    await _enforce_admin_auth_rate_limit(str(client_ip).split(",")[0].strip())
+    # বাংলা মন্তব্য (অডিট 2026-12-30): শেষ-hop XFF নিষ্কাশন শেয়ার্ড সহায়কে —
+    # spoof-প্রতিরোধী, gateway/main.py::_client_ip-এর একই শব্দার্থ।
+    client_ip = _rate_limit_client_ip(request)
+    await _enforce_admin_auth_rate_limit(client_ip)
     trusted_token = (
         payload.trusted_browser_token
         or request.headers.get("X-Trusted-Browser")
@@ -1114,8 +1123,10 @@ async def admin_totp_verify(
     response: Response,
 ):
     """Verify a 6-digit TOTP code and issue an admin JWT token (with trusted browser persistence)."""
-    client_ip = getattr(request.client, "host", None) or request.headers.get("x-forwarded-for", "unknown")
-    await _enforce_admin_auth_rate_limit(str(client_ip).split(",")[0].strip())
+    # বাংলা মন্তব্য (অডিট 2026-12-30): শেষ-hop XFF নিষ্কাশন শেয়ার্ড সহায়কে —
+    # spoof-প্রতিরোধী, gateway/main.py::_client_ip-এর একই শব্দার্থ।
+    client_ip = _rate_limit_client_ip(request)
+    await _enforce_admin_auth_rate_limit(client_ip)
     otp = payload.otp.strip()
     if len(otp) != 6 or not otp.isdigit():
         raise HTTPException(

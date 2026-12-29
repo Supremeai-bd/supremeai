@@ -39,7 +39,7 @@ def check_workflows() -> list[str]:
 
 def check_empty_excepts() -> list[str]:
     violations = []
-    scan_dirs = [REPO_ROOT / "core", REPO_ROOT / "gateway"]
+    scan_dirs = [REPO_ROOT / "apps" / "core", REPO_ROOT / "apps" / "gateway"]  # বাংলা (অডিট 2026-12-30): #2567 reorg-পরের আসল পথ — আগের পথে স্ক্যান করে ফাঁকা পাস করত
     exclude = {"tests", "test", "mock", ".venv", "venv", "node_modules", ".pytest_cache", "docs"}
 
     empty_except = re.compile(r"except\s+Exception(\s+as\s+\w+)?:\s*\n\s*pass\b")
