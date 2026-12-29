@@ -3,14 +3,13 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
-
 from core.api.routes import billing_api as billing
 from core.services.billing.billing_plans import (
-    CheckoutRequest,
     SUBSCRIPTION_PLANS,
+    CheckoutRequest,
     build_checkout_return_urls,
 )
+from fastapi import HTTPException
 
 
 @pytest.fixture
