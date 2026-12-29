@@ -171,9 +171,17 @@ async def _default_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:
         # পুরো RTT দিতে নেই — quarantine-এ transport-failure রেকর্ড করে
         # chain সাথে সাথে পরের endpoint-এ যায় (circuit breaker-ও সাহায্য করে)।
         try:
-            from .service.relay_health import is_relay_down, note_relay_failure, note_relay_success
+            from .service.relay_health import (
+                is_relay_down,
+                note_relay_failure,
+                note_relay_success,
+            )
         except ImportError:  # flat namespace (gateway/ on sys.path)
-            from service.relay_health import is_relay_down, note_relay_failure, note_relay_success  # type: ignore[no-redef]
+            from service.relay_health import (  # type: ignore[no-redef]
+                is_relay_down,
+                note_relay_failure,
+                note_relay_success,
+            )
         try:
             from .service.providers.adapters import normalize_stealth_url
         except ImportError:  # flat namespace
