@@ -3,13 +3,12 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from fastapi import Request
-
 from core.errors.error_bus import with_error_bus
 from core.errors.fingerprint import make_fingerprint
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
-from core.monitoring.logging_config import logger
 from core.monitoring.http_request_context import get_correlation_id
+from core.monitoring.logging_config import logger
+from fastapi import Request
 
 
 class ReliabilityController:
