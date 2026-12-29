@@ -25,9 +25,9 @@ import pytest
 # browser/ is a flat-layout service: server.py imports as a top-level module.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import server as relay_server  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
+import server as relay_server
 
 GOOD = "Bell patented the telephone in 1876."
 REFUSAL = "As an AI language model, I cannot fulfill this request."
