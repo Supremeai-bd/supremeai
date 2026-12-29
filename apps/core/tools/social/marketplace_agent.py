@@ -7,7 +7,6 @@ SupremeAI Marketplace Agent
 from typing import Any
 
 import httpx
-
 from core.monitoring.logging_config import logger
 
 
