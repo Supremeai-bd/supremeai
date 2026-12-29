@@ -1,7 +1,6 @@
 import os
 
 import posthog
-
 from core.monitoring.logging_config import logger
 
 
