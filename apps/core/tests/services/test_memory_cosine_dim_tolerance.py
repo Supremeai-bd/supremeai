@@ -16,7 +16,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from core.services.memory_service import CascadeMemoryService  # noqa: E402
+from core.services.memory_service import CascadeMemoryService
 
 
 @pytest.fixture
