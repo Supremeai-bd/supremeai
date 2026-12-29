@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from core.config import Settings
 
 
@@ -100,11 +99,10 @@ def test_development_explicit_http_is_preserved(configured, monkeypatch):
 
 
 def test_app_builder_and_trusted_origin_use_cached_legacy_origin(configured, monkeypatch):
-    from fastapi.middleware.cors import CORSMiddleware
-    from starlette.testclient import TestClient
-
     from core import app_builder
     from core.security import origin_validator
+    from fastapi.middleware.cors import CORSMiddleware
+    from starlette.testclient import TestClient
 
     # বাংলা: import-time policy snapshots ইচ্ছাকৃতভাবে cache-origin জানে না।
     configured._cached_secrets["CORS_ORIGINS"] = "https://instance-cache.example"
@@ -134,10 +132,9 @@ def test_app_builder_and_trusted_origin_use_cached_legacy_origin(configured, mon
 
 
 def test_cached_legacy_origin_passes_real_production_origin_guard(configured, monkeypatch):
+    from core.security import origin_validator
     from fastapi import FastAPI
     from starlette.testclient import TestClient
-
-    from core.security import origin_validator
 
     configured.env = "production"
     configured._cached_secrets["CORS_ORIGINS"] = "https://instance-cache.example"
