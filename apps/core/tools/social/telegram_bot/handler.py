@@ -17,7 +17,6 @@ import os
 from typing import Any, ClassVar
 
 import httpx
-
 from core.config import settings
 from core.monitoring.logging_config import logger
 
