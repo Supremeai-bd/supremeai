@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from core.services.demos.model import DemoProject, _INDEX
-
+from core.services.demos.model import _INDEX, DemoProject
 
 _TASKS_APP = '''import { useMemo, useState } from 'react';
 
