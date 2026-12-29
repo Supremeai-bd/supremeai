@@ -8,10 +8,9 @@ fake করে transport-agnostic আচরণ লক করে: domain-tag ফ�
 SSRF ব্লক।
 """
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
-
 from core.mcp_runtime.mcp_client import MCPRegistryClient
 
 
