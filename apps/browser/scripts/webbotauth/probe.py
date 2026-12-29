@@ -32,6 +32,7 @@ import argparse
 import base64
 import hashlib
 import json
+import logging
 import secrets
 import sys
 import time
@@ -48,7 +49,6 @@ from cryptography.hazmat.primitives.serialization import (
     Encoding,
     PublicFormat,
 )
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -286,7 +286,7 @@ def verify_base(pub: Ed25519PublicKey, base: str, sig: bytes) -> bool:
 
 def key_from_jwk(jwk: dict[str, str]):
     """Import a JWK (d for private, x for public)."""
-    pad = lambda s: s + "=" * (-len(s) % 4)  # noqa: E731
+    pad = lambda s: s + "=" * (-len(s) % 4)
     if "d" in jwk:
         return Ed25519PrivateKey.from_private_bytes(base64.urlsafe_b64decode(pad(jwk["d"])))
     return Ed25519PublicKey.from_public_bytes(base64.urlsafe_b64decode(pad(jwk["x"])))
