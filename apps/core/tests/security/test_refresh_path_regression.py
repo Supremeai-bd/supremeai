@@ -45,9 +45,8 @@ class TestRefreshPathReachability:
         import asyncio
         from unittest.mock import MagicMock
 
-        from fastapi import Request, Response
-
         from core.api.routes.auth import RefreshRequest, refresh_token_endpoint
+        from fastapi import Request, Response
 
         request_mock = MagicMock(spec=Request)
         request_mock.cookies = {}
