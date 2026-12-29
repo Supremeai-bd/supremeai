@@ -8,9 +8,6 @@ Verifies:
 
 from __future__ import annotations
 
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from core.exceptions import (
     AuthenticationError,
     AuthorizationError,
@@ -27,6 +24,8 @@ from core.security.security_pipeline import (
     SecurityPipelineManager,
     SupremeSecurityHeadersMiddleware,
 )
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 def test_supreme_exception_hierarchy():
