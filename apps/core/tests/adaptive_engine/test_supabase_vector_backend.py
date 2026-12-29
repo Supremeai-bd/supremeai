@@ -17,7 +17,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from adaptive_engine.supabase_vector_backend import SupabaseVectorBackend  # noqa: E402
+from adaptive_engine.supabase_vector_backend import SupabaseVectorBackend
 
 
 def _backend_with_client():
