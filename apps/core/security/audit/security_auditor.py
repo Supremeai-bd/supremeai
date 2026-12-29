@@ -41,7 +41,9 @@ class AuditSeverity(Enum):
 
 
 # Union of the technique and source axes.
-from core.contracts.canonical import VulnerabilityType  # noqa: F401
+from core.contracts.canonical import VulnerabilityType
+
+
 @dataclass
 class Vulnerability:
     """Security vulnerability finding"""
