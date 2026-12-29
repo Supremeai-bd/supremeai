@@ -48,9 +48,8 @@ def test_r2_client_generate_presigned_url():
 
 def test_media_route_generate_upload_url():
     # বাংলা মন্তব্য: FastAPI টেস্ট ক্লায়েন্ট ব্যবহার করে সরাসরি এপিআই এন্ডপয়েন্ট টেস্ট করা হচ্ছে।
-    from fastapi.testclient import TestClient
-
     from core.app import app
+    from fastapi.testclient import TestClient
 
     test_client = TestClient(app)
     payload = {
