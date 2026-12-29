@@ -122,8 +122,8 @@ export async function registerUnifiedStatusTool(server: McpServer): Promise<void
     },
     async ({ forceRefresh }) => {
       try {
-        const ctx = RequestContextStore.getStore();
-        const role = ctx?.role ?? "guest";
+        const ctx = RequestContextStore.get();
+        const role = ctx?.role;
         const accounts = getAccountsForRole(role).filter((a: ProviderAccount) => a.provider === "render");
         const resolved = await resolveSlotStates({ forceRefresh });
         const services = accounts.map((a) => ({
