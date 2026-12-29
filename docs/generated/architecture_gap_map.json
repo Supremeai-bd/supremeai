@@ -363,6 +363,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.ops._REPO_ROOT.",
       "ops.ops._p.",
@@ -399,12 +400,12 @@
     ]
   },
   "graph": {
-    "modules": 2222,
-    "edges": 5869,
+    "modules": 2224,
+    "edges": 5881,
     "edge_kinds": {
-      "dispatch": 374,
+      "dispatch": 375,
       "dynamic": 60,
-      "import": 4551,
+      "import": 4562,
       "shell": 18,
       "string": 862,
       "type_checking": 4
@@ -472,7 +473,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2210,
+    "reachable": 2212,
     "unreachable": 12,
     "reachable_pct": 99.5
   },
@@ -793,42 +794,42 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2210,
+    "reachable_total": 2212,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1886,
+      "import": 1888,
       "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
-      "apps.gateway.service.app": 1743,
-      "apps.browser.main": 1677,
-      "apps.core.services.brain.main": 1677,
-      "apps.core.worker": 1677,
+      "apps.gateway.service.app": 1744,
+      "apps.browser.main": 1678,
+      "apps.core.services.brain.main": 1678,
+      "apps.core.worker": 1678,
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2077,
-      "@.github/workflows/ci-pr.yml": 2029,
-      "@.github/constitution/rules.yml": 2027,
-      "@.github/workflows/_nightly-audits.yml": 2022,
-      "@.github/actions/deep-audit/action.yml": 2012,
-      "@.github/workflows/_nightly-registries.yml": 2010,
-      "@.github/workflows/unified-pipeline.yml": 2006,
-      "@.github/workflows/pr-ai-review.yml": 2005,
-      "@.github/workflows/_nightly-tests.yml": 2004,
-      "@.github/actions/sync-pr-queue/action.yml": 2000,
-      "@Makefile": 1972,
-      "@.github/workflows/_nightly-db-security.yml": 1971,
-      "@.githooks/pre-push": 1970,
-      "@.github/workflows/_ci-ops-sync.yml": 1771,
-      "@.github/workflows/_nightly-governance.yml": 1761,
-      "@.github/workflows/_nightly-hygiene.yml": 1754,
-      "@.github/workflows/ops-maintenance.yml": 1752,
-      "@.github/workflows/_nightly-monitors.yml": 1729,
-      "@.github/workflows/_cd-deploy.yml": 1693,
-      "@.github/workflows/_ci-mirror-sync.yml": 1686,
-      "@.github/workflows/brain-dataset-refresh.yml": 1682,
+      "@docs/runbooks/manual_tools.yml": 2078,
+      "@.github/workflows/ci-pr.yml": 2030,
+      "@.github/constitution/rules.yml": 2028,
+      "@.github/workflows/_nightly-audits.yml": 2023,
+      "@.github/actions/deep-audit/action.yml": 2013,
+      "@.github/workflows/_nightly-registries.yml": 2011,
+      "@.github/workflows/unified-pipeline.yml": 2007,
+      "@.github/workflows/pr-ai-review.yml": 2006,
+      "@.github/workflows/_nightly-tests.yml": 2005,
+      "@.github/actions/sync-pr-queue/action.yml": 2001,
+      "@Makefile": 1973,
+      "@.github/workflows/_nightly-db-security.yml": 1972,
+      "@.githooks/pre-push": 1971,
+      "@.github/workflows/_ci-ops-sync.yml": 1772,
+      "@.github/workflows/_nightly-governance.yml": 1762,
+      "@.github/workflows/_nightly-hygiene.yml": 1755,
+      "@.github/workflows/ops-maintenance.yml": 1754,
+      "@.github/workflows/_nightly-monitors.yml": 1730,
+      "@.github/workflows/_cd-deploy.yml": 1694,
+      "@.github/workflows/_ci-mirror-sync.yml": 1687,
+      "@.github/workflows/brain-dataset-refresh.yml": 1683,
       "@.github/workflows/_cd-rollback.yml": 7,
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
@@ -1396,6 +1397,7 @@
         "apps.core.base",
         "apps.core.bg_tasks",
         "apps.core.brain.autonomous_agent",
+        "apps.core.brain.cloud_kill_switch",
         "apps.core.brain.cognitive_router",
         "apps.core.brain.economic_optimizer",
         "apps.core.brain.gcp_router",
@@ -4750,6 +4752,7 @@
         "apps.core.base",
         "apps.core.bg_tasks",
         "apps.core.brain.autonomous_agent",
+        "apps.core.brain.cloud_kill_switch",
         "apps.core.brain.cognitive_router",
         "apps.core.brain.economic_optimizer",
         "apps.core.brain.gcp_router",
@@ -11257,6 +11260,7 @@
         "apps.core.api.routes.admin_policies",
         "apps.core.api.routes.admin_routes",
         "apps.core.api.routes.admin_routing",
+        "apps.core.api.routes.admin_swarm_queue",
         "apps.core.api.routes.admin_v1",
         "apps.core.api.routes.agent",
         "apps.core.api.routes.agent_action",
@@ -20365,6 +20369,42 @@
       ],
       "kind": "import"
     },
+    "apps.core.brain.cloud_kill_switch": {
+      "entrypoints": [
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/_cd-deploy.yml",
+        "@.github/workflows/_ci-mirror-sync.yml",
+        "@.github/workflows/_ci-ops-sync.yml",
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-governance.yml",
+        "@.github/workflows/_nightly-hygiene.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/ops-maintenance.yml",
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml",
+        "apps.browser.main",
+        "apps.core.services.brain.main",
+        "apps.core.worker",
+        "apps.gateway.service.app"
+      ],
+      "via": [
+        "apps.core",
+        "apps.core.api.routes.cloud_mesh",
+        "apps.core.api.routes.stream_chat_sse",
+        "apps.core.brain.parallel_cloud_router"
+      ],
+      "kind": "import"
+    },
     "apps.core.brain.cognitive_router": {
       "entrypoints": [
         "@.githooks/pre-push",
@@ -20685,6 +20725,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.api.routes.cloud_mesh",
         "apps.core.service_container"
       ],
       "kind": "import"
@@ -21308,6 +21349,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.api.routes.cloud_mesh",
         "apps.core.services.auto_healer"
       ],
       "kind": "import"
@@ -23231,6 +23273,7 @@
         "apps.core.app_builder",
         "apps.core.automation.dispatcher",
         "apps.core.autonoguard_engine",
+        "apps.core.brain.cloud_kill_switch",
         "apps.core.brain.cognitive_router",
         "apps.core.brain.gcp_router",
         "apps.core.brain.model_router",
@@ -32798,6 +32841,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.api.routes.cloud_mesh",
         "apps.core.api.routes.render_preflight_admin",
         "apps.core.llm.llm_gateway",
         "apps.core.llm.llm_gateway.completion",
@@ -35059,6 +35103,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.brain.cloud_kill_switch",
         "apps.core.brain.parallel_cloud_router",
         "apps.core.service_container"
       ],
@@ -37671,6 +37716,7 @@
         "apps.core.automation.idempotency",
         "apps.core.autonoguard_engine",
         "apps.core.bg_tasks",
+        "apps.core.brain.cloud_kill_switch",
         "apps.core.brain.gcp_router",
         "apps.core.brain.mcp_client",
         "apps.core.brain.model_router",
@@ -67707,6 +67753,7 @@
         "ops.backup",
         "ops.backup.drill_preflight",
         "ops.backup.pg_nightly_backup",
+        "ops.backup.restore_verify",
         "ops.backup.superai_backup_manager",
         "ops.billing",
         "ops.billing.quota_enforcer",
@@ -68588,6 +68635,7 @@
       "via": [
         "ops.backup.drill_preflight",
         "ops.backup.pg_nightly_backup",
+        "ops.backup.restore_verify",
         "ops.backup.superai_backup_manager"
       ],
       "kind": "import"
@@ -68614,6 +68662,16 @@
       "kind": "import"
     },
     "ops.backup.pg_nightly_backup": {
+      "entrypoints": [
+        "@.github/workflows/ops-maintenance.yml"
+      ],
+      "via": [
+        "@.github/workflows/ops-maintenance.yml",
+        "ops.backup.restore_verify"
+      ],
+      "kind": "import"
+    },
+    "ops.backup.restore_verify": {
       "entrypoints": [
         "@.github/workflows/ops-maintenance.yml"
       ],

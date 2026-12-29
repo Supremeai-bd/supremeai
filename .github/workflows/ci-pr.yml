@@ -63,6 +63,11 @@ jobs:
           persist-credentials: false
       - name: Install syntax tools only
         run: python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
+      # বাংলা (২০২৬-১২-২৯ audit Cat13 P2): এই fatal gate ইচ্ছাকৃতভাবে
+      # E9,F63,F7,F82-তে সীমিত। BLE001 (broad except) বর্তমানে ২০০২টি এবং
+      # pyproject-এর full select সেটে apps/core-এ ১১৯৭টি violation আছে —
+      # এখনই gate-এ যোগ করলে প্রতিটি PR লাল হবে। সংখ্যা কমে গেলে ধাপে ধাপে
+      # বাড়ানো হবে; এই কমেন্টই সেই follow-up-এর ট্র্যাকিং নোট।
       - name: Fast fatal error & syntax lint
         run: ruff check apps/core/ apps/gateway/ ops/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
       - name: Validate GitHub workflow semantics

@@ -235,7 +235,7 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "anonymous"
 
 
-def build_key_limiters(config: GatewayConfig) -> dict[str, SlidingWindowLimiter]:
+def build_key_limiters(config: GatewayConfig) -> dict[str, Any]:
     """One limiter per owner that declared its own budget in the policy.
 
     Owners without a `rate_limit` override share the global limiter (unchanged
@@ -243,14 +243,42 @@ def build_key_limiters(config: GatewayConfig) -> dict[str, SlidingWindowLimiter]
     clients each get six *independent* budgets, so one noisy client cannot
     429 the other five — before this, `rate_limit` was global and every
     authenticated caller drained the same window.
+
+    বাংলা (২০২৬-১২-২৯ audit Cat4 P1): আগে per-owner limiter সবসময় in-process
+    ছিল — blue/green দুই replica-তে একই owner দুটো আলাদা budget পেত
+    (কার্যকর সীমা দ্বিগুণ)। এখন ``REDIS_URL``/``SUPREMEAI_REDIS_URL`` থাকলে
+    per-owner limiter-ও Redis-backed (owner-ভেদে আলাদা prefix সহ), ঠিক
+    global limiter-এর মতোই; Redis বানাতে ব্যর্থ হলে in-process fallback।
     """
-    limiters: dict[str, SlidingWindowLimiter] = {}
+    import os
+
+    redis_url = os.environ.get("REDIS_URL") or os.environ.get("SUPREMEAI_REDIS_URL")
+    limiters: dict[str, Any] = {}
     for record in config.api_keys.values():
         if record.max_requests is None and record.window_seconds is None:
             continue
-        limiters[record.owner] = SlidingWindowLimiter(
-            window_s=record.window_seconds or config.rate_limit_window_s,
-            max_requests=record.max_requests or config.rate_limit_max_requests,
+        window_s = record.window_seconds or config.rate_limit_window_s
+        max_requests = record.max_requests or config.rate_limit_max_requests
+        limiter: Any = None
+        if redis_url:
+            try:
+                from .rate_limit import RedisSlidingWindowLimiter
+
+                limiter = RedisSlidingWindowLimiter(
+                    window_s,
+                    max_requests,
+                    redis_url=redis_url,
+                    prefix=f"supremeai:rl:owner:{record.owner}:",
+                )
+            except Exception as exc:  # noqa: BLE001 - in-process fallback
+                logger.warning(
+                    "gateway: per-owner Redis limiter বানানো যায়নি (%s) — in-process fallback",
+                    exc,
+                )
+                limiter = None
+        limiters[record.owner] = limiter or SlidingWindowLimiter(
+            window_s=window_s,
+            max_requests=max_requests,
         )
     return limiters
 
@@ -522,7 +550,7 @@ def create_app(
                     config.rate_limit_max_requests,
                     redis_url=redis_url,
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001 - fallback to in-memory sliding window limiter on redis failure
                 from .rate_limit import SlidingWindowLimiter
 
                 limiter = SlidingWindowLimiter(
@@ -559,7 +587,7 @@ def create_app(
                     redis_url=_redis_url,
                     prefix="supremeai:guestdaily:",
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001 - fall back to in-memory limiter
                 from .rate_limit import SlidingWindowLimiter
 
                 guest_daily_limiter = SlidingWindowLimiter(86400, guest_daily_max)
@@ -720,7 +748,7 @@ def create_app(
         if memory_store is not None and hasattr(memory_store, "degraded"):
             try:
                 degraded = bool(memory_store.degraded)
-            except Exception:
+            except Exception:  # noqa: BLE001 - readiness must not raise
                 degraded = True
         if degraded or not config.chains:
             return JSONResponse(
@@ -754,7 +782,7 @@ def create_app(
         response = await call_next(request)
         try:
             record_request(request.method, request.url.path, response.status_code, time.time() - start)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             import logging
             logging.getLogger(__name__).debug("Gateway metric recording failed (%s)", type(exc).__name__)
         return response
@@ -792,7 +820,7 @@ def create_app(
         try:
             from .mcp import mcp_control_plane
             count = len(mcp_control_plane.list_tools())
-        except Exception:
+        except Exception:  # noqa: BLE001 - graceful degradation if mcp control plane is uninitialized
             count = 0
         return {"status": "ok", "service": "mcp", "tools_count": count}
 
@@ -801,7 +829,7 @@ def create_app(
         try:
             from .mcp import mcp_control_plane
             tools = mcp_control_plane.list_tools()
-        except Exception:
+        except Exception:  # noqa: BLE001 - graceful degradation if mcp control plane is uninitialized
             tools = []
         return {"status": "ok", "tools": tools}
 

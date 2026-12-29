@@ -166,6 +166,31 @@ class _ProviderKeyPool:
         self._auth_fail_counts.pop((provider, key), None)
         self._cooldown_until.pop((provider, key), None)
 
+    async def reset_provider_cooldowns(self, provider: str) -> dict[str, int]:
+        """Admin rotate-keys: এই provider-এর সব key-এর cooldown + auth-failure
+        escalation মুছে rotation cursor 0-তে ফেরত আনে।
+
+        বাংলা সীমাবদ্ধতা (সৎ বিজ্ঞাপন): এটা সিক্রেট বদলায় না — আসল key
+        env/secrets-manager থেকেই বদলাতে হয়। এটা শুধু pool-এর in-memory
+        শাস্তি-অবস্থা মোছে, যাতে নতুন সিক্রেট deploy-এর পর পুরনো cooldown
+        নতুন key-কে আটকে না রাখে।
+        """
+        prov = (provider or "").strip()
+        cooldowns = [k for k in self._cooldown_until if k[0] == prov]
+        failures = [k for k in self._auth_fail_counts if k[0] == prov]
+        for k in cooldowns:
+            self._cooldown_until.pop(k, None)
+        for k in failures:
+            self._auth_fail_counts.pop(k, None)
+        ran = prov in self._idx
+        if ran:
+            self._idx[prov] = 0
+        return {
+            "cooldowns_cleared": len(cooldowns),
+            "auth_failures_cleared": len(failures),
+            "cursor_reset": 1 if ran else 0,
+        }
+
 
 _provider_key_pool = _ProviderKeyPool()
 

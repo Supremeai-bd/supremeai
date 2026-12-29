@@ -124,9 +124,12 @@ router = APIRouter(
     prefix="/api/v1/mesh/tasks",
     tags=["mesh-tasks"],
     dependencies=[Depends(_verify_mesh_task_auth)],
-    # বাংলা: presence-এর মতোই pre-auth — task submit/claim প্রথম কল হতে পারে।
-    # Per-task-type বিপজ্জনকতা HITL gate (MESH-4) এ যাচাই হবে; এখানে কেবল
-    # queue state পরিচালিত হয়, privileged resource স্পর্শ করা হয় না।
+    # বাংলা (২০২৬-১২-২৯ audit সংশোধন): আগের কমেন্ট "pre-auth" বলত, কিন্তু
+    # আসলে উপরের _verify_mesh_task_auth dependency এই router-এর সব
+    # endpoint-এই (submit/claim সহ) fail-closed auth enforce করে — token
+    # configure না থাকলে 500, ভুল/missing token হলে 401। Per-task-type
+    # বিপজ্জনকতা এখনো আলাদা HITL gate (MESH-4)-এর বিষয়; এই router কেবল
+    # queue state পরিচালনা করে, privileged resource স্পর্শ করে না।
 )
 
 

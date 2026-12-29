@@ -30,7 +30,8 @@ from core.llm.prompt_utils import (
 
 def context_packets_enabled() -> bool:
     """Canonical context-engine flag (same gate as agent-loop compaction)."""
-    return os.environ.get(FEATURE_FLAG, "").strip().lower() in ("1", "true", "yes")
+    # বাংলা: default ON (audit P1) — শুধু explicit off বন্ধ করে।
+    return os.environ.get(FEATURE_FLAG, "").strip().lower() not in ("0", "false", "no", "off")
 
 
 @dataclass(frozen=True)
