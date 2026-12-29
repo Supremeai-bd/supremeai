@@ -5,7 +5,7 @@
     "ops_cli": 333,
     "tower_tools": 215
   },
-  "generatedAt": "2026-12-29T17:02:08Z",
+  "generatedAt": "2026-12-29T22:21:01Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -558,7 +558,7 @@
       "manual": {
         "category": "ops",
         "command": "python3 ops/ci/catalog_metadata.py --write",
-        "help_safe": false
+        "help_safe": true
       },
       "path": "ops/ci/catalog_metadata.py",
       "purpose": "Catalog metadata overlay (C4 হালকা সংস্করণ) — প্রতি tool-এর version/test-status।",
