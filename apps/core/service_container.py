@@ -29,7 +29,6 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
-
 from core.errors.error_bus import with_error_bus
 
 _logger = logging.getLogger(__name__)
