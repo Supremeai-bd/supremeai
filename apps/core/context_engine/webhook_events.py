@@ -133,8 +133,8 @@ async def fetch_webhook_events(
     কোনো নতুন সিক্রেট নেই। নেটওয়ার্ক-নীরব: ব্যর্থ হলে চ্যাট অক্ষত।
     """
     import json as _json
-    import urllib.request
     import urllib.error
+    import urllib.request
 
     from core.config import settings
 
@@ -157,7 +157,7 @@ async def fetch_webhook_events(
         with do_fetch(req, timeout=6) as resp:  # type: ignore[operator]
             data = _json.loads(resp.read().decode("utf-8"))
         return data if isinstance(data, list) else []
-    except Exception:  # noqa: BLE001 — নীরব ব্যর্থতা এখানেই চুক্তি
+    except Exception:
         return []
 
 
