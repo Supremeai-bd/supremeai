@@ -2,7 +2,6 @@ import os
 import time
 
 import httpx
-
 from core.cache.redis_manager import redis_manager
 from core.resilience.chaos_engine import chaos_engine
 
@@ -72,7 +71,7 @@ def _resolve_probe_secret(key: str) -> str:
         from core.config import settings
 
         return (settings._get_cached_secret(key) or "").strip()
-    except Exception:  # noqa: BLE001 — a probe must never crash its caller
+    except Exception:
         _logger.debug("_resolve_probe_secret: exception suppressed", exc_info=True)
         return ""
 
