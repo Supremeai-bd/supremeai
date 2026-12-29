@@ -217,17 +217,31 @@ describe('Unified-key & Core URL surface (P5)', () => {
     );
   });
 
-  it('resolves SUPREMEAI_API_KEY and injects it when request carries no caller bearer', async () => {
+  it('resolves SUPREMEAI_API_KEY helper directly but NEVER injects it into anonymous caller headers (D18 — #3081)', async () => {
+    // বাংলা মন্তব্য (D18, অডিট 2026-12-30): আগের টেস্ট হুবহু master-key inject আচরণ assert
+    // করত — সেটিই এখন নিষিদ্ধ (#377 ডকট্রিন)। নতুন চুক্তি: anonymous কলারের headers-এ
+    // master key কখনোই যায় না; guest-mint শাখাই একমাত্র পথ।
     expect(resolveUnifiedApiKey({ SUPREMEAI_API_KEY: '  sk-supreme-unified  ' })).toBe(
       'sk-supreme-unified'
     );
-    const headers = await mintOrExtractAuthHeaders(
-      new Request('https://edge.test/api/chat'),
-      'https://core.supremeai.bd',
-      { SUPREMEAI_API_KEY: 'sk-supreme-unified' }
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ access_token: 'tok_guest_abc' }), { status: 200 })
     );
-    expect(headers.Authorization).toBe('Bearer sk-supreme-unified');
-    expect(headers['X-SupremeAI-Key']).toBe('sk-supreme-unified');
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const headers = await mintOrExtractAuthHeaders(
+        new Request('https://edge.test/api/chat'),
+        'https://core.supremeai.bd',
+        { SUPREMEAI_API_KEY: 'sk-supreme-unified' }
+      );
+      expect(headers.Authorization).toBe('Bearer tok_guest_abc');
+      expect(headers['X-SupremeAI-Key']).toBe('tok_guest_abc');
+      expect(JSON.stringify(headers)).not.toContain('sk-supreme-unified');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(String(fetchMock.mock.calls[0][0])).toBe('https://core.supremeai.bd/api/v1/auth/guest');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('answers 503 (never 401) when relayUuidSessionViaEdgeGateway session verifier rejects', async () => {

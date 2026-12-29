@@ -1,7 +1,7 @@
 // বাংলা মন্তব্য (#2114): credential ও authorization helpers — non-guest
 // bearer extraction, guest-token minting, admin authorize (timing-safe),
 // TOTP (RFC 6238) এবং Supabase header নীতি।
-import { fetchWithTimeout, resolveUnifiedApiKey, resolveUpstreamOrigin } from './http';
+import { fetchWithTimeout, resolveUpstreamOrigin } from './http';
 import type { UpstreamSessionVerification } from './session';
 import { verifyUpstreamSession } from './session';
 
@@ -38,12 +38,12 @@ export async function mintOrExtractAuthHeaders(
   if (cookie) out['Cookie'] = cookie;
 
   if (!auth && !key) {
-    const unifiedKey = resolveUnifiedApiKey(env);
-    if (unifiedKey) {
-      out['Authorization'] = `Bearer ${unifiedKey}`;
-      out['X-SupremeAI-Key'] = unifiedKey;
-      return out;
-    }
+    // বাংলা মন্তব্য (D18, অডিট 2026-12-30): অযাচাইকৃত কলারে সার্ভারের unified master key
+    // ইনজেক্ট সম্পূর্ণ নিষিদ্ধ (#377 ডকট্রিন — functions/v1/chat/completions.ts-এর হুবহু প্যাটার্ন)।
+    // আগে এখানে SUPREMEAI_API_KEY/SUPREMEAI_API_TOKEN দিয়ে upstream Authorization তৈরি হয়ে
+    // guest-mint শাখা স্কিপ হতো — leak-surface + অনাথ ট্রাফিক সার্ভার-quota খরচ করত + guest
+    // rate-limit পথ বাইপাস হতো। এখন অনাথ কলার সরাসরি guest-mint শাখায় — backend-এর
+    // নিজস্ব guest-quota/rate-limit পথে। Refs #3081
     try {
       const guestRes = await fetchWithTimeout(
         `${upstreamOrigin}/api/v1/auth/guest`,
