@@ -89,8 +89,8 @@ def _registry_frontend_origin() -> str:
     bare install, correct behaviour in the repo.
     """
     try:
-        from pathlib import Path as _Path
         import sys as _sys
+        from pathlib import Path as _Path
 
         root = _Path(__file__).resolve().parents[2]
         ci_dir = root / "scripts" / "ci"
@@ -99,7 +99,7 @@ def _registry_frontend_origin() -> str:
         from repo_paths import service_endpoint
 
         return (service_endpoint("frontend", with_path=False) or "").rstrip("/")
-    except Exception:  # noqa: BLE001 - optional enrichment, never fatal
+    except Exception:
         _logger.debug("frontend service_endpoint enrichment unavailable", exc_info=True)
         return ""
 
