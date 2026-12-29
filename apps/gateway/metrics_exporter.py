@@ -29,22 +29,17 @@ except ImportError:
     # `{hash}` নিয়মও বসায়; missing নিয়ম = Prometheus-লেবেলে PII/cardinality লিক।
     # এখন ৪ নিয়মই canonical-এর হুবহু ক্রমে; parity-test দিয়ে লক করা
     # (tests/test_route_path_fallback_parity.py)।
-    _UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
-    _RESOURCE_ID_RE = re.compile(
-        r"/(?:usr|user|task|sess|session|key|chatcmpl|msg|req)_[a-zA-Z0-9_\-]+(?=/|$|\?)",
-        re.IGNORECASE,
+    _FALLBACK_ROUTE_RULES = (
+        (re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), "{id}"),
+        (re.compile(r"/(?:usr|user|task|sess|session|key|chatcmpl|msg|req)_[a-zA-Z0-9_\-]+(?=/|$|\?)", re.IGNORECASE), "/{id}"),
+        (re.compile(r"\b[0-9a-fA-F]{16,}\b"), "{hash}"),
+        (re.compile(r"/(?:\d+)(?=/|$|\?)"), "/{id}"),
     )
-    _HEX_RE = re.compile(r"\b[0-9a-fA-F]{16,}\b")
-    _NUM_RE = re.compile(r"/(?:\d+)(?=/|$|\?)")
 
     def normalize_route_path(path: str) -> str:
-        if not path:
-            return "/"
-        clean = path.split("?")[0]
-        clean = _UUID_RE.sub("{id}", clean)
-        clean = _RESOURCE_ID_RE.sub("/{id}", clean)
-        clean = _HEX_RE.sub("{hash}", clean)
-        clean = _NUM_RE.sub("/{id}", clean)
+        clean = path.split("?")[0] if path else "/"
+        for pattern, repl in _FALLBACK_ROUTE_RULES:
+            clean = pattern.sub(repl, clean)
         return clean
 
 try:
