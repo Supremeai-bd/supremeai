@@ -5,16 +5,16 @@ from typing import Any
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
-
-from api.dependencies import get_current_user_token
 from core.automation.dispatcher import automation_dispatcher
 from core.automation.models import AutomationEvent, ExecutionEnvelope
 from core.config import settings
 from core.monitoring.logging_config import logger
 from core.security.authentication.auth_middleware import AuthMiddleware
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from api.dependencies import get_current_user_token
 from middleware.rate_limiter import AsyncRateLimiter
 
 auth_middleware = AuthMiddleware.__new__(AuthMiddleware)
@@ -152,6 +152,7 @@ async def gateway_forward(
     ):
         try:
             from core.llm.free_tier_tracker import get_tracker
+
             from tools.security_tools.multi_account_rotator import TaskType, get_rotator
 
             tracker = get_tracker()
