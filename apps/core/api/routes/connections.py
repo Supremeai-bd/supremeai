@@ -17,6 +17,7 @@ import uuid
 from typing import Any, Literal
 from urllib.parse import urlparse
 
+from core.security.authentication.rbac import get_current_user_token
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -26,7 +27,6 @@ from adaptive_engine.capability_registry import (
     CapabilityRegistry,
     get_capability_registry,
 )
-from core.security.authentication.rbac import get_current_user_token
 
 logger = logging.getLogger(__name__)
 
