@@ -239,7 +239,7 @@ def refresh(*, force: bool = False) -> bool:
                 continue  # fresh (or recently failed → no storm)
             try:
                 entries = parser(_fetch_text(url))
-            except Exception as exc:  # noqa: BLE001 — fail-open by contract
+            except Exception as exc:
                 with _state_lock:
                     _state[source]["attempted_at"] = now
                     _state[source]["error"] = f"{type(exc).__name__}: {exc}"[:200]
@@ -255,7 +255,7 @@ def refresh(*, force: bool = False) -> bool:
             logger.info(f"[threat_feed] {source} refreshed: {len(entries)} entries")
         with _state_lock:
             return any(_state[source]["entries"] for source in _SOURCES)
-    except Exception as exc:  # noqa: BLE001 — contract: refresh never raises
+    except Exception as exc:
         logger.warning(f"[threat_feed] refresh failed (fail-open): {exc}")
         return False
 
@@ -269,7 +269,7 @@ async def ensure_fresh_async() -> bool:
     """Async wrapper — runs the sync refresh off the event loop. Never raises."""
     try:
         return await asyncio.to_thread(refresh)
-    except Exception as exc:  # noqa: BLE001 — fail-open by contract
+    except Exception as exc:
         logger.warning(f"[threat_feed] async refresh failed (fail-open): {exc}")
         return False
 
@@ -295,7 +295,7 @@ def is_known_threat(url: str | None) -> bool:
                 if host and host in _state[source]["hosts"]:
                     return True
         return False
-    except Exception:  # noqa: BLE001 — advisory: never break the caller
+    except Exception:
         logger.debug("[threat_feed] membership check failed (fail-open)", exc_info=True)
         return False
 
@@ -305,6 +305,6 @@ def check_known_threat_safe(url: str) -> bool:
     try:
         ensure_fresh()
         return bool(is_known_threat(url))
-    except Exception:  # noqa: BLE001 — advisory layer must never break fetch
+    except Exception:
         logger.debug("check_known_threat_safe: advisory check suppressed", exc_info=True)
         return False
