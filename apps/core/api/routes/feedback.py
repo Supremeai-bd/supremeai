@@ -9,12 +9,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
-
 from core.degraded_mode import sqlite_fallback_allowed
 from core.feedback_loop import FeedbackLoop
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 
 def _get_db_path() -> Path:
