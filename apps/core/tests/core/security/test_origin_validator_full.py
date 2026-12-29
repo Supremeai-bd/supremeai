@@ -11,17 +11,16 @@ from __future__ import annotations
 import json
 from unittest.mock import MagicMock
 
-import pytest
-from starlette.requests import Request
-from starlette.responses import Response
-
 import core.security.origin_validator as ov_module
+import pytest
 from core.security.origin_validator import (
     ADMIN_DEFAULT_TRUSTED_ORIGINS,
     USER_DEFAULT_TRUSTED_ORIGINS,
     TrustedOriginMiddleware,
     _load_origins,
 )
+from starlette.requests import Request
+from starlette.responses import Response
 
 pytestmark = pytest.mark.security
 
