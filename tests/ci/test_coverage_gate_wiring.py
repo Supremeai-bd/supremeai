@@ -104,7 +104,7 @@ def test_thresholds_present_for_every_tier() -> None:
 def test_coveragerc_measures_core_from_repo_root() -> None:
     cfg = configparser.ConfigParser()
     cfg.read(COVERAGERC, encoding="utf-8")
-    assert cfg.get("run", "source").split() == ["core"]
+    assert cfg.get("run", "source").split() == ["apps/core"]
     explicit = [
         line.strip()
         for section in ("run", "report")
@@ -123,7 +123,7 @@ def test_nightly_full_suite_job_measures_and_gates_coverage() -> None:
     workflow = nightly_workflow()
     job = workflow["jobs"]["full-suite-ratchet"]
     runs = "\n".join(step.get("run", "") for step in job["steps"])
-    assert "--cov=core --cov-config=apps/core/.coveragerc --cov-append" in runs
+    assert "--cov=apps/core --cov-config=apps/core/.coveragerc --cov-append" in runs
     assert "ops/ci/coverage_quality_gate.py /tmp/coverage.json ops/ci/coverage_policy.yaml" in runs
     gate_step = next(s for s in job["steps"] if "coverage_quality_gate.py" in s.get("run", ""))
     assert gate_step.get("if") == "always()"

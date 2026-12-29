@@ -1,7 +1,12 @@
 {
-  "functional_module_count": null,
-  "functional_module_inventory": "MODULES_LIST.md",
-  "functional_status_counts": null,
+  "functional_module_count": 2226,
+  "functional_module_inventory": "docs/generated/architecture_gap_map.json",
+  "functional_status_counts": {
+    "edges": 5896,
+    "reachable": 2214,
+    "reachable_pct": 99.5,
+    "unreachable": 12
+  },
   "inventory_type": "source_file_capability",
   "modules": [
     {
@@ -1395,7 +1400,9 @@
       "path": "apps/core/agents/research_assistant.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "memory"
+      ],
       "classification": "dormant_or_dynamic",
       "entrypoints": [],
       "kind": "py",
@@ -1519,6 +1526,16 @@
     },
     {
       "capability_signals": [
+        "mcp",
+        "memory"
+      ],
+      "classification": "dormant_or_dynamic",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/agents/runtime/memory_governance.py"
+    },
+    {
+      "capability_signals": [
         "execute",
         "health"
       ],
@@ -1526,6 +1543,16 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/core/agents/runtime/sentinel_agent.py"
+    },
+    {
+      "capability_signals": [
+        "mcp",
+        "memory"
+      ],
+      "classification": "dormant_or_dynamic",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/agents/runtime/task_lifecycle.py"
     },
     {
       "capability_signals": [
@@ -2974,7 +3001,9 @@
       "path": "apps/core/api/routes/commandcenter/secure.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "execute"
+      ],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
@@ -3539,7 +3568,9 @@
     },
     {
       "capability_signals": [
-        "mcp"
+        "dispatch",
+        "mcp",
+        "register"
       ],
       "classification": "human_review",
       "entrypoints": [],
@@ -4260,6 +4291,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/core/brain/autonomous_agent.py"
+    },
+    {
+      "capability_signals": [
+        "memory"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/brain/cloud_kill_switch.py"
     },
     {
       "capability_signals": [
@@ -5988,6 +6028,16 @@
       "path": "apps/core/evaluation/scorers/tool_use.py"
     },
     {
+      "capability_signals": [
+        "browser",
+        "memory"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/evaluation/session_corpus.py"
+    },
+    {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
@@ -6725,6 +6775,24 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
+      "path": "apps/core/jobs/__init__.py"
+    },
+    {
+      "capability_signals": [
+        "register"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "register"
+      ],
+      "kind": "py",
+      "path": "apps/core/jobs/runtime.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
       "path": "apps/core/kaggle_orchestrator.py"
     },
     {
@@ -7124,6 +7192,13 @@
       "path": "apps/core/llm/llm_gateway/__init__.py"
     },
     {
+      "capability_signals": [],
+      "classification": "canonical",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/llm/llm_gateway/budget_router.py"
+    },
+    {
       "capability_signals": [
         "dispatch",
         "health"
@@ -7163,7 +7238,8 @@
     },
     {
       "capability_signals": [
-        "health"
+        "health",
+        "memory"
       ],
       "classification": "canonical",
       "entrypoints": [],
@@ -7176,6 +7252,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/core/llm/llm_gateway/resilience.py"
+    },
+    {
+      "capability_signals": [
+        "capability"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/llm/llm_gateway/retry_failover.py"
     },
     {
       "capability_signals": [],
@@ -8422,6 +8507,15 @@
       "path": "apps/core/observability/telemetry.py"
     },
     {
+      "capability_signals": [
+        "memory"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/observability/telemetry_redaction.py"
+    },
+    {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
@@ -8506,6 +8600,16 @@
     },
     {
       "capability_signals": [
+        "dispatch",
+        "memory"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/orchestration/context_packets.py"
+    },
+    {
+      "capability_signals": [
         "capability",
         "dispatch",
         "register"
@@ -8543,11 +8647,29 @@
       "path": "apps/core/orchestration/periodic_task_scheduler.py"
     },
     {
+      "capability_signals": [
+        "execute"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/orchestration/plan_act.py"
+    },
+    {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
       "path": "apps/core/orchestration/state_machine.py"
+    },
+    {
+      "capability_signals": [
+        "memory"
+      ],
+      "classification": "dormant_or_dynamic",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/orchestration/subagent_tree.py"
     },
     {
       "capability_signals": [
@@ -8890,7 +9012,8 @@
     },
     {
       "capability_signals": [
-        "browser"
+        "browser",
+        "memory"
       ],
       "classification": "human_review",
       "entrypoints": [],
@@ -9870,6 +9993,15 @@
     },
     {
       "capability_signals": [
+        "capability"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/sandbox/providers.py"
+    },
+    {
+      "capability_signals": [
         "register"
       ],
       "classification": "canonical",
@@ -9878,6 +10010,15 @@
       ],
       "kind": "py",
       "path": "apps/core/sandbox/registry.py"
+    },
+    {
+      "capability_signals": [
+        "capability"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/sandbox/runner.py"
     },
     {
       "capability_signals": [
@@ -10786,6 +10927,13 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
+      "path": "apps/core/services/_alert_endpoint.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
       "path": "apps/core/services/ai_models_catalog.py"
     },
     {
@@ -10810,7 +10958,9 @@
       "path": "apps/core/services/auto_healer.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "capability"
+      ],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
@@ -10853,6 +11003,27 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/core/services/brain/brain_semantic_planner.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/services/brain/dataset_schema.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/services/brain/experience_bridge.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/services/brain/experience_mining.py"
     },
     {
       "capability_signals": [
@@ -10921,6 +11092,17 @@
     },
     {
       "capability_signals": [
+        "capability",
+        "dispatch",
+        "mcp"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/services/brain/schemas.py"
+    },
+    {
+      "capability_signals": [
         "dispatch",
         "execute"
       ],
@@ -10928,6 +11110,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/core/services/brain/security_policy.py"
+    },
+    {
+      "capability_signals": [
+        "memory"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/services/brain/semantic_encoder.py"
     },
     {
       "capability_signals": [
@@ -11384,7 +11575,9 @@
       "path": "apps/core/services/minio_client.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "capability"
+      ],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
@@ -12059,7 +12252,21 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
+      "path": "apps/core/storage/__init__.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
       "path": "apps/core/storage/asset_manager.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/storage/attachments.py"
     },
     {
       "capability_signals": [],
@@ -12088,6 +12295,18 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/core/storage/r2_storage_client.py"
+    },
+    {
+      "capability_signals": [
+        "memory",
+        "register"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "register"
+      ],
+      "kind": "py",
+      "path": "apps/core/storage/schema_catalog.py"
     },
     {
       "capability_signals": [
@@ -13222,6 +13441,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/core/tests/core/test_agent_factory.py"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/tests/core/test_agent_supervisor_lease.py"
     },
     {
       "capability_signals": [
@@ -14427,6 +14655,7 @@
     },
     {
       "capability_signals": [
+        "execute",
         "mcp"
       ],
       "classification": "test",
@@ -15998,8 +16227,7 @@
     {
       "capability_signals": [
         "execute",
-        "memory",
-        "register"
+        "memory"
       ],
       "classification": "test",
       "entrypoints": [],
@@ -16009,8 +16237,7 @@
     {
       "capability_signals": [
         "execute",
-        "memory",
-        "register"
+        "memory"
       ],
       "classification": "test",
       "entrypoints": [],
@@ -16032,8 +16259,7 @@
     {
       "capability_signals": [
         "execute",
-        "memory",
-        "register"
+        "memory"
       ],
       "classification": "test",
       "entrypoints": [],
@@ -18294,7 +18520,9 @@
       "path": "apps/core/tools/__init__.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "dispatch"
+      ],
       "classification": "dormant_or_dynamic",
       "entrypoints": [
         "main"
@@ -20910,6 +21138,13 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
+      "path": "apps/gateway/service/image_cache.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
       "path": "apps/gateway/service/image_generation.py"
     },
     {
@@ -21509,7 +21744,9 @@
       "path": "apps/gateway/tests/routes/commandcenter/test_secure.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "execute"
+      ],
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
@@ -22264,6 +22501,13 @@
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
+      "path": "apps/gateway/tests/test_config_layer_routes.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
       "path": "apps/gateway/tests/test_correlation_id.py"
     },
     {
@@ -22575,6 +22819,13 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/gateway/tests/test_mcp_tower_state_machine.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/tests/test_metrics_p95_gauge.py"
     },
     {
       "capability_signals": [],
@@ -23328,6 +23579,13 @@
       "path": "infra/edge-gateway/src/lib/adminModulesUnit.test.ts"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/edge-gateway/src/lib/adminRealData.test.ts"
+    },
+    {
       "capability_signals": [
         "health",
         "mcp"
@@ -23917,6 +24175,16 @@
       "entrypoints": [],
       "kind": "ts",
       "path": "infra/edge-gateway/src/routes/mcpMemory.ts"
+    },
+    {
+      "capability_signals": [
+        "mcp",
+        "memory"
+      ],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/edge-gateway/src/routes/mcpMemorySearch.test.ts"
     },
     {
       "capability_signals": [
@@ -24887,7 +25155,8 @@
     {
       "capability_signals": [
         "health",
-        "mcp"
+        "mcp",
+        "register"
       ],
       "classification": "adapter",
       "entrypoints": [],
@@ -25153,6 +25422,15 @@
       "entrypoints": [],
       "kind": "ts",
       "path": "infra/mcp-control-plane/src/lib/render_build_window.ts"
+    },
+    {
+      "capability_signals": [
+        "mcp"
+      ],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/mcp-control-plane/src/lib/security_headers.ts"
     },
     {
       "capability_signals": [
@@ -25432,6 +25710,13 @@
       "path": "infra/mcp-control-plane/src/policy/risk.engine.ts"
     },
     {
+      "capability_signals": [],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/mcp-control-plane/src/policy/role-scopes-state.ts"
+    },
+    {
       "capability_signals": [
         "execute",
         "health"
@@ -25528,6 +25813,16 @@
     },
     {
       "capability_signals": [
+        "dispatch",
+        "mcp"
+      ],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/mcp-control-plane/src/registry/agent_heartbeat.ts"
+    },
+    {
+      "capability_signals": [
         "browser",
         "capability",
         "health",
@@ -25536,7 +25831,7 @@
       "classification": "adapter",
       "entrypoints": [],
       "kind": "ts",
-      "path": "infra/mcp-control-plane/src/registry/agent_heartbeat.ts"
+      "path": "infra/mcp-control-plane/src/registry/agent_heartbeat_redis.ts"
     },
     {
       "capability_signals": [
@@ -25636,6 +25931,24 @@
       "entrypoints": [],
       "kind": "ts",
       "path": "infra/mcp-control-plane/src/registry/semantic_router.ts"
+    },
+    {
+      "capability_signals": [
+        "mcp"
+      ],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/mcp-control-plane/src/registry/slot.map.ts"
+    },
+    {
+      "capability_signals": [
+        "mcp"
+      ],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/mcp-control-plane/src/registry/slot.resolver.ts"
     },
     {
       "capability_signals": [
@@ -25944,6 +26257,16 @@
       "entrypoints": [],
       "kind": "ts",
       "path": "infra/mcp-control-plane/src/tools/harness.tools.ts"
+    },
+    {
+      "capability_signals": [
+        "mcp",
+        "register"
+      ],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/mcp-control-plane/src/tools/huggingface.tools.ts"
     },
     {
       "capability_signals": [
@@ -26396,6 +26719,18 @@
     },
     {
       "capability_signals": [
+        "capability",
+        "execute",
+        "mcp",
+        "register"
+      ],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/mcp-control-plane/test_auditor_readonly_diagnostics.ts"
+    },
+    {
+      "capability_signals": [
         "mcp",
         "memory",
         "register"
@@ -26691,6 +27026,13 @@
       "entrypoints": [],
       "kind": "ts",
       "path": "infra/mcp-control-plane/test_helper_contracts.ts"
+    },
+    {
+      "capability_signals": [],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/mcp-control-plane/test_hf_model_status.ts"
     },
     {
       "capability_signals": [],
@@ -27032,6 +27374,16 @@
     {
       "capability_signals": [
         "dispatch",
+        "register"
+      ],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/mcp-control-plane/test_push_file_content_guard.ts"
+    },
+    {
+      "capability_signals": [
+        "dispatch",
         "mcp",
         "register"
       ],
@@ -27215,6 +27567,13 @@
       "classification": "adapter",
       "entrypoints": [],
       "kind": "ts",
+      "path": "infra/mcp-control-plane/test_security_headers.ts"
+    },
+    {
+      "capability_signals": [],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
       "path": "infra/mcp-control-plane/test_service_circles.ts"
     },
     {
@@ -27247,6 +27606,17 @@
       "entrypoints": [],
       "kind": "ts",
       "path": "infra/mcp-control-plane/test_simple_name_auth.ts"
+    },
+    {
+      "capability_signals": [
+        "browser",
+        "health",
+        "mcp"
+      ],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infra/mcp-control-plane/test_slot_resolver.ts"
     },
     {
       "capability_signals": [
@@ -27717,6 +28087,13 @@
     {
       "capability_signals": [],
       "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "ops/advanced_analysis/ast_scan_common.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
       "entrypoints": [
         "main"
       ],
@@ -28076,6 +28453,17 @@
     },
     {
       "capability_signals": [
+        "realtime"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/backup/restore_verify.py"
+    },
+    {
+      "capability_signals": [
         "execute",
         "memory",
         "register"
@@ -28104,6 +28492,20 @@
       ],
       "kind": "py",
       "path": "ops/billing/quota_enforcer.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "ops/ci/_arch_baseline_stamp.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "ops/ci/_ci_cli_helpers.py"
     },
     {
       "capability_signals": [],
@@ -28313,6 +28715,15 @@
       "path": "ops/ci/architecture_gap_guardian.py"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/artifact_preview.py"
+    },
+    {
       "capability_signals": [
         "browser",
         "dispatch",
@@ -28344,6 +28755,15 @@
       ],
       "kind": "py",
       "path": "ops/ci/bandit_sast_guard.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/bangla_wer.py"
     },
     {
       "capability_signals": [
@@ -28412,6 +28832,15 @@
       ],
       "kind": "py",
       "path": "ops/ci/boundary_sanitization_guard.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/brain_benchmark.py"
     },
     {
       "capability_signals": [
@@ -28484,7 +28913,25 @@
         "main"
       ],
       "kind": "py",
+      "path": "ops/ci/catalog_metadata.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
       "path": "ops/ci/check_actions_pinning.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/check_bundle_budget.py"
     },
     {
       "capability_signals": [
@@ -28727,7 +29174,9 @@
       "path": "ops/ci/check_truthy_env_var.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "mcp"
+      ],
       "classification": "human_review",
       "entrypoints": [
         "main"
@@ -28771,6 +29220,17 @@
       ],
       "kind": "py",
       "path": "ops/ci/cleanup_stale_branches.py"
+    },
+    {
+      "capability_signals": [
+        "register"
+      ],
+      "classification": "canonical",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/cli_registry_check.py"
     },
     {
       "capability_signals": [
@@ -28822,6 +29282,17 @@
       "entrypoints": [],
       "kind": "py",
       "path": "ops/ci/config_classification_locator.py"
+    },
+    {
+      "capability_signals": [
+        "memory"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/connections_check.py"
     },
     {
       "capability_signals": [],
@@ -28876,6 +29347,15 @@
       "path": "ops/ci/core_gateway_parity_guard.py"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/coverage_baseline.py"
+    },
+    {
       "capability_signals": [
         "browser",
         "memory"
@@ -28921,6 +29401,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "ops/ci/cve_guard_common.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/dead_env_report.py"
     },
     {
       "capability_signals": [],
@@ -28985,6 +29474,28 @@
       ],
       "kind": "py",
       "path": "ops/ci/detect_new_duplicates.py"
+    },
+    {
+      "capability_signals": [
+        "execute"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/diff_coverage_gate.py"
+    },
+    {
+      "capability_signals": [
+        "browser"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/direct_llm_surface_guard.py"
     },
     {
       "capability_signals": [],
@@ -29052,6 +29563,17 @@
     },
     {
       "capability_signals": [
+        "mcp"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/failure_triage.py"
+    },
+    {
+      "capability_signals": [
         "browser",
         "mcp"
       ],
@@ -29116,6 +29638,18 @@
       "entrypoints": [],
       "kind": "py",
       "path": "ops/ci/gemini_embedding.py"
+    },
+    {
+      "capability_signals": [
+        "mcp",
+        "register"
+      ],
+      "classification": "dormant_or_dynamic",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/generate_agent_catalog.py"
     },
     {
       "capability_signals": [],
@@ -29232,6 +29766,17 @@
       ],
       "kind": "py",
       "path": "ops/ci/ghost_host_guard.py"
+    },
+    {
+      "capability_signals": [
+        "mcp"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/graph_refresh.py"
     },
     {
       "capability_signals": [
@@ -29364,7 +29909,8 @@
     },
     {
       "capability_signals": [
-        "execute"
+        "execute",
+        "health"
       ],
       "classification": "human_review",
       "entrypoints": [
@@ -29680,6 +30226,24 @@
       "path": "ops/ci/mcp_tower_live_conformance.py"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/measure_autofix_acceptance.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/measure_detectors.py"
+    },
+    {
       "capability_signals": [
         "memory"
       ],
@@ -29819,6 +30383,15 @@
         "main"
       ],
       "kind": "py",
+      "path": "ops/ci/new_tool_scaffold.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
       "path": "ops/ci/nightly_bisect.py"
     },
     {
@@ -29916,6 +30489,17 @@
       "entrypoints": [],
       "kind": "py",
       "path": "ops/ci/owner_approval_reconcile.py"
+    },
+    {
+      "capability_signals": [
+        "browser"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/ownership_check.py"
     },
     {
       "capability_signals": [],
@@ -30092,6 +30676,15 @@
     {
       "capability_signals": [],
       "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/precommit_secret_scan.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
       "path": "ops/ci/priority_retry_map.py"
@@ -30138,6 +30731,17 @@
       ],
       "kind": "py",
       "path": "ops/ci/provider_key_growth_guard.py"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/provider_key_health.py"
     },
     {
       "capability_signals": [
@@ -30376,6 +30980,17 @@
     },
     {
       "capability_signals": [
+        "health"
+      ],
+      "classification": "canonical",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/render_registry_check.py"
+    },
+    {
+      "capability_signals": [
         "mcp"
       ],
       "classification": "canonical",
@@ -30409,6 +31024,18 @@
       ],
       "kind": "py",
       "path": "ops/ci/repo_paths.py"
+    },
+    {
+      "capability_signals": [
+        "mcp",
+        "register"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/repo_surface_manifest.py"
     },
     {
       "capability_signals": [],
@@ -30459,6 +31086,17 @@
       ],
       "kind": "py",
       "path": "ops/ci/root_layout_guard.py"
+    },
+    {
+      "capability_signals": [
+        "browser"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/ruff_ratchet.py"
     },
     {
       "capability_signals": [
@@ -30619,6 +31257,15 @@
       "path": "ops/ci/schema_contract.py"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/scope_intake.py"
+    },
+    {
       "capability_signals": [
         "health",
         "mcp",
@@ -30727,6 +31374,15 @@
         "main"
       ],
       "kind": "py",
+      "path": "ops/ci/select_tests.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
       "path": "ops/ci/semantic_verdict_cache.py"
     },
     {
@@ -30751,6 +31407,17 @@
     },
     {
       "capability_signals": [
+        "health"
+      ],
+      "classification": "canonical",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/service_inventory_owner_guard.py"
+    },
+    {
+      "capability_signals": [
         "health",
         "mcp"
       ],
@@ -30760,6 +31427,15 @@
       ],
       "kind": "py",
       "path": "ops/ci/service_latency_probe.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/session_state.py"
     },
     {
       "capability_signals": [],
@@ -30815,6 +31491,15 @@
         "main"
       ],
       "kind": "py",
+      "path": "ops/ci/sop_checklist.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
       "path": "ops/ci/sprawl_guard.py"
     },
     {
@@ -30834,6 +31519,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "ops/ci/supabase_rest.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "canonical",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/surface_checklist_router.py"
     },
     {
       "capability_signals": [
@@ -30881,6 +31575,17 @@
       ],
       "kind": "py",
       "path": "ops/ci/sync_to_public_repo.py"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/sync_versions.py"
     },
     {
       "capability_signals": [],
@@ -31007,6 +31712,19 @@
     },
     {
       "capability_signals": [
+        "browser",
+        "health",
+        "mcp"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/uptime_monitor.py"
+    },
+    {
+      "capability_signals": [
         "execute",
         "mcp",
         "register"
@@ -31076,6 +31794,17 @@
       "path": "ops/ci/verdict_plane_gap_probe.py"
     },
     {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/verification_labs.py"
+    },
+    {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [
@@ -31126,6 +31855,15 @@
       ],
       "kind": "py",
       "path": "ops/ci/webhook_signature_checker.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/wildcard_import_guard.py"
     },
     {
       "capability_signals": [],
@@ -31189,6 +31927,24 @@
       "entrypoints": [],
       "kind": "py",
       "path": "ops/db/auto_migrate.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/db/generate_migration_inventory.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/db/redis_ttl_policy_guard.py"
     },
     {
       "capability_signals": [
@@ -31295,6 +32051,15 @@
       ],
       "kind": "py",
       "path": "ops/eval/feedback_to_eval.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/eval/validate_eval_set.py"
     },
     {
       "capability_signals": [
@@ -31539,6 +32304,16 @@
     },
     {
       "capability_signals": [
+        "health",
+        "mcp"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "ops/monitoring/slo_catalog.py"
+    },
+    {
+      "capability_signals": [
         "capability",
         "execute"
       ],
@@ -31666,6 +32441,18 @@
     },
     {
       "capability_signals": [
+        "execute",
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ops/guard_test_gen.py"
+    },
+    {
+      "capability_signals": [
         "health"
       ],
       "classification": "human_review",
@@ -31695,6 +32482,18 @@
       ],
       "kind": "py",
       "path": "ops/ops/master_health_check.py"
+    },
+    {
+      "capability_signals": [
+        "health",
+        "mcp"
+      ],
+      "classification": "adapter",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ops/mcp_release_parity_evidence.py"
     },
     {
       "capability_signals": [
@@ -32126,5 +32925,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3532
+  "source_file_count": 3615
 }
