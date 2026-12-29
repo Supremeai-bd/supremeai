@@ -64,7 +64,7 @@ class BrowserCenter(CircleCenter):
                 return "session_id is required for browser.session.close"
         return None
 
-    def resolve_adapter(self, envelope: ExecutionEnvelope):  # noqa: ANN201
+    def resolve_adapter(self, envelope: ExecutionEnvelope):
         from core.tools.browser.session_manager import session_manager
 
         return session_manager
