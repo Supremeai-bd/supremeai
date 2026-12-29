@@ -55,7 +55,7 @@ def tier_from_price_id(price_id: Any) -> str | None:
     if not isinstance(price_id, str) or not price_id.strip():
         return None
     # বাংলা: ফাংশনের ভেতরে লোকাল ইমপোর্ট — টেস্টে SSOT catalog monkeypatch সহজ হয়।
-    from services.billing import billing_plans
+    from core.services.billing import billing_plans
 
     for key, plan in billing_plans.SUBSCRIPTION_PLANS.items():
         if plan.id == price_id:

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from services.billing import tier_metadata_writer
+from core.services.billing import tier_metadata_writer
 
 
 class FakeAuthAdmin:
