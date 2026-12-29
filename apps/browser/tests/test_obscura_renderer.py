@@ -2,14 +2,11 @@
 from __future__ import annotations
 
 import asyncio
-import sys
-from pathlib import Path
 
-BROWSER_DIR = str(Path(__file__).resolve().parents[1])
-if BROWSER_DIR not in sys.path:
-    sys.path.insert(0, BROWSER_DIR)
-
-import obscura_renderer  # noqa: E402
+# Package import: obscura_renderer uses relative imports (from .security),
+# so a flat top-level import cannot work. pytest.ini puts apps/ on
+# sys.path; the previous flat form failed at collection on main.
+from browser import obscura_renderer
 
 
 def test_render_blocks_ssrf_targets():
@@ -23,3 +20,29 @@ def test_render_graceful_when_binary_missing(monkeypatch):
     res = asyncio.run(obscura_renderer.render_html_with_obscura("https://example.com"))
     assert res["ok"] is False
     assert res["error"] == "obscura_binary_unavailable"
+
+
+def test_render_timeout_when_kill_races_process_exit(monkeypatch):
+    """Regression (F821): the timeout path's proc.kill() can race natural
+    process exit; the resulting ProcessLookupError must be logged, not
+    crash with NameError (logger was used but never defined)."""
+    monkeypatch.setattr(obscura_renderer, "resolve_obscura_bin", lambda: "/fake/obscura")
+
+    class FakeProc:
+        returncode = None
+
+        async def communicate(self):
+            raise asyncio.TimeoutError
+
+        def kill(self):
+            raise ProcessLookupError("already exited")
+
+    async def fake_exec(*_args, **_kwargs):
+        return FakeProc()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    res = asyncio.run(
+        obscura_renderer.render_html_with_obscura("https://example.com", timeout_secs=1)
+    )
+    assert res["ok"] is False
+    assert res["error"] == "obscura_timeout_1s"
