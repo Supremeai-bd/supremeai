@@ -492,12 +492,12 @@ def test_required_ci_and_security_gates_stay_in_the_rank_one_lane():
     assert ci_pr["concurrency"]["cancel-in-progress"] is True
 
     expected_needs = {
-        "checks": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness", "autofix-preflight"],
-        "tests": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness", "autofix-preflight"],
-        "codeql": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness", "autofix-preflight"],
-        "edge-gateway": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness", "autofix-preflight"],
-        "trivy": ["rank-gate", "branch-freshness", "autofix-preflight"],
-        "osv-pr": ["rank-gate", "branch-freshness", "autofix-preflight"],
+        "checks": ["rank-gate", "fast-preflight", "priority-retry", "autofix-preflight"],
+        "tests": ["rank-gate", "fast-preflight", "priority-retry", "autofix-preflight"],
+        "codeql": ["rank-gate", "fast-preflight", "priority-retry", "autofix-preflight"],
+        "edge-gateway": ["rank-gate", "fast-preflight", "priority-retry", "autofix-preflight"],
+        "trivy": ["rank-gate", "autofix-preflight"],
+        "osv-pr": ["rank-gate", "autofix-preflight"],
     }
     for job_name, dependencies in expected_needs.items():
         assert jobs[job_name]["needs"] == dependencies
