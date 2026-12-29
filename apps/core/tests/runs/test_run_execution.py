@@ -79,7 +79,7 @@ async def executor_env():
     await engine.dispose()
 
 
-async def _new_run(service: RunService, maker) -> uuid.UUID:  # noqa: ANN001
+async def _new_run(service: RunService, maker) -> uuid.UUID:
     async with maker() as session:
         run = await service.create_run(session, run_type="agent", user_id="u-exec")
         await session.commit()
@@ -200,7 +200,7 @@ async def principal2(client):
     application.dependency_overrides.pop(get_current_user_token, None)
 
 
-async def _api_create(client, principal) -> str:  # noqa: ANN001
+async def _api_create(client, principal) -> str:
     sub = f"user-{uuid.uuid4().hex[:10]}"
     principal(sub)
     resp = await client.post("/api/v1/runs", json={"run_type": "agent", "title": "exec run"})
