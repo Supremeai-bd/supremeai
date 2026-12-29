@@ -1,4 +1,7 @@
 import asyncio
+import os
+from core.agents.runtime.sentinel_agent import sentinel
+from core.cache.multi_layer_cache import start_swarm_cache_invalidator
 import sys
 from pathlib import Path
 
@@ -62,11 +65,7 @@ def _build_disaster_recovery_loop(agent):
     return run
 
 
-async def start_background_services(app):
-    # ── Start background agents via centralized Supervisor ────────────────────
-    from core.agents.runtime.sentinel_agent import sentinel
-    from core.cache.multi_layer_cache import start_swarm_cache_invalidator
-
+async def _start_orchestrator_tick(app):
     # Agent 0: Orchestrator Tick (issue #1817) — the ONE trigger path that
     # drives fitness scoring, the self-evolution tick, and the budget guardian
     # subprocess on a fixed cadence. Before #1817 the Orchestrator was built at
@@ -111,6 +110,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ Orchestrator tick agent failed to start: {exc}")
 
+
+async def _start_sentinel_agent():
     # Agent 1: Sentinel Agent (periodic endpoint monitoring & dependency audit)
     try:
         import os
@@ -129,15 +130,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ Sentinel Agent failed to start: {exc}")
 
-    # Agent 2: Swarm Cache Invalidator (multi-layer cache maintenance)
-    await agent_supervisor.start_agent(
-        "swarm-cache",
-        start_swarm_cache_invalidator,
-        health_check_interval=60,
-        max_restarts=5,
-        restart_delay=5.0,
-    )
 
+async def _start_redis_worker():
     # Agent 3: Task Queue Worker
     try:
         # R2-03 FIX: the worker is now LAZY — it auto-starts on the first
@@ -158,6 +152,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ Task Queue Worker failed to start: {exc}")
 
+
+async def _start_system_telemetry():
     try:
         import os
 
@@ -177,6 +173,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ System Telemetry Broadcaster failed to start: {exc}")
 
+
+async def _start_bug_prophet():
     # Agent 4: Bug Prophet Anomaly Detector
     # FIX (incident #11, ERROR_COMPENDIUM register): the module used to live at
     # repo-root `ops/devops/` which is NOT importable from the backend
@@ -203,6 +201,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ BugProphet Anomaly Detector failed to start: {exc}")
 
+
+async def _start_agent_heartbeat():
     # Agent 5: Self-Heartbeat (agent-10 slot, issue #1402) — SupremeAI pings
     # the shared agent-heartbeat Redis key so the /api/agents dashboard shows
     # agent-10 as 🟢 online while the backend is running (previously only
@@ -237,8 +237,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ Agent-10 self-heartbeat failed to start: {exc}")
 
-    import os
 
+async def _start_tier8():
     # Start Tier-8 Meta-Self Agents
     try:
         if os.getenv("ENABLE_TIER8", "false").lower() == "true":
@@ -251,6 +251,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ Tier-8 initialization failed: {exc}")
 
+
+async def _start_evolution(app):
     # বাংলা মন্তব্ব্য: SelfEvolutionAgent শুরু করা — এখন AgentSupervisor-এর অধীনে চলবে।
     try:
         if os.getenv("ENABLE_EVOLUTION", "false").lower() == "true":
@@ -278,6 +280,8 @@ async def start_background_services(app):
         logger.warning(f"⚠️ SelfEvolutionAgent failed to start: {exc}")
         app.state.evo_agent = None
 
+
+async def _start_daily_learner():
     # বাংলা মন্তব্ব্য: DailyLearner শুরু করা — এখন AgentSupervisor-এর অধীনে চলবে।
     try:
         if os.getenv("ENABLE_DAILY_LEARNER", "false").lower() == "true":
@@ -325,6 +329,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ DailyLearner failed to start: {exc}")
 
+
+async def _start_quota_enforcer():
     # ── #1828: Quota Enforcer supervisor — scheduled hard-quota enforcement ──
     # বাংলা: quota_enforcer.py CLI আগে শুধু মানুষ মনে রাখলে চলত — ফলে over-quota
     # tenant কখনো suspend হতো না। এখন supervisor agent হিসেবে নির্ধারিত ব্যবধানে
@@ -397,6 +403,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ QuotaEnforcer failed to start: {exc}")
 
+
+async def _start_usage_metrics_aggregator():
     # ── #1827: Usage Metrics Aggregator — daily pipeline writer ─────────────
     # বাংলা: usage_metrics টেবিলে কেউ লিখত না — Usage dashboard স্থায়ী খালি।
     # এই agent দৈনিক in-process collector + CostGuard aggregates থেকে delta
@@ -424,6 +432,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ UsageMetricsAggregator failed to start: {exc}")
 
+
+async def _start_learning_store_flush():
     # ── Sprint 3/4 (Self-Evolution Zero-Cost plan): Learning Loop ────────────
     # Observe layer: start the LearningStore flush task ALWAYS (it is the
     # durable-telemetry pipeline; buffering is harmless, zero LLM cost, and
@@ -437,6 +447,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ LearningStore failed to start: {exc}")
 
+
+async def _start_learning_loop():
     # Analyze layer: periodic aggregate→snapshot→propose agent.
     # Proposals are NEVER auto-applied (plan §10.3) — HITL/admin review only.
     # বাংলা (M05 P-A, issue #453 Wave-3): সুরক্ষিত ডিফল্ট-উল্টো — "সেলফ-লার্নিং
@@ -465,6 +477,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ LearningLoopAgent failed to start: {exc}")
 
+
+async def _start_auto_healer(app):
     # বাংলা মন্তব্ব্য: AutoHealerService শুরু করা — DB/Redis স্বয়ংক্রিয়ভাবে ঠিক করে।
     try:
         if os.getenv("ENABLE_AUTO_HEALER", "false").lower() == "true":
@@ -491,6 +505,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ AutoHealerService failed to start: {exc}")
 
+
+async def _start_self_healer_listener():
     # বাংলা মন্তব্ব্য: SelfHealer error listener এক্সপ্লিসিটলি রেজিস্টার করা হচ্ছে।
     try:
         from core.health.self_healer import register_self_healer_listener
@@ -500,6 +516,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ SelfHealer listener registration failed: {exc}")
 
+
+async def _start_autoscaling_agent():
     # ── SupremeAI 2.0 Infrastructure Agents ──────────────────────────────────
     # বাংলা: ৪টা futuristic infrastructure agent — autonomous/self-healing/free-tier
     # vision-এর কোর। সব default "false" যাতে user opt-in করে enable করে (prior pattern:
@@ -536,6 +554,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ AutoScalingAgent failed to start: {exc}")
 
+
+async def _start_performance_tuning_agent():
     # Agent: PerformanceTuningAgent — continuous optimization with auto-apply
     try:
         if os.getenv("ENABLE_PERFORMANCE_TUNING_AGENT", "false").lower() == "true":
@@ -556,6 +576,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ PerformanceTuningAgent failed to start: {exc}")
 
+
+async def _start_cost_optimization_agent():
     # Agent: CostOptimizationAgent — strategic cost tracking + opportunity identification
     try:
         if os.getenv("ENABLE_COST_OPTIMIZATION_AGENT", "false").lower() == "true":
@@ -586,6 +608,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ CostOptimizationAgent failed to start: {exc}")
 
+
+async def _start_disaster_recovery_agent():
     # Agent: DisasterRecoveryAgent — periodic incremental backups + integrity verification
     try:
         if os.getenv("ENABLE_DISASTER_RECOVERY_AGENT", "false").lower() == "true":
@@ -606,6 +630,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ DisasterRecoveryAgent failed to start: {exc}")
 
+
+async def _start_ai_memory_retention():
     # Agent: ai_memory Retention — periodic decay/cleanup of the canonical
     # ai_memory table via the Supabase RPC fn_ai_memory_retention_cleanup.
     # M0.6 checkpoint (roadmap M0.6 / PR #303 §10): the Phase C SQL ships the
@@ -646,6 +672,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ ai_memory retention agent failed to start: {exc}")
 
+
+async def _start_scheduled_task_sweep():
     # Agent: Scheduled-task sweep (M22 P-A, issue #453 Wave 1) — S10-store-এর
     # জমানো due টাস্ক বাস্তবে চালানোর executor-লুপ।
     # বাংলা: S11 Scheduled Tasks ব্যবহারকারী-মুখী ফিচার — ব্যবহারকারী "টাস্ক চলবেই"
@@ -665,6 +693,8 @@ async def start_background_services(app):
     except Exception as exc:
         logger.warning(f"⚠️ Scheduled-task sweep failed to start: {exc}")
 
+
+async def _start_synaptic_dream():
     # Agent: Synaptic Dream — memory consolidation/prune স্পন্দন (M01 P-C,
     # issue #453 Wave 4)। বাংলা: worker-টি নির্মিত ছিল কিন্তু কোনো scheduler-এ
     # wired নয় — plan-এর "scheduled consolidation নেই" অনুপস্থিতি এখানে নিরাময়।
@@ -689,6 +719,43 @@ async def start_background_services(app):
             logger.info("ℹ️ Synaptic Dream agent disabled (set ENABLE_SYNAPTIC_DREAM=true).")
     except Exception as exc:
         logger.warning(f"⚠️ Synaptic Dream agent failed to start: {exc}")
+
+
+async def start_background_services(app):
+    # ── Start background agents via centralized Supervisor ────────────────────
+    await _start_orchestrator_tick(app)
+    await _start_sentinel_agent()
+
+    # Agent 2: Swarm Cache Invalidator (multi-layer cache maintenance)
+    await agent_supervisor.start_agent(
+        "swarm-cache",
+        start_swarm_cache_invalidator,
+        health_check_interval=60,
+        max_restarts=5,
+        restart_delay=5.0,
+    )
+    await _start_redis_worker()
+    await _start_system_telemetry()
+    await _start_bug_prophet()
+    await _start_agent_heartbeat()
+
+    import os
+    await _start_tier8()
+    await _start_evolution(app)
+    await _start_daily_learner()
+    await _start_quota_enforcer()
+    await _start_usage_metrics_aggregator()
+    await _start_learning_store_flush()
+    await _start_learning_loop()
+    await _start_auto_healer(app)
+    await _start_self_healer_listener()
+    await _start_autoscaling_agent()
+    await _start_performance_tuning_agent()
+    await _start_cost_optimization_agent()
+    await _start_disaster_recovery_agent()
+    await _start_ai_memory_retention()
+    await _start_scheduled_task_sweep()
+    await _start_synaptic_dream()
 
     # Start the agent health monitor
     await agent_supervisor.start_monitor(check_interval=30)
