@@ -38,15 +38,14 @@ from collections.abc import AsyncIterator
 from enum import Enum, auto
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, model_validator
-
 from core.finops import guard as finops_guard
 from core.llm.llm_gateway import llm_gateway
 from core.llm.llm_gateway.context import InferenceContext
 from core.monitoring.logging_config import logger
 from core.security import verify_token_async
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field, model_validator
 
 router = APIRouter(prefix="/api/v1/stream", tags=["SSE Chat Stream"])
 
@@ -62,6 +61,7 @@ async def _authenticate_request(request: Request) -> dict:
         return user
 
     from core.config import settings
+
     from utils.environment import is_test_environment
 
     auth_header = request.headers.get("Authorization", "")
@@ -299,7 +299,7 @@ class SafeSSEGenerator:
                         self.state = StreamState.ERROR
                         try:
                             await response_stream.aclose()  # type: ignore[attr-defined]
-                        except Exception as exc:  # noqa: BLE001
+                        except Exception as exc:
                             import logging
                             logging.getLogger(__name__).debug("SSE response_stream.aclose() failed (%s)", type(exc).__name__)
                         return
