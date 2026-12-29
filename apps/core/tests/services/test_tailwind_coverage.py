@@ -11,8 +11,8 @@ import posixpath
 import re
 
 import pytest
-
 from core.services.demos import DEMOS
+
 
 def _utility_base(token: str) -> str:
     return token.rstrip("!").split(":")[-1].lstrip("-")
