@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-
 from .models import Recommendation, ScoutFinding
 
 # Threshold: findings with score < this are filtered out before auditor review
