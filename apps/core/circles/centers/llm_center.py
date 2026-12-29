@@ -39,7 +39,7 @@ class LLMCenter(CircleCenter):
             return "prompt is required for llm.generate"
         return None
 
-    def resolve_adapter(self, envelope: ExecutionEnvelope):  # noqa: ANN201
+    def resolve_adapter(self, envelope: ExecutionEnvelope):
         from brain.model_router import ModelRouter  # local adapter selection
 
         return ModelRouter()
