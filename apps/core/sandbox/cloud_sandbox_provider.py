@@ -342,7 +342,7 @@ class CloudSandboxProvider(SandboxProvider):
                             f"{base_url}/sandboxes/{sandbox_id}",
                             headers=headers,
                         )
-                    except Exception as cleanup_exc:  # noqa: BLE001 - best-effort cleanup
+                    except Exception as cleanup_exc:
                         logger.warning(
                             "E2B sandbox %s cleanup failed (best-effort): %s",
                             sandbox_id,
