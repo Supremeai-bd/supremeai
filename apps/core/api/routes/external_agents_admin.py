@@ -30,10 +30,10 @@ import importlib
 import os
 from typing import Any
 
+from core.integrations._flags import flag
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from core.integrations._flags import flag
 from external_agents.contracts.task_contract import AgentProvider, ExternalAgentWorkOrder
 from external_agents.control.job_api import ExternalAgentJobAPI, WorkerFn
 
@@ -95,7 +95,7 @@ def _load_worker_from_env() -> tuple[WorkerFn, str]:
         module_name, _, attr = raw.rpartition(".")
     try:
         worker = getattr(importlib.import_module(module_name), attr)
-    except Exception as exc:  # noqa: BLE001 — any resolution failure is a config error
+    except Exception as exc:
         raise HTTPException(
             status_code=503,
             detail=f"worker_unavailable: cannot resolve '{raw}' ({exc.__class__.__name__}: {exc})",
