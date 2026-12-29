@@ -6,8 +6,6 @@ import os
 import sys as _sys
 import uuid
 
-from pydantic import BaseModel, ConfigDict, Field
-
 from core.agents.runtime.agent_factory import DynamicAgentFactory
 from core.intelligence import IntelligenceRouter, VerificationEngine
 from core.intelligence.manual_tasks import ManualTaskRegistry
@@ -39,6 +37,8 @@ from core.skills.integrations import (
     NotionSyncSkill,
     SlackIntegrationSkill,
 )
+from pydantic import BaseModel, ConfigDict, Field
+
 from models.shared_workspace import SharedWorkspace
 
 # Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
