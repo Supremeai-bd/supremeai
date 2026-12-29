@@ -12,9 +12,9 @@ import importlib
 from typing import Any
 
 import pytest
+from core.tool_loop import agent_tools_enabled, execute_tool_decision
 
 from brain.reasoning_orchestrator import ReasoningOrchestrator
-from core.tool_loop import agent_tools_enabled, execute_tool_decision
 
 # বাংলা মন্তব্য (#1580): `core.tool_loop` রেজিস্ট্রি পড়ে `core.tools.agent_tools` থেকে — আগে test
 # dual-copy `tools.agent_tools` patch করত, তাই fake tool পৌঁছাত না, আসল search_database চলত।
