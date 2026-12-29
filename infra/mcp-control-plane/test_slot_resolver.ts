@@ -15,7 +15,7 @@ const MOCK_ACCOUNTS: ProviderAccount[] = [
     environment: "production",
     capabilities: ["health"],
     apiKeyRef: "RENDER_API_KEY_5",
-    url: "https://supremeai-api-ulw0.onrender.com",
+    url: "https://supremeai-api-ulw0.example.com",
     available: true,
     slotGroup: "api",
     slotColor: "blue",
@@ -28,7 +28,7 @@ const MOCK_ACCOUNTS: ProviderAccount[] = [
     environment: "production",
     capabilities: ["health"],
     apiKeyRef: "RENDER_API_KEY_1",
-    url: "https://supremeai-primary-node-5xso.onrender.com",
+    url: "https://supremeai-primary-node-5xso.example.com",
     available: true,
     slotGroup: "api",
     slotColor: "green",
@@ -41,7 +41,7 @@ const MOCK_ACCOUNTS: ProviderAccount[] = [
     environment: "production",
     capabilities: ["health"],
     apiKeyRef: "RENDER_API_KEY_2",
-    url: "https://supremeai-worker-node.onrender.com",
+    url: "https://supremeai-worker-node.example.com",
     available: true,
     slotGroup: "worker",
     slotColor: "blue",
@@ -54,7 +54,7 @@ const MOCK_ACCOUNTS: ProviderAccount[] = [
     environment: "production",
     capabilities: ["health"],
     apiKeyRef: "RENDER_API_KEY_3",
-    url: "https://supremeai-scraper-node.onrender.com",
+    url: "https://supremeai-scraper-node.example.com",
     available: true,
     slotGroup: "worker",
     slotColor: "green",
@@ -67,7 +67,7 @@ const MOCK_ACCOUNTS: ProviderAccount[] = [
     environment: "production",
     capabilities: ["health"],
     apiKeyRef: "RENDER_API_KEY_PAYKARI",
-    url: "https://supremeai-mcp-tower-live.onrender.com",
+    url: "https://supremeai-mcp-tower-live.example.com",
     available: true,
     slotGroup: "mcp",
     slotColor: "blue",
@@ -93,7 +93,7 @@ const MOCK_ACCOUNTS: ProviderAccount[] = [
     environment: "production",
     capabilities: ["health"],
     apiKeyRef: "RENDER_API_KEY_6",
-    url: "https://supremeai-tiny-brain.onrender.com",
+    url: "https://supremeai-tiny-brain.example.com",
     available: true,
     slotGroup: "standalone",
     slotColor: "standalone",
@@ -106,7 +106,7 @@ const MOCK_ACCOUNTS: ProviderAccount[] = [
     environment: "production",
     capabilities: ["health"],
     apiKeyRef: "RENDER_API_KEY_7",
-    url: "https://supremeai-browser-live-4wp8.onrender.com",
+    url: "https://supremeai-browser-live-4wp8.example.com",
     available: true,
     slotGroup: "standalone",
     slotColor: "standalone",
@@ -116,9 +116,9 @@ const MOCK_ACCOUNTS: ProviderAccount[] = [
 // 1. Blue pointer -> blue active, green standby
 {
   const r = resolveSlotStatesFromPointers(MOCK_ACCOUNTS, {
-    ACTIVE_API_BACKEND: "https://supremeai-api-ulw0.onrender.com/",
-    ACTIVE_WORKER_BACKEND: "https://supremeai-worker-node.onrender.com",
-    ACTIVE_MCP_BACKEND: "https://supremeai-mcp-tower-live.onrender.com",
+    ACTIVE_API_BACKEND: "https://supremeai-api-ulw0.example.com/",
+    ACTIVE_WORKER_BACKEND: "https://supremeai-worker-node.example.com",
+    ACTIVE_MCP_BACKEND: "https://supremeai-mcp-tower-live.example.com",
   });
   assert.equal(r.states["render-api"], "active");
   assert.equal(r.states["render-primary"], "standby");
@@ -129,8 +129,8 @@ const MOCK_ACCOUNTS: ProviderAccount[] = [
 // 2. Green pointer -> green active, blue standby
 {
   const r = resolveSlotStatesFromPointers(MOCK_ACCOUNTS, {
-    ACTIVE_API_BACKEND: "https://supremeai-primary-node-5xso.onrender.com",
-    ACTIVE_WORKER_BACKEND: "https://supremeai-scraper-node.onrender.com",
+    ACTIVE_API_BACKEND: "https://supremeai-primary-node-5xso.example.com",
+    ACTIVE_WORKER_BACKEND: "https://supremeai-scraper-node.example.com",
     ACTIVE_MCP_BACKEND: "https://mcp-green-standby.example.com",
   });
   assert.equal(r.states["render-primary"], "active");
@@ -153,7 +153,7 @@ const MOCK_ACCOUNTS: ProviderAccount[] = [
 // 4. Unknown pointer URL -> fail-closed unknown
 {
   const r = resolveSlotStatesFromPointers(MOCK_ACCOUNTS, {
-    ACTIVE_API_BACKEND: "https://evil-or-stale.onrender.com",
+    ACTIVE_API_BACKEND: "https://evil-or-stale.example.com",
     ACTIVE_WORKER_BACKEND: undefined,
     ACTIVE_MCP_BACKEND: undefined,
   });
