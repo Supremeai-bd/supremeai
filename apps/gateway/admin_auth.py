@@ -11,7 +11,7 @@ in apps/tests/ops/scripts imports them through this shim (AST-verified).
 
 from __future__ import annotations
 
-# বাংলা মন্তব্য: __all__ নামগুলো নিচে globals().update() দিয়ে _impl থেকে ডাইনামিক্যালি বাইন্ড হয় (jscpd এড়াতে)।
+# ruff: noqa: F822  # বাংলা মন্তব্য: __all__ নামগুলো নিচে globals().update() দিয়ে _impl থেকে ডাইনামিক্যালি বাইন্ড হয় (jscpd এড়াতে)।
 
 try:
     from gateway.service import admin_auth as _impl
