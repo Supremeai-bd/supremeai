@@ -8,11 +8,10 @@ the at-rest encryption contract is proven, not mocked.
 from __future__ import annotations
 
 import pytest
+from cryptography.fernet import Fernet
 
 import persistent_profile as pp
 from ghost_tower.credential_vault import CredentialVault
-
-from cryptography.fernet import Fernet
 
 SECRET_COOKIE = "session=top-secret-login-cookie"
 
