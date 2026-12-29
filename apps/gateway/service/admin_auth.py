@@ -220,7 +220,11 @@ def _resolve_totp_secret(email: str) -> str | None:
 
 def _get_cookie_secure_settings() -> tuple[bool, str]:
     """Return (secure, samesite) configuration based on environment."""
-    env_name = os.environ.get("ENV", "local").lower()
+    # বাংলা মন্তব্য (D16, অডিট 2026-12-30): আগে default "local" — ENV unset থাকলে
+    # admin cookie non-secure হয়ে যেত (app-tier তখন production ধরত)। এখন
+    # fail-closed "production": local dev-কে ENV=local স্পষ্টভাবে সেট করতে হবে
+    # (gateway.env.template-এ গাইড যোগ হয়েছে)। পূর্ণ accessor-unification পরবর্তী PR।
+    env_name = os.environ.get("ENV", "production").lower()
     is_prod_staging = env_name in ("production", "prod", "staging")
     return is_prod_staging, "none" if is_prod_staging else "lax"
 
