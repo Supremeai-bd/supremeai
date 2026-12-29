@@ -32,6 +32,8 @@ set, a Markdown summary for the Actions run summary page.
 """
 from __future__ import annotations
 
+import contextlib
+import json
 import os
 import sys
 from pathlib import Path
@@ -281,7 +283,13 @@ def _self_test() -> int:
 
 
 def main() -> int:
+    as_json = "--json" in sys.argv[1:]
     if "--self-test" in sys.argv[1:]:
+        if as_json:
+            with contextlib.redirect_stdout(sys.stderr):
+                rc = _self_test()
+            print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
+            return rc
         return _self_test()
 
     if psycopg2 is None:
@@ -290,6 +298,9 @@ def main() -> int:
             "(`pip install psycopg2-binary`)",
             file=sys.stderr,
         )
+        if as_json:
+            print(json.dumps({"ok": False, "unavailable": True,
+                              "reason": "psycopg2 not installed"}, ensure_ascii=False, indent=2))
         sys.exit(2)
 
     contract = load_contract()
@@ -314,6 +325,9 @@ def main() -> int:
             with open(summary_file, "a", encoding="utf-8") as stream:
                 stream.write("\n### 🗄️ Database Schema Contract Check\n")
                 stream.write(f"**UNKNOWN**: {reason} Schema contract NOT verified; NOT a passing audit.\n")
+        if as_json:
+            print(json.dumps({"ok": False, "unavailable": True, "reason": reason,
+                              "error_type": type(exc).__name__}, ensure_ascii=False, indent=2))
         return 3 if ipv6 else 2
 
     try:
@@ -327,24 +341,25 @@ def main() -> int:
     )
 
     # --- Report ---
-    print("=" * 70)
-    print("DATABASE SCHEMA CONTRACT CHECK")
-    print("=" * 70)
-    print(f"Contract: {resolve_contract_path().relative_to(REPO_ROOT)}")
-    print(f"Tables in live DB: {len(live_tables)} | functions visible: {len(live_functions)}")
-    print()
+    dest = sys.stderr if as_json else sys.stdout
+    print("=" * 70, file=dest)
+    print("DATABASE SCHEMA CONTRACT CHECK", file=dest)
+    print("=" * 70, file=dest)
+    print(f"Contract: {resolve_contract_path().relative_to(REPO_ROOT)}", file=dest)
+    print(f"Tables in live DB: {len(live_tables)} | functions visible: {len(live_functions)}", file=dest)
+    print(file=dest)
 
     if errors:
-        print(f"❌ {len(errors)} REQUIRED issue(s) found:")
+        print(f"❌ {len(errors)} REQUIRED issue(s) found:", file=dest)
         for e in errors:
-            print(f"  - {e}")
+            print(f"  - {e}", file=dest)
     else:
-        print("✅ No required (blocking) schema issues found.")
+        print("✅ No required (blocking) schema issues found.", file=dest)
 
     if warnings:
-        print(f"\n⚠️  {len(warnings)} warning(s) (known/non-blocking drift):")
+        print(f"\n⚠️  {len(warnings)} warning(s) (known/non-blocking drift):", file=dest)
         for w in warnings:
-            print(f"  - {w}")
+            print(f"  - {w}", file=dest)
 
     summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_file:
@@ -361,6 +376,13 @@ def main() -> int:
                 for w in warnings:
                     f.write(f"- {w}\n")
 
+    if as_json:
+        print(json.dumps({"ok": not errors,
+                          "contract": resolve_contract_path().relative_to(REPO_ROOT).as_posix(),
+                          "tables_in_live_db": len(live_tables),
+                          "functions_visible": len(live_functions),
+                          "errors": errors, "warnings": warnings},
+                         ensure_ascii=False, indent=2))
     if errors:
         return 1
     return 0

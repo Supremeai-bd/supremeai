@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T01:36:41Z",
+  "generatedAt": "2026-12-29T10:36:06Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -109,6 +109,7 @@
     "code_diff_scope.py",
     "collect_public_knowledge.py",
     "config_classification_locator.py",
+    "connections_check.py",
     "constitution_pointer_guard.py",
     "contract_codegen_guard.py",
     "contract_fuzz_guard.py",
@@ -198,6 +199,7 @@
     "mcp_registry_publisher.py",
     "mcp_tower_conformance_probe.py",
     "mcp_tower_live_conformance.py",
+    "measure_autofix_acceptance.py",
     "measure_detectors.py",
     "memory_consolidation_guard.py",
     "merge_gate.py",
