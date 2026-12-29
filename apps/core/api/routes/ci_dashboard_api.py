@@ -50,12 +50,11 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, WebSocket
-from pydantic import BaseModel, Field
-
 from core.config import settings
 from core.monitoring.logging_config import logger
 from core.security.ws_auth import authenticate_websocket
+from fastapi import APIRouter, HTTPException, Query, WebSocket
+from pydantic import BaseModel, Field
 
 # Set up logging
 
