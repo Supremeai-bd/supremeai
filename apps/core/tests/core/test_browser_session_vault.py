@@ -11,14 +11,13 @@ import json
 import time
 
 import pytest
-from cryptography.fernet import Fernet
-
 from core.browser_session_vault import (
     DEFAULT_SESSION_TTL_SECONDS,
     BrowserSessionVault,
     SessionVaultError,
     generate_vault_key,
 )
+from cryptography.fernet import Fernet
 
 
 @pytest.fixture()
