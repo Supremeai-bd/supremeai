@@ -17,12 +17,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from core.config import settings
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from api.dependencies import get_current_user_token
-from core.config import settings
-from core.monitoring.logging_config import logger
 
 router = APIRouter(prefix="/files", tags=["Workspace Files"])
 
