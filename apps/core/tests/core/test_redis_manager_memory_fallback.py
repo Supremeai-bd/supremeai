@@ -29,9 +29,8 @@ WIRE-FIRST: pins fixed behavior, adds no deletion.
 import asyncio
 import sys
 
-import pytest
-
 import core.cache.redis_manager  # noqa: F401 — ensures the module is in sys.modules
+import pytest
 from core.cache.redis_manager import SecureRedisManager, redis_manager
 from core.tools.tenant_rate_limiter import TenantRateLimiter
 
