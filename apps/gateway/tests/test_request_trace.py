@@ -23,7 +23,6 @@ from __future__ import annotations
 import logging
 
 import pytest
-
 from gateway.service.request_trace import STAGES, RequestTrace
 
 
