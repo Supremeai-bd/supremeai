@@ -17,10 +17,8 @@ import re
 from typing import Iterable
 
 from core.services.tailwind_constants import (
-    _BREAKPOINTS,
     _KEYFRAMES,
     _PREFLIGHT,
-    _VARIANT_RE,
 )
 from core.services.tailwind_decls import (  # noqa: F401 — public surface re-export
     _alpha,
