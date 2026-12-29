@@ -13,7 +13,6 @@ Covers the hardening of backend/models/pending_tasks.py:
 import uuid
 
 import pytest
-
 from core.models.pending_tasks import (
     DEFAULT_APPROVAL_TTL_SECONDS,
     ApprovalStateError,
