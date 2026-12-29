@@ -63,6 +63,13 @@ tools:
     command: python ops/ci/dead_env_report.py --help
     requires: Python
     help_safe: true
+  - path: ops/ci/dev_verify.py
+    category: audit
+    purpose: One-command local read-only health gate (agent catalog, detector measurement, connections board, verification labs).
+    when: Local developer pre-PR verification or on-demand stack health check.
+    command: python ops/ci/dev_verify.py --help
+    requires: Python
+    help_safe: true
   - path: infra/tiny-brain-distill/compare_stage2_models.py
     category: ops
     purpose: Stage-2 base-model compare trial — Qwen2.5-0.5B vs Qwen3.5-0.8B on golden dynamic_plan cases (no deploy; 512MB decision evidence).
