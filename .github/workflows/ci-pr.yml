@@ -1206,7 +1206,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, auto-merge, trivy, osv-pr, fail-fast-cancel]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, autofix-preflight, auto-merge, trivy, osv-pr, fail-fast-cancel]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
