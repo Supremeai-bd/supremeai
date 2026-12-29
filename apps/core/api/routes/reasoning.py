@@ -10,13 +10,13 @@ import json
 import uuid
 from enum import StrEnum
 
+from core.llm.llm_gateway.context import InferenceContext
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from api.deps import get_current_user_token
-from core.llm.llm_gateway.context import InferenceContext
-from core.monitoring.logging_config import logger
 from engine.debate_engine import ConsensusOrchestrator, Proposal
 from engine.tree_of_thought import TreeOfThoughtReasoner
 
