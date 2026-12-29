@@ -12,9 +12,8 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
-
 from core.database.pgbouncer_pool import get_db_pool
+from pydantic import BaseModel, Field
 
 
 def now_epoch() -> int:
