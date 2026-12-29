@@ -40,6 +40,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { TOOL_TOMBSTONES } from "../registry/tool_tombstones.js";
 import { RequestContextStore } from "../policy/auth.context.js";
 import { toolAccessError, toolAccessErrorAsync } from "../policy/mcp-access.js";
 import { toolListAccessError } from "../policy/tool-visibility.js";
@@ -385,6 +386,14 @@ export class TowerToolCatalog {
   }
 
   private unknownToolMessage(name: string): string {
+    const tombstone = TOOL_TOMBSTONES[name];
+    if (tombstone) {
+      return (
+        `RETIRED tool '${name}' (deprecated since ${tombstone.deprecatedSince}; NOT deploy drift) — ` +
+        `use canonical successor '${tombstone.canonicalName}' instead.` +
+        (tombstone.reason ? ` Reason: ${tombstone.reason}` : "")
+      );
+    }
     const names = this.visible().map((entry) => entry.name);
     const closest = names
       .map((candidate) => ({ candidate, distance: levenshtein(name, candidate) }))
