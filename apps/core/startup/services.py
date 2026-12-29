@@ -1,15 +1,16 @@
 import asyncio
 import os
 
+from core.cache.config_cache import config_cache
 from core.cache.redis_manager import redis_manager
 from core.config import settings
-from core.cache.config_cache import config_cache
 from core.maintenance_pipeline import maintenance_pipeline
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
 from core.resilience.reliability_controller import ReliabilityController
 from core.secret_utils import unwrap_secret
 from core.startup.api_key_tables import ensure_api_key_tables as _ensure_api_key_tables
+
 from database.pgbouncer_pool import PgBouncerConnectionPool, get_db_pool, init_db_pool
 
 
@@ -257,13 +258,14 @@ async def initialize_independent_services(app):
     # Sync DB-backed Model Registries after DB is initialized
     if app.state.subsystem_status.get("db") != "down":
         try:
-            from brain.economic_optimizer import get_economic_optimizer
-            from brain.model_registry import ModelRegistry
             from core.health.health_monitor import get_health_monitor
             from core.middleware.health_aware_middleware import (
                 sync_from_db as sync_health_middleware,
             )
             from core.resilience.circuit_breaker import sync_from_db as sync_circuit_breaker
+
+            from brain.economic_optimizer import get_economic_optimizer
+            from brain.model_registry import ModelRegistry
             from database.session import get_db_session_context
             from utils.branding import sync_from_db as sync_branding
 
