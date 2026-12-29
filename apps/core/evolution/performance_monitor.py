@@ -14,7 +14,6 @@ from collections import defaultdict, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from enum import StrEnum
 from typing import Any
 
 from core.monitoring.logging_config import logger
@@ -28,9 +27,13 @@ except ImportError:
 
 
 # counter/gauge/histogram/timer are canonical.
-from core.contracts.canonical import MetricType  # noqa: F401
 # info/warning/critical are all canonical members.
-from core.contracts.canonical import AlertSeverity  # noqa: F401
+from core.contracts.canonical import (
+    AlertSeverity,
+    MetricType,
+)
+
+
 @dataclass
 class MetricPoint:
     name: str
