@@ -3,9 +3,9 @@
     "manual_missing_on_disk": 0,
     "manual_tools": 76,
     "ops_cli": 329,
-    "tower_tools": 211
+    "tower_tools": 212
   },
-  "generatedAt": "2026-12-29T00:34:16Z",
+  "generatedAt": "2026-12-29T00:52:10Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -4821,6 +4821,13 @@
       "name": "github.search_repos",
       "source_file": "source.tools.ts",
       "wire_name": "github_search_repos"
+    },
+    {
+      "description": "Update a pull request's title, body, or mark a draft PR ready for review (non-destructive; never merges or closes).",
+      "domain": "github",
+      "name": "github.update_pr",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "github_update_pr"
     },
     {
       "description": "List recent GitHub Actions workflow runs for any repository across Supremeai-bd.",
