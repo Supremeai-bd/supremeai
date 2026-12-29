@@ -31,13 +31,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from core.errors.error_bus import with_error_bus
+from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from api.dependencies import verify_autonomous_agent_token
-from core.errors.error_bus import with_error_bus
-from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
-from core.monitoring.logging_config import logger
 
 router = APIRouter(prefix="/api/v1/agents", tags=["Autonomous Agents"])
 
@@ -150,10 +150,10 @@ async def execute_agent_task(
     )
 
     try:
+        from core.agents.framework.capability_receipts import aggregate_status, make_receipt
         from fastapi.concurrency import run_in_threadpool
 
         from brain.autonomous_agent import AutonomousAgent
-        from core.agents.framework.capability_receipts import aggregate_status, make_receipt
 
         agent = AutonomousAgent(name=f"agent-route-{payload.task_id}")
 
