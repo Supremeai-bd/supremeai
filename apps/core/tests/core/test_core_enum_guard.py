@@ -4,7 +4,6 @@
 import enum
 
 import pytest
-
 from core.enum_guard import EnumGuard, EnumGuardError
 
 
