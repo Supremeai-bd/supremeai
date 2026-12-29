@@ -401,9 +401,9 @@
   },
   "graph": {
     "modules": 2230,
-    "edges": 5910,
+    "edges": 5911,
     "edge_kinds": {
-      "dispatch": 387,
+      "dispatch": 388,
       "dynamic": 60,
       "import": 4564,
       "shell": 18,
@@ -473,9 +473,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2217,
-    "unreachable": 13,
-    "reachable_pct": 99.4
+    "reachable": 2218,
+    "unreachable": 12,
+    "reachable_pct": 99.5
   },
   "cycles": {
     "count": 14,
@@ -787,11 +787,11 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2217,
+    "reachable_total": 2218,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1894,
+      "import": 1895,
       "opaque_subtree": 318
     },
     "by_entrypoint_deployment": {
@@ -802,7 +802,7 @@
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2090,
+      "@docs/runbooks/manual_tools.yml": 2091,
       "@.github/constitution/rules.yml": 2040,
       "@.github/workflows/ci-pr.yml": 2039,
       "@.github/workflows/_nightly-audits.yml": 2034,
@@ -834,9 +834,9 @@
     }
   },
   "unreachable_summary": {
-    "total": 13,
+    "total": 12,
     "by_category": {
-      "intentional_isolated": 13
+      "intentional_isolated": 12
     },
     "frozen_in_baseline": 12,
     "actionable_orphans": 0
@@ -850,7 +850,6 @@
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
     "ops.ci.apply_cross_repo_patch",
-    "ops.maintenance.backfill_memories_embeddings",
     "ops.ops.auto_doctor",
     "ops.orchestrator",
     "ops.orchestrator.auto_budget_guardian",
@@ -896,11 +895,6 @@
       "category": "intentional_isolated",
       "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
       "frozen_in_baseline": true
-    },
-    "ops.maintenance.backfill_memories_embeddings": {
-      "category": "intentional_isolated",
-      "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
-      "frozen_in_baseline": false
     },
     "ops.ops.auto_doctor": {
       "category": "intentional_isolated",
@@ -75921,6 +75915,15 @@
         "ops.maintenance.backfill_memories_embeddings",
         "ops.maintenance.check_infisical_vault_synth",
         "ops.maintenance.reindex_ai_memory_embeddings"
+      ],
+      "kind": "import"
+    },
+    "ops.maintenance.backfill_memories_embeddings": {
+      "entrypoints": [
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "via": [
+        "@docs/runbooks/manual_tools.yml"
       ],
       "kind": "import"
     },
