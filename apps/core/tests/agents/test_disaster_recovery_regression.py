@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import importlib
-import io
-import os
 import stat
 import sys
 import types
