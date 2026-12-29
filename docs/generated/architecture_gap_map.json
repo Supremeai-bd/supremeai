@@ -404,9 +404,9 @@
   },
   "graph": {
     "modules": 2232,
-    "edges": 5923,
+    "edges": 5924,
     "edge_kinds": {
-      "dispatch": 389,
+      "dispatch": 390,
       "dynamic": 61,
       "import": 4558,
       "shell": 18,
@@ -955,6 +955,7 @@
         "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/unified-pipeline.yml",
