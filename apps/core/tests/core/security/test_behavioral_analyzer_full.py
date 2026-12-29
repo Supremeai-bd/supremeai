@@ -9,9 +9,8 @@ from __future__ import annotations
 from datetime import datetime as real_datetime
 from datetime import timedelta
 
-import pytest
-
 import core.security.intelligence.behavioral_analyzer as ba_module
+import pytest
 from core.security.intelligence.behavioral_analyzer import (
     AnomalyAlert,
     BehavioralAnalyzer,
@@ -32,7 +31,7 @@ class FakeDatetime(real_datetime):
     _fixed: real_datetime = real_datetime(2024, 6, 15, 3, 0, 0)  # 3 AM
 
     @classmethod
-    def now(cls, tz=None):  # noqa: ARG003
+    def now(cls, tz=None):
         return cls._fixed
 
     @classmethod
