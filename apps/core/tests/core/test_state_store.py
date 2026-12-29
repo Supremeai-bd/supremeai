@@ -6,9 +6,7 @@ None (mirror-only degradation) or a tiny fake async client (durable path).
 
 from __future__ import annotations
 
-
 import pytest
-
 from core import state_store
 from core.state_store import DurableRing, DurableStateStore
 
