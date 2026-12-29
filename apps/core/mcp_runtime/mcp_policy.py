@@ -280,7 +280,7 @@ def schema_info() -> dict[str, object]:
     provider তালিকা এবং *চলমান* tool-map-এর আকার দেখানো হয় — read-only তথ্য,
     কোনো risk/decision আচরণ বদলায় না।
     """
-    from core.mcp_runtime.mcp_policy_schema_generated import (  # noqa: PLC0415 — লেজি, হালকা import
+    from core.mcp_runtime.mcp_policy_schema_generated import (
         PROVIDER_RULES,
         SCHEMA_HASH,
         SCHEMA_VERSION,
