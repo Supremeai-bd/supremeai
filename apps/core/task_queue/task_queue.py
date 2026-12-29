@@ -20,7 +20,7 @@ def redis_configured() -> bool:
         from core.config import settings
 
         url = getattr(settings, "redis_url", None) or os.environ.get("REDIS_URL", "")
-    except Exception:  # noqa: BLE001 — settings may be unavailable very early
+    except Exception:
         url = os.environ.get("REDIS_URL", "")
     if not url:
         return False
@@ -67,7 +67,6 @@ class RedisTaskQueue:
 
             if not self.redis:
                 import redis.asyncio as aioredis
-
                 from core.config import settings
 
                 redis_url = getattr(settings, "redis_url", None) or os.environ.get(
@@ -127,7 +126,7 @@ class RedisTaskQueue:
         """Quota-safe worker: runs only while work is (recently) arriving."""
         try:
             redis = await self._get_redis()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.warning(f"Task queue worker not started (Redis unavailable): {exc}")
             self._worker_task = None
             return
