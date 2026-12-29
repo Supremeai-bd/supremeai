@@ -139,6 +139,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--is-pr", default="")
     p.add_argument("--queue-eligible", default="")
     p.add_argument("--head-sha", default="")
+    p.add_argument("--json", action="store_true",
+                   help="uniform agent contract (output is always JSON; error-ও JSON)")
     args = p.parse_args(argv)
     raw = json.load(open(args.jobs_json, encoding="utf-8"))
     jobs = raw.get("jobs") if isinstance(raw, dict) else raw
