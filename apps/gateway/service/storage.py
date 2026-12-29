@@ -26,19 +26,20 @@ logger = logging.getLogger("supremeai.gateway.storage")
 import tempfile
 
 try:
-    from .user_store_security import (
+    from .storage_security import (
         _assert_production_storage_path,
         _is_production_storage_env,
     )
 except ImportError:  # pragma: no cover - flat deploy layout
     try:
-        from gateway.service.user_store_security import (
+        from gateway.service.storage_security import (
             _assert_production_storage_path,
             _is_production_storage_env,
         )
     except ImportError:
-        from user_store_security import (
+        from storage_security import (  # noqa: F401 - re-exported for preference_store
             _assert_production_storage_path,
+            _is_production_storage_env,
         )
 
 try:
@@ -640,7 +641,9 @@ def get_user_preferences(user_id: str = "usr-admin-primary") -> Dict[str, Any]:
                         "preferences": merged,
                         "updated_at": row["updated_at"],
                     }
-                except Exception as exc:
+                except (TypeError, ValueError) as exc:
+                    # বাংলা মন্তব্য: শুধু JSON-ভাঙা/non-object value default-এ
+                    # ফেরাই; DB/অন্য error caller-এর fallback-এ যাবে।
                     logger.warning("Corrupt preferences JSON for %s (%s)", user_id, type(exc).__name__)
         else:
             if user_id in _MEM_FALLBACK["preferences"]:
@@ -1148,7 +1151,9 @@ def get_setting(key: str, default: Any = None) -> Any:
             if row:
                 try:
                     return json.loads(row["value_json"])
-                except Exception:
+                except (TypeError, ValueError):
+                    # বাংলা মন্তব্য: corrupt setting JSON শুধু default-এ;
+                    # DB error বাইরের fallback-এ পৌঁছাবে।
                     return default
             return default
     except Exception as exc:

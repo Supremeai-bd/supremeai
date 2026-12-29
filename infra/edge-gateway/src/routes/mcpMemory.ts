@@ -42,6 +42,8 @@ const ALLOWED_KINDS = new Set<MemoryKind>([
   'doc_chunk',
 ]);
 const MEMORY_COLS = 'id,content,kind,source_type,source_ref,created_by,status,created_at,updated_at';
+const CF_EMBED_MODEL = '@cf/baai/bge-small-en-v1.5';
+const EMBEDDING_DIM = 384;
 
 export interface McpSyncClientDto {
   id: string;
@@ -114,6 +116,45 @@ async function sbFetch(
     return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) };
   } catch {
     return { ok: false, status: 504, data: null };
+  }
+}
+
+/**
+ * বাংলা মন্তব্য (P1): Cloudflare Workers AI-র বাংলা/ইংরাজি 384-d embedding
+ * (@cf/baai/bge-small-en-v1.5) দিয়ে মেমরি save-এর পাশে vector ভরা।
+ * কনফিগ না থাকলে বা ব্যর্থ হলে null — তখনও save/FTS চলতে থাকে, শুধু
+ * vector অংশ বাকি থাকে (backfill script দিয়ে পরে ভরা যায়)।
+ */
+async function embedTexts(
+  texts: string[],
+  env: Record<string, string | undefined> | undefined,
+  fetchImpl: typeof fetch
+): Promise<number[][] | null> {
+  const account = env?.CF_ACCOUNT_ID?.trim();
+  const token = env?.CF_API_TOKEN?.trim();
+  if (!account || !token || texts.length === 0) return null;
+  try {
+    const res = await fetchImpl(
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${CF_EMBED_MODEL}`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        // বাংলা মন্তব্য: 3s timeout — Workers AI hang হলে save/search block
+        // করবে না; fail-soft হয়ে FTS পথে থাকবে।
+        signal: AbortSignal.timeout(3000),
+        body: JSON.stringify({ text: texts }),
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as
+      | { result?: { data?: number[][] } }
+      | null;
+    const vectors = data?.result?.data;
+    if (!Array.isArray(vectors) || vectors.length !== texts.length) return null;
+    if (!vectors.every((v) => Array.isArray(v) && v.length === EMBEDDING_DIM)) return null;
+    return vectors.map((v) => v.map((n) => Number(n)));
+  } catch {
+    return null;
   }
 }
 
@@ -346,10 +387,13 @@ const MCP_MEMORY_TOOLS = [
  *  ``match_memories`` RPC (vector + FTS + recency fusion) সরাসরি ডাকা হয়।
  *  আগে ``search_memories`` শুধু tenant-এর confirmed স্মৃতি list করে
  *  substring গুনত — semantic প্রতিযোগিতা ছিল না।
- *  Edge Workers-এ embedding endpoint নেই, তাই ``query_embedding`` = null
- *  পাঠানো হয়: RPC তখন FTS + recency দিয়ে স্কোর করে (vector অংশ 0)।
- *  Core embedding পাইপলাইন (memories.embedding) ভরলে vector অংশও সক্রিয়
- *  হবে — RPC signature একই থাকে। ব্যর্থ হলে caller substring পথে fallback করে।
+ *  Edge Workers-এ Cloudflare Workers AI (`CF_ACCOUNT_ID` + `CF_API_TOKEN`) থাকলে
+ *  save-এর পাশে embedding বসে থাকে এবং query-ও embed করে ``query_embedding``
+ *  পাঠানো হয় — তাই hybrid RPC-এর vector অংশ সক্রিয় থাকে। কনফিগ না থাকলে
+ *  আগের মতো ``query_embedding = null`` (FTS + recency) থাকে; ব্যর্থ হলে
+ *  save-এও embedding বাদ দিয়ে insert হয় (নিষ্ক্রিয় করা নয়)।
+ *  পুরোনো rows-এর জন্য ops/maintenance/backfill_memories_embeddings.py
+ *  (dry-run → apply) দিয়ে backfill করা যায়। RPC signature একই থাকে।
  */
 async function searchTenantMemoriesHybrid(
   env: Record<string, string | undefined> | undefined,
@@ -359,12 +403,18 @@ async function searchTenantMemoriesHybrid(
   fetchImpl: typeof fetch
 ): Promise<ReturnType<typeof mapMemory>[] | null> {
   if (!resolveSupabaseAdmin(env) || !UUID_RE.test(tenantId)) return null;
+  const queryEmbedding = await embedTexts([query], env, fetchImpl);
   const res = await sbFetch(
     env,
     'rpc/match_memories',
     {
       method: 'POST',
-      body: { query_embedding: null, query_text: query, k: limit, owner: tenantId },
+      body: {
+        query_embedding: queryEmbedding?.[0] ?? null,
+        query_text: query,
+        k: limit,
+        owner: tenantId,
+      },
     },
     fetchImpl
   );
@@ -473,7 +523,12 @@ async function insertTenantMemories(
   );
 
   const { accepted, skipped } = filterUniqueMemoryEntries(params.entries, seen);
-  const rows: Array<Record<string, unknown>> = accepted.map(({ clean, kind }) => ({
+  // বাংলা মন্তব্য (P1): Workers AI কনফিগ থাকলে accepted rows-এর 384-d embedding
+  // বসাই; নাহলে কলাম NULL থাকে এবং RPC শুধু FTS + recency দিয়ে স্কোর করে।
+  const embeddings = accepted.length
+    ? await embedTexts(accepted.map((entry) => entry.clean), env, fetchImpl)
+    : null;
+  const rows: Array<Record<string, unknown>> = accepted.map(({ clean, kind }, index) => ({
     owner_id: params.tenantId,
     content: clean,
     kind,
@@ -482,6 +537,7 @@ async function insertTenantMemories(
     created_by: `mcp:${params.provider}`,
     status: targetStatus,
     confidence: params.quarantineEnabled ? 0.85 : 1,
+    ...(embeddings ? { embedding: embeddings[index] } : {}),
   }));
 
   if (rows.length === 0) return { added: 0, skipped, status: targetStatus };
