@@ -5,7 +5,7 @@
     "ops_cli": 333,
     "tower_tools": 215
   },
-  "generatedAt": "2026-12-29T16:37:46Z",
+  "generatedAt": "2026-12-29T17:02:08Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -1659,14 +1659,15 @@
       "flags": [
         "--check",
         "--list",
-        "--baseline"
+        "--baseline",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/guard_inventory.py",
       "purpose": "guard_inventory.py — no guard may exist without a caller.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -2453,14 +2454,15 @@
       "flags": [
         "--repo",
         "--report",
-        "--run-url"
+        "--run-url",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/nightly_red_issue.py",
       "purpose": "Keep ONE tracking issue in sync with the nightly full-suite ratchet (#2094 follow-up).",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -2961,14 +2963,15 @@
     {
       "flags": [
         "--manifest",
-        "--check"
+        "--check",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/public_surface_guard.py",
       "purpose": "Public surface guard — enforces Universal Invariant 2 (Boundary).",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],
@@ -3102,19 +3105,20 @@
       "manual": null,
       "path": "ops/ci/rate_limit_endpoint_checker.py",
       "purpose": "rate_limit_endpoint_checker.py",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
         "--self-test",
-        "--check-required-names"
+        "--check-required-names",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/readiness_contract.py",
       "purpose": "Readiness contract guard — verifies readiness probe and schema requirements.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -3293,14 +3297,15 @@
     },
     {
       "flags": [
-        "--fail-on-findings"
+        "--fail-on-findings",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/rls_rbac_auditor.py",
       "purpose": "rls_rbac_auditor.py",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],
@@ -3513,14 +3518,15 @@
     {
       "flags": [
         "--check",
-        "--rls"
+        "--rls",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/schema_contract.py",
       "purpose": "Schema contract guard — verifies required tables have corresponding migrations.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -3576,14 +3582,15 @@
       "flags": [
         "--check",
         "--strict",
-        "--self-test"
+        "--self-test",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/secret_hygiene_guard.py",
       "purpose": "Secret hygiene guard (Phase 6) - report-only by default.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],
@@ -3662,14 +3669,15 @@
     {
       "flags": [
         "--base-ref",
-        "--files"
+        "--files",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/semgrep_guard.py",
       "purpose": "বাংলা: local invariant rules-এর shared fail-closed changed-file scanner; নতুন workflow নয়।",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -3748,14 +3756,15 @@
     },
     {
       "flags": [
-        "--check"
+        "--check",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/silent_failure_guard.py",
       "purpose": "Silent failure guard — blocks suppression of critical failures.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],
@@ -3785,14 +3794,15 @@
         "--pr-number",
         "--is-pr",
         "--queue-eligible",
-        "--head-sha"
+        "--head-sha",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/sle_ledger.py",
       "purpose": "SLE (Standard Linux Equivalent) ledger/receipt for GitHub Actions jobs.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -4019,14 +4029,15 @@
     },
     {
       "flags": [
-        "--check"
+        "--check",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/timeout_policy_guard.py",
       "purpose": "Timeout policy guard — enforces explicit timeout on network calls.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -4081,14 +4092,15 @@
         "--tracker",
         "--issues",
         "--label",
-        "--dry-run"
+        "--dry-run",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/tracker_freshness.py",
       "purpose": "ops/ci/tracker_freshness.py — Stale tracker/issue freshness bot (Audit A2).",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -4128,14 +4140,15 @@
     },
     {
       "flags": [
-        "--exceptions"
+        "--exceptions",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/validate_constitution_governance.py",
       "purpose": "Validate constitutional governance metadata without contacting production.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],
@@ -4270,7 +4283,7 @@
       "manual": null,
       "path": "ops/ci/webhook_signature_checker.py",
       "purpose": "webhook_signature_checker.py",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [

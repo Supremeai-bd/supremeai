@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import ast
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -131,17 +132,23 @@ def main() -> int:
             "triaging findings (many are heuristic / cross-migration false positives)."
         ),
     )
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = parser.parse_args()
+    dest = sys.stderr if args.json else sys.stdout
+    def _emit(payload: dict) -> None:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
 
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-    print("Auditing Row-Level Security (RLS) and Role-Based Access Control (RBAC) (Traps #9, #10, #35, #47, #49)...")
+    print("Auditing Row-Level Security (RLS) and Role-Based Access Control (RBAC) (Traps #9, #10, #35, #47, #49)...", file=dest)
     print(
         "NOTE: this is a STATIC, ADVISORY signal. It scans migration source and route "
         "source for RLS/RBAC declarations; it does NOT verify effective permissions of "
         "the four verbs, nor run a live user-A vs user-B isolation test. Findings are "
-        "not, by themselves, a security acceptance verdict."
+        "not, by themselves, a security acceptance verdict.",
+        file=dest,
     )
     sql_issues = audit_sql_migrations()
     rbac_issues = audit_rbac_in_routes()
@@ -150,15 +157,20 @@ def main() -> int:
 
     if all_issues:
         for issue in all_issues:
-            print(f"[WARN] {issue}")
-        print(f"\nTotal RLS/RBAC findings: {len(all_issues)}")
+            print(f"[WARN] {issue}", file=dest)
+        print(f"\nTotal RLS/RBAC findings: {len(all_issues)}", file=dest)
         print(
             "RESULT: ADVISORY findings present. This script does NOT fail the build "
-            "unless --fail-on-findings is set (recommended only after triage)."
+            "unless --fail-on-findings is set (recommended only after triage).",
+            file=dest,
         )
+        _emit({"ok": False, "sql_findings": sql_issues, "rbac_findings": rbac_issues,
+               "total": len(all_issues), "fail_on_findings": args.fail_on_findings})
         return 1 if args.fail_on_findings else 0
 
-    print("[PASS] All database tables enforce RLS and sensitive routes enforce RBAC.")
+    print("[PASS] All database tables enforce RLS and sensitive routes enforce RBAC.", file=dest)
+    _emit({"ok": True, "sql_findings": [], "rbac_findings": [], "total": 0,
+           "fail_on_findings": args.fail_on_findings})
     return 0
 
 

@@ -57,7 +57,12 @@ def main() -> int:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--base-ref")
     group.add_argument("--files", nargs="+")
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = parser.parse_args()
+    dest = sys.stderr if args.json else sys.stdout
+    def _emit(payload: dict) -> None:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
     files = args.files
     if args.base_ref:
         # বাংলা: Actions payload argv/env-তে; unknown base-এ fallback করে scan বাদ নয়।
@@ -71,12 +76,17 @@ def main() -> int:
             files = [str(ROOT / f) for f in diff.stdout.split("\0") if f]
         except (OSError, subprocess.SubprocessError):
             print("Semgrep base comparison unavailable; verification incomplete", file=sys.stderr)
+            _emit({"ok": False, "reason": "base comparison unavailable",
+                   "files_scanned": 0, "errors": []})
             return 1
     errors = scan(files)
     for error in errors:
         print(error, file=sys.stderr)
     if not errors:
-        print("Semgrep changed-Python-file check completed (no Python changes is a no-op).")
+        print("Semgrep changed-Python-file check completed (no Python changes is a no-op).", file=dest)
+    _emit({"ok": not errors,
+           "files_scanned": len([f for f in (files or []) if str(f).endswith(".py")]),
+           "errors": errors})
     return int(bool(errors))
 
 

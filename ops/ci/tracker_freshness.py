@@ -167,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--label", default="needs-verification", help="যে লেবেল লাগানো হবে (repo-তে আগে থেকে আছে; `stale` নেই)")
     parser.add_argument("--dry-run", action="store_true", help="কোনো write নয় — শুধু রিপোর্ট")
+    parser.add_argument("--json", action="store_true",
+                    help="uniform agent contract (output is always JSON)")
     args = parser.parse_args(argv)
 
     if hasattr(sys.stdout, "reconfigure"):

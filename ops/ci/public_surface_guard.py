@@ -9,6 +9,7 @@ Enforces:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -48,7 +49,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Public surface boundary guard")
     parser.add_argument("--manifest", type=str, default="", help="Path to public surface manifest allowlist")
     parser.add_argument("--check", action="store_true", help="Perform surface check")
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = parser.parse_args()
+    dest = sys.stderr if args.json else sys.stdout
+    def _emit(payload: dict) -> None:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
 
     manifest_allowlist = set()
     if args.manifest:
@@ -79,12 +85,14 @@ def main() -> int:
             errors.append(f"Unexpected python script in repo root: '{item.name}'")
 
     if errors:
-        print(f"[FAIL] public_surface_guard found {len(errors)} violation(s):")
+        print(f"[FAIL] public_surface_guard found {len(errors)} violation(s):", file=dest)
         for err in errors:
-            print(f"  - {err}")
+            print(f"  - {err}", file=dest)
+        _emit({"ok": False, "errors": errors})
         return 1
 
-    print("[PASS] public_surface_guard: PASS")
+    print("[PASS] public_surface_guard: PASS", file=dest)
+    _emit({"ok": True, "errors": []})
     return 0
 
 

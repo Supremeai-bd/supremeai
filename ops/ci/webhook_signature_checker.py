@@ -14,6 +14,7 @@ Scans for:
 from __future__ import annotations
 
 import ast
+import json
 import sys
 from pathlib import Path
 
@@ -113,21 +114,29 @@ def scan_backend_webhooks() -> list[str]:
     return all_issues
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    as_json = "--json" in raw
+    dest = sys.stderr if as_json else sys.stdout
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-    print("Auditing Webhook HMAC/Signature Verification (Trap #86)...")
+    print("Auditing Webhook HMAC/Signature Verification (Trap #86)...", file=dest)
     issues = scan_backend_webhooks()
 
     if issues:
         for issue in issues:
-            print(f"[WARN] {issue}")
-        print(f"\nTotal potential webhook signature gaps detected: {len(issues)}")
+            print(f"[WARN] {issue}", file=dest)
+        print(f"\nTotal potential webhook signature gaps detected: {len(issues)}", file=dest)
         # Non-blocking audit mode
+        if as_json:
+            print(json.dumps({"ok": False, "issues": issues, "count": len(issues)},
+                             ensure_ascii=False, indent=2))
         return 0
 
-    print("[PASS] All detected webhook endpoints implement HMAC signature verification.")
+    print("[PASS] All detected webhook endpoints implement HMAC signature verification.", file=dest)
+    if as_json:
+        print(json.dumps({"ok": True, "issues": [], "count": 0}, ensure_ascii=False, indent=2))
     return 0
 
 
