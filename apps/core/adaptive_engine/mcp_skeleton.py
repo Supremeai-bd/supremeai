@@ -132,7 +132,7 @@ class MCPSkeleton:
             return {"ok": False, "error": "operation_not_implemented", "operation": operation}
         try:
             result = await handler(args)
-        except Exception as exc:  # noqa: BLE001 — MCP must never crash a caller
+        except Exception as exc:
             return {"ok": False, "error": "handler_error", "detail": str(exc)}
         return {"ok": True, "operation": operation, "category": category, "result": result}
 
