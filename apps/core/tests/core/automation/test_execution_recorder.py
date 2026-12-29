@@ -10,7 +10,6 @@ from contextlib import asynccontextmanager
 from unittest.mock import patch
 
 import pytest
-
 from core.automation.execution_recorder import ExecutionRecorder
 from core.orchestration.conversation_orchestrator import ExecutionRecord
 
