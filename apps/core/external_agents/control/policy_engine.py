@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -49,7 +48,9 @@ ComplianceCheck = Callable[[ExternalAgentWorkOrder, ExecutionMode], tuple[bool, 
 # This module spelled the verdicts ALLOWED / POLICY_BLOCKED / HITL_REQUIRED.
 # Those names are enum aliases on the canonical enum, so call sites are
 # unchanged while the vocabulary becomes one.
-from core.contracts.canonical import PolicyDecision  # noqa: F401
+from core.contracts.canonical import PolicyDecision
+
+
 class PolicyVerdict(BaseModel):
     decision: PolicyDecision
     provider: str
