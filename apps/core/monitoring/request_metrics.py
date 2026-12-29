@@ -31,13 +31,12 @@ from collections import defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from enum import Enum
 from functools import wraps
 from typing import Any
 
 # Logging is now unified via Loguru InterceptHandler in core.logging_config
 # বাংলা মন্তব্য: সব alert-এর severity একই canonical contract থেকে আসে।
-from core.contracts.canonical import AlertSeverity  # noqa: F401
+from core.contracts.canonical import AlertSeverity
 from core.monitoring.logging_config import logger
 
 
