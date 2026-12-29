@@ -16,11 +16,9 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
-
-from api.deps import get_current_user_token
+# বাংলা (2026-12-09 reuse): refine-করা skill templates/guardsও research
+# prompt-এ যায় — shared builder, task-matched ("deep_research"), fail-honest।
+from core.learning.skill_template_writer import render_learned_knowledge_block
 from core.monitoring.logging_config import logger
 
 # বাংলা মন্তব্য (owner 2026-11-29): সততা-কারিকুলাম (JSON SSOT) synthesis/report
@@ -28,10 +26,11 @@ from core.monitoring.logging_config import logger
 # বাস্তবে পড়া হয়। লোড fail-loud: ভাঙা কারিকুলাম থাকলে চুপচাপ ভান নয়।
 from core.services.honesty.curriculum import load_curriculum, prompt_block
 from core.services.knowledge.recall import recall_insights, render_insights
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
 
-# বাংলা (2026-12-09 reuse): refine-করা skill templates/guardsও research
-# prompt-এ যায় — shared builder, task-matched ("deep_research"), fail-honest।
-from core.learning.skill_template_writer import render_learned_knowledge_block
+from api.deps import get_current_user_token
 
 _HONESTY = load_curriculum()
 
