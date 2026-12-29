@@ -478,7 +478,7 @@ asyncio.run(_supreme_test_run())
             # 1. Multi-factor Evidence-Backed Fitness Evaluation
             from core.evolution.artifact_integrity import ArtifactIntegrityGate, canonical_artifact_hash
             from core.evolution.benchmark_runner import get_benchmark_runner
-            from core.evolution.change_proposal import ChangeType, ProposalState, get_change_manager
+            from core.evolution.change_proposal import ChangeType, ChangeProposalState, get_change_manager
             from core.evolution.fitness_evaluator import get_fitness_evaluator
 
             elapsed_ms = (time.time() - start_time) * 1000.0
@@ -530,7 +530,7 @@ asyncio.run(_supreme_test_run())
                 benchmarker_cb=_skill_benchmark,
             )
 
-            if not promoted or proposal.state != ProposalState.PROMOTED:
+            if not promoted or proposal.state != ChangeProposalState.PROMOTED:
                 raise RuntimeError(
                     f"Governance Gate Blocked Skill Deployment: {proposal.rejection_reason or 'Governance check failed'}"
                 )
