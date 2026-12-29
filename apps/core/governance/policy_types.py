@@ -22,7 +22,9 @@ class PolicyAction(StrEnum):
 
 
 # Scopes a policy by WHAT it governs — the canonical axis.
-from core.contracts.canonical import PolicyScope  # noqa: F401
+from core.contracts.canonical import PolicyScope
+
+
 @dataclass(frozen=True)
 class PolicyRule:
     """A single policy rule — condition + action + scope."""
