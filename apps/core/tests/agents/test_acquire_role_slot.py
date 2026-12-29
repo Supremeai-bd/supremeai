@@ -4,14 +4,12 @@ import json
 import sys
 from pathlib import Path
 
-import pytest
-
 _TARGET_MODULE = Path(__file__).resolve().parents[4] / "ops" / "agents" / "acquire_role_slot.py"
 # বাংলা মন্তব্য: ফাইল সরে গেলে opaque ImportError-এর বদলে স্পষ্ট assertion বার্তা পাওয়া যাবে।
 assert _TARGET_MODULE.is_file(), f"Expected acquire_role_slot.py not found: {_TARGET_MODULE}"
 sys.path.insert(0, str(_TARGET_MODULE.parent))
 
-import acquire_role_slot as ars  # noqa: E402  # type: ignore[import-not-found]
+import acquire_role_slot as ars  # type: ignore[import-not-found]
 
 
 class _FakeRunResult:
@@ -37,7 +35,7 @@ class TestFindNextUnclaimedIssue:
             {"number": 5, "title": "has pr", "body": "", "labels": [{"name": "has-pr"}], "createdAt": "2026-01-05"},
         ]
 
-        fake_run = lambda *a, **kw: make_result(json.dumps(issues))  # noqa: E731
+        fake_run = lambda *a, **kw: make_result(json.dumps(issues))
 
         monkeypatch.setattr(ars.subprocess, "run", fake_run)
         result = ars.find_next_unclaimed_issue()
