@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import json
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
@@ -56,57 +57,75 @@ def tracked_docs_md() -> list[str]:
     return sorted(p for p in tracked if p.endswith(".md"))
 
 
-def read_baseline() -> set[str]:
+def read_baseline(as_json: bool = False) -> set[str]:
     if not BASELINE_PATH.exists():
-        print(f"::error::baseline missing: {BASELINE_PATH.relative_to(REPO_ROOT)} — approved PR-এ `--regen` চালাও")
+        print(f"::error::baseline missing: {BASELINE_PATH.relative_to(REPO_ROOT)} — approved PR-এ `--regen` চালাও",
+              file=sys.stderr if as_json else sys.stdout)
+        if as_json:
+            print(json.dumps({"ok": False, "reason": "baseline missing",
+                              "baseline": BASELINE_PATH.relative_to(REPO_ROOT).as_posix()},
+                             ensure_ascii=False, indent=2))
         sys.exit(2)
     return {l.strip() for l in BASELINE_PATH.read_text(encoding="utf-8").splitlines() if l.strip()}
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--list", action="store_true", help="offenders দেখাও, exit 0")
     ap.add_argument("--regen", action="store_true", help="baseline হালনাগাদ (approved PR-এই)")
-    args = ap.parse_args()
+    ap.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
+    args = ap.parse_args(argv)
+    dest = sys.stderr if args.json else sys.stdout
+
+    def _emit(payload: dict) -> None:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
 
     patterns = load_patterns()
     if not patterns:
-        print("::error::docs_garbage_policy.allowed_patterns খালি — rules.yml যাচাই করো")
+        print("::error::docs_garbage_policy.allowed_patterns খালি — rules.yml যাচাই করো", file=dest)
+        _emit({"ok": False, "reason": "allowed_patterns empty"})
         return 2
 
     offenders_now = [p for p in tracked_docs_md() if not matches_any(p, patterns)]
 
     if args.regen:
-        baseline = read_baseline() if BASELINE_PATH.exists() else set()
+        baseline = read_baseline(as_json=args.json) if BASELINE_PATH.exists() else set()
         BASELINE_PATH.parent.mkdir(parents=True, exist_ok=True)
         BASELINE_PATH.write_text("\n".join(offenders_now) + ("\n" if offenders_now else ""), encoding="utf-8")
         removed, added = baseline - set(offenders_now), set(offenders_now) - baseline
-        print(f"[REGEN] baseline হালনাগাদ: {len(offenders_now)} entry | removed={sorted(removed)} added={sorted(added)}")
-        print("# বাংলা মন্তব্য: regen commit-টি অবশ্যই approved PR-এ যাবে — diff review ছাড়া baseline বদলানো বাইপাস-পথ।")
+        print(f"[REGEN] baseline হালনাগাদ: {len(offenders_now)} entry | removed={sorted(removed)} added={sorted(added)}", file=dest)
+        print("# বাংলা মন্তব্য: regen commit-টি অবশ্যই approved PR-এ যাবে — diff review ছাড়া baseline বদলানো বাইপাস-পথ।", file=dest)
+        _emit({"regenerated": True, "entries": len(offenders_now),
+               "removed": sorted(removed), "added": sorted(added)})
         return 0
 
-    baseline = read_baseline()
+    baseline = read_baseline(as_json=args.json)
 
     new_offenders = sorted(set(offenders_now) - baseline)
     stale = sorted(baseline - set(offenders_now))
 
     if args.list:
-        print(f"non-allowlisted docs/*.md (tree): {len(offenders_now)}")
+        print(f"non-allowlisted docs/*.md (tree): {len(offenders_now)}", file=dest)
         for p in offenders_now:
-            print(" -", p)
+            print(" -", p, file=dest)
+        _emit({"ok": True, "mode": "list", "offenders": offenders_now, "count": len(offenders_now)})
         return 0
 
     for p in stale:
-        print(f"::notice::stale baseline entry (ফাইল আর নেই — regen-এ বাদ যাবে): {p}")
+        print(f"::notice::stale baseline entry (ফাইল আর নেই — regen-এ বাদ যাবে): {p}", file=dest)
 
     if new_offenders:
-        print(f"::error::Docs Garbage Tree Sweep: {len(new_offenders)}টি নতুন non-allowlisted docs/*.md (main-এ সরাসরি push-এর সন্দেহ) —")
+        print(f"::error::Docs Garbage Tree Sweep: {len(new_offenders)}টি নতুন non-allowlisted docs/*.md (main-এ সরাসরি push-এর সন্দেহ) —", file=dest)
         for p in new_offenders:
-            print(f"   - {p}")
-        print("# বাংলা: ফাইলটি docs/archive/ সরাও, অথবা rules.yml allowlist-এ (approved PR-এ) যোগ করো, অথবা liability-audit-এ সিদ্ধান্ত নাও।")
+            print(f"   - {p}", file=dest)
+        print("# বাংলা: ফাইলটি docs/archive/ সরাও, অথবা rules.yml allowlist-এ (approved PR-এ) যোগ করো, অথবা liability-audit-এ সিদ্ধান্ত নাও।", file=dest)
+        _emit({"ok": False, "grandfathered": len(offenders_now),
+               "new_offenders": new_offenders, "stale": stale})
         return 2
 
-    print(f"[PASSED] Docs Garbage Tree Sweep: {len(offenders_now)} grandfathered, 0 new non-allowlisted docs/*.md")
+    print(f"[PASSED] Docs Garbage Tree Sweep: {len(offenders_now)} grandfathered, 0 new non-allowlisted docs/*.md", file=dest)
+    _emit({"ok": True, "grandfathered": len(offenders_now), "new_offenders": [], "stale": stale})
     return 0
 
 
