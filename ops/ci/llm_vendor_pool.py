@@ -45,8 +45,11 @@ EXTRA_FAMILIES: dict[str, tuple[str, tuple[str, ...], tuple[str, ...], str]] = {
                   ("EVALUATOR_SAMBANOVA_MODEL", "SAMBANOVA_MODEL"), "Meta-Llama-3.3-70B-Instruct"),
     "nvidia": ("https://integrate.api.nvidia.com/v1", ("NVIDIA_API_KEY", "NVIDIA_API_KEYS"),
                ("EVALUATOR_NVIDIA_MODEL", "NVIDIA_MODEL"), "meta/llama-3.3-70b-instruct"),
-    "cohere": ("https://api.cohere.ai/compatibility/v1", ("COHERE_API_KEY", "COHERE_API_KEYS"),
-               ("EVALUATOR_COHERE_MODEL", "COHERE_FREE_MODEL"), "command-r-08-2024"),
+    # বাংলা (decontamination, 2026-12-29): cohere lane সরানো — Brain Refresh run#7/#8
+    # dataset-এ cohere/command-r-08-2024 pure row 67/67-ই REVIEW (discriminative signal
+    # শূন্য), আর 2-voter panel-এ tie-break strictest জেতে বলে cohere-এর constant-REVIEW
+    # panel রায়কে REVIEW-তে টানত (#2988/#3023 — দুটোই পরে merged)। ফিরিয়ে আনতে এই entry
+    # পুনঃযোগ করুন; catalog-সূত্রের cohere model-ও PANEL_EXCLUDED_VENDORS দিয়ে বাদ।
     "huggingface": ("https://router.huggingface.co/v1",
                     ("HF_API_KEY", "HF_API_KEYS", "HF_TOKEN", "HUGGINGFACE_TOKEN", "HUGGINGFACE_API_KEY"),
                     ("EVALUATOR_HF_MODEL",), "meta-llama/Llama-3.3-70B-Instruct"),
@@ -61,6 +64,8 @@ def base_url(family: str) -> str:
 
 
 EXCLUDED = {"auto", "default", "kilo-auto/free", "kilo-auto/efficient", "openrouter/free"}
+# বাংলা: panel থেকে বাদ দেওয়া vendor — zero-signal voter (উপরে cohere কারণসহ)।
+PANEL_EXCLUDED_VENDORS = {"cohere"}
 SMALL_OR_SPECIAL = re.compile(r"(?:^|[-_/:.])(?:(?:\d|1\d)(?:\.\d+)?b)(?:$|[-_:.])|vision|-vl|embed|guard|tts|audio|image")
 KEYS_PER_MODEL = 2  # বাংলা: catalog model প্রতি সর্বোচ্চ key — pool অযথা ফোলে না
 
@@ -120,6 +125,8 @@ def free_models(document: Any, limit: int = 6) -> list[str]:
         if context and context < 32000:
             continue
         vendor = vendor_of({"model": model})
+        if vendor in PANEL_EXCLUDED_VENDORS:
+            continue
         if vendor not in picked or (context, model) > picked[vendor]:
             picked[vendor] = (context, model)
     return [model for _, model in sorted(picked.values(), reverse=True)][:limit]

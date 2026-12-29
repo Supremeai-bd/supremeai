@@ -33,8 +33,25 @@ def fetch_shadow_rows(limit: int = 1000) -> list[dict[str, Any]]:
     return rows if isinstance(rows, list) else []
 
 
+CONF_BINS = ((0, 55), (55, 70), (70, 85), (85, 101))
+
+
+def _conf_bin(confidence: Any) -> str | None:
+    if not isinstance(confidence, (int, float)):
+        return None
+    for lo, hi in CONF_BINS:
+        if lo <= confidence < hi:
+            return f"{lo}-{hi - 1}"
+    return None
+
+
 def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Pure aggregation — প্রতি model_version + overall agreement।"""
+    """Pure aggregation — প্রতি model_version + overall agreement।
+
+    বাংলা (v13): clear-precision (tier=clear হলে panel সত্যিই MERGE বলত কিনা —
+    panel-skip সিদ্ধান্তের আসল মেট্রিক) + confidence-bin calibration (bin-wise
+    agree rate; confidence বিশ্বাসযোগ্য কিনা দেখায়) যোগ।
+    """
     by_model: dict[str, dict[str, Any]] = {}
     disagreements: list[dict[str, Any]] = []
     for row in rows:
@@ -42,6 +59,8 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         bucket = by_model.setdefault(version, {
             "n": 0, "labeled": 0, "agree": 0, "abstain": 0,
             "tier_counts": {}, "brain_counts": {}, "panel_counts": {},
+            "clear_labeled": 0, "clear_agree": 0,
+            "conf_bins": {f"{lo}-{hi - 1}": {"n": 0, "agree": 0} for lo, hi in CONF_BINS},
         })
         bucket["n"] += 1
         if row.get("brain_abstain"):
@@ -54,6 +73,15 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if panel_rec:
             bucket["labeled"] += 1
             bucket["panel_counts"][panel_rec] = bucket["panel_counts"].get(panel_rec, 0) + 1
+            if tier == "clear":
+                bucket["clear_labeled"] += 1
+                if panel_rec == "MERGE":
+                    bucket["clear_agree"] += 1
+            bin_name = _conf_bin(row.get("brain_confidence"))
+            if bin_name is not None:
+                bucket["conf_bins"][bin_name]["n"] += 1
+                if row.get("agree"):
+                    bucket["conf_bins"][bin_name]["agree"] += 1
             if row.get("agree"):
                 bucket["agree"] += 1
             elif row.get("agree") is False and len(disagreements) < 10:
@@ -64,6 +92,13 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         labeled = bucket["labeled"]
         bucket["agreement_rate"] = round(bucket["agree"] / labeled, 4) if labeled else None
         bucket["abstain_rate"] = round(bucket["abstain"] / bucket["n"], 4) if bucket["n"] else None
+        bucket["clear_precision"] = (round(bucket["clear_agree"] / bucket["clear_labeled"], 4)
+                                     if bucket["clear_labeled"] else None)
+        bucket["calibration_bins"] = [
+            {"range": name, "n_labeled": b["n"],
+             "agree_rate": round(b["agree"] / b["n"], 4) if b["n"] else None}
+            for name, b in bucket.pop("conf_bins").items()
+        ]
     total_labeled = sum(b["labeled"] for b in by_model.values())
     total_agree = sum(b["agree"] for b in by_model.values())
     return {
