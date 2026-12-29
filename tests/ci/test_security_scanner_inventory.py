@@ -113,7 +113,7 @@ def test_reverse_ratchet_keyword_workflows_match_pins():
     wf_files = sorted(p for p in WF.glob("*.yml"))
     for keyword, expected in PINNED_KEYWORD_WORKFLOWS.items():
         actual = tuple(
-            str(p.relative_to(ROOT)) for p in wf_files if keyword in p.read_text(
+            p.relative_to(ROOT).as_posix() for p in wf_files if keyword in p.read_text(
                 encoding="utf-8", errors="ignore"
             ).lower()
         )
@@ -140,7 +140,7 @@ def test_gitleaks_gap_is_pinned_honestly():
     """
     assert (ROOT / ".gitleaks.toml").is_file()
     mentioning = [
-        str(p.relative_to(ROOT))
+        p.relative_to(ROOT).as_posix()
         for p in WF.glob("*.yml")
         if "gitleaks" in p.read_text(encoding="utf-8", errors="ignore").lower()
     ]
