@@ -25,7 +25,7 @@ def _serve(cached_every: int):
     seen: list[dict] = []
 
     class Handler(BaseHTTPRequestHandler):
-        def do_POST(self):  # noqa: N802 - http.server API
+        def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             seen.append({"session": self.headers.get("X-Session-ID"), "prompt": body["prompt"]})
             cached = cached_every > 0 and len(seen) % cached_every == 0
@@ -105,10 +105,10 @@ def test_session_override_is_respected():
 # The backend only accepts its OWN tokens (iss=supremeai, aud=supremeai-api), so the
 # eval logs in through POST {endpoint origin}/api/v1/auths/signin (Studio sign-in; plain-str
 # email, so the eval user's .local address is accepted) — never Supabase directly.
-import importlib.util  # noqa: E402
-import urllib.error  # noqa: E402
+import importlib.util
+import urllib.error
 
-import pytest  # noqa: E402
+import pytest
 
 _SPEC = importlib.util.spec_from_file_location("golden_run_eval", RUN_EVAL)
 run_eval = importlib.util.module_from_spec(_SPEC)
@@ -132,7 +132,7 @@ def _serve_auth_and_chat(
     login_statuses = list(auth_statuses or [])
 
     class Handler(BaseHTTPRequestHandler):
-        def do_POST(self):  # noqa: N802 - http.server API
+        def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             log.append(
                 {
@@ -406,7 +406,7 @@ def test_fallback_answers_are_flagged_in_report_and_annotations():
     apology = "দুঃখিত, এই মুহূর্তে আপনার প্রশ্নের উত্তর দিতে পারছি না।"
 
     class Handler(BaseHTTPRequestHandler):
-        def do_POST(self):  # noqa: N802
+        def do_POST(self):
             self.rfile.read(int(self.headers["Content-Length"]))
             data = json.dumps({"success": False, "response": apology, "cached": False}).encode()
             self.send_response(200)
