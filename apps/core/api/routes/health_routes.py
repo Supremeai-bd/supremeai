@@ -18,7 +18,6 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from enum import StrEnum
 from typing import Any
 
 from fastapi import APIRouter, Response
@@ -32,7 +31,9 @@ router = APIRouter(tags=["health"])
 # already identical to the canonical one, so it is now the SAME object —
 # which is what makes two probes unable to disagree about one service
 # (the false-green in #1032 came from reading two different vocabularies).
-from core.contracts.canonical_status import HealthStatus  # noqa: F401
+from core.contracts.canonical_status import HealthStatus
+
+
 @dataclass
 class HealthCheck:
     """Individual health check registration."""
@@ -300,7 +301,7 @@ async def readiness_probe(response: Response) -> dict[str, Any]:
     try:
         schema_reason = await asyncio.to_thread(production_schema_incompatible)
         schema_status = await asyncio.to_thread(check_schema_status)
-    except Exception as exc:  # noqa: BLE001 — probe must never crash readiness
+    except Exception as exc:
         logger.warning(f"schema gate probe error (treated as unknown): {exc}")
     schema_block = {k: schema_status.get(k) for k in ("checked", "missing", "present", "unknown")}
     if schema_reason and role == "core":
