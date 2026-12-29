@@ -28,10 +28,9 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from core.runs.models import Run
 from core.runs.service import RunService
+from sqlalchemy.ext.asyncio import AsyncSession
 
 #: Evidence source_type values used by the M1 bridges.
 SOURCE_MISSION = "mission"
