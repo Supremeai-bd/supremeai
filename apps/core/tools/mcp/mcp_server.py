@@ -44,8 +44,7 @@ def _check_policy(name: str) -> dict[str, Any] | None:
     }
 
 
-async def handle_list_tools() -> list[types.Tool]:
-    """বাংলা মন্তব্য: এআই এজেন্টের কাছে এভেইলেবল গ্রাফ টুলসগুলোর তালিকা প্রকাশ করবে।"""
+def _skill_path_tools() -> list[types.Tool]:
     return [
         types.Tool(
             name="get_skill_dependencies",
@@ -73,6 +72,11 @@ async def handle_list_tools() -> list[types.Tool]:
                 "required": ["start_skill", "end_skill"],
             },
         ),
+    ]
+
+
+def _render_deploy_tools() -> list[types.Tool]:
+    return [
         types.Tool(
             name="get_render_deploy_preflight",
             description="Returns capability-aware preflight overview, limits, and deployment authorization across Render roles.",
@@ -112,6 +116,11 @@ async def handle_list_tools() -> list[types.Tool]:
                 "required": ["account_role"],
             },
         ),
+    ]
+
+
+def _mesh_tools() -> list[types.Tool]:
+    return [
         # ── MESH-6 (#926): Tower task-queue tools (platform-level) ──
         types.Tool(
             name="mesh_dispatch_task",
@@ -166,6 +175,11 @@ async def handle_list_tools() -> list[types.Tool]:
                 "required": ["task_id"],
             },
         ),
+    ]
+
+
+def _agent_messaging_tools() -> list[types.Tool]:
+    return [
         # ── MCP Tower gap-3 (#927): Agent mailbox tools (platform-level) ──
         types.Tool(
             name="agent_send",
@@ -246,6 +260,11 @@ async def handle_list_tools() -> list[types.Tool]:
                 "required": ["message_id", "agent_id"],
             },
         ),
+    ]
+
+
+def _topic_tools() -> list[types.Tool]:
+    return [
         types.Tool(
             name="topic_subscribe",
             description="MCP gap-3: Subscribe an agent to pub/sub topics so topic broadcasts appear in agent_inbox.",
@@ -266,6 +285,11 @@ async def handle_list_tools() -> list[types.Tool]:
                 "required": ["agent_id", "topics"],
             },
         ),
+    ]
+
+
+def _audit_tools() -> list[types.Tool]:
+    return [
         # ── MCP Tower gap-4 (issue #928): per-agent verified audit tools ──
         types.Tool(
             name="audit_query",
@@ -308,6 +332,18 @@ async def handle_list_tools() -> list[types.Tool]:
     ]
 
 
+async def handle_list_tools() -> list[types.Tool]:
+    """বাংলা মন্তব্য: এআই এজেন্টের কাছে এভেইলেবল গ্রাফ টুলসগুলোর তালিকা প্রকাশ করবে।"""
+    return [
+        *_skill_path_tools(),
+        *_render_deploy_tools(),
+        *_mesh_tools(),
+        *_agent_messaging_tools(),
+        *_topic_tools(),
+        *_audit_tools(),
+    ]
+
+
 async def _audit_chain_append(
     *,
     tenant_id: str,
@@ -346,8 +382,8 @@ async def _audit_chain_append(
         )
 
 
-async def handle_call_tool(name: str, arguments: dict | None) -> list[types.TextContent]:
-    """বাংলা মন্তব্য: এআই এজেন্টের রিকোয়েস্ট অনুযায়ী নির্দিষ্ট গ্রাফ কোয়েরি এক্সিকিউট করে কনটেক্সট রিটার্ন করবে।"""
+async def _screen_tool_call(name: str, arguments: Any):
+    """Tool-call prologue: attribution inputs + policy screen (extracted)."""
     if not arguments:
         arguments = {}
 
@@ -360,7 +396,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
     # tenant contract মানে (tenant isolation issue #927-এর acceptance criteria)।
     _MESH_PLATFORM_TOOLS = ("mesh_dispatch_task", "mesh_task_status", "mesh_release_task")
     if name not in _MESH_PLATFORM_TOOLS and (not tenant_id or tenant_id == "default"):
-        return [types.TextContent(type="text", text=json.dumps({"error": "tenant_id is required"}))]
+        return ( [types.TextContent(type="text", text=json.dumps({"error": "tenant_id is required"}))], None)
 
     # ── MCP Tower gap-4 (#928): per-agent audit context + args fingerprint ──
     _agent_id = str(arguments.get("agent_id") or "unknown")
@@ -404,221 +440,307 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
             error="policy_blocked",
         )
         logger.warning(f"MCP tool '{name}' blocked by policy: {risk_level}")
-        return [types.TextContent(type="text", text=json.dumps(policy_block, indent=2))]
+        return ( [types.TextContent(type="text", text=json.dumps(policy_block, indent=2))], None)
+
+    return None, (
+        tenant_id,
+        _agent_id,
+        _client_role,
+        _provider,
+        _args_hash,
+        _result_status,
+        decision,
+        risk_level,
+        start_time,
+    )
+
+
+async def _call_render_deploy_preflight(arguments, name: Any, tenant_id: Any):
+    from services.render_account_service import RenderAccountService
+
+    overview = RenderAccountService.get_status_overview()
+    return [types.TextContent(type="text", text=json.dumps(overview, indent=2))]
+
+
+async def _call_render_account_status(arguments, name: Any, tenant_id: Any):
+    from services.render_account_service import RenderAccountService
+
+    role = arguments.get("account_role")
+    from database.supabase_client import db
+
+    states = db.get_render_account_states(role=role)
+    return [types.TextContent(type="text", text=json.dumps(states, indent=2))]
+
+
+async def _call_refresh_render_account_status(arguments, name: Any, tenant_id: Any):
+    from services.render_account_service import RenderAccountService
+
+    role = arguments.get("account_role", "")
+    force = bool(arguments.get("force", False))
+    result = RenderAccountService.refresh_account_status(
+        account_role=role, force=force, manual_by="mcp_tool"
+    )
+    return [types.TextContent(type="text", text=json.dumps(result, indent=2))]
+
+
+async def _call_skill_dependencies(arguments, name: Any, tenant_id: Any):
+    # ডাটাবেস সেশন বা মক ডেটা থেকে কনটেক্সট গ্যাদারিং
+    if graph_service.dry_run:
+        graph_data = {
+            "status": "dry-run",
+            "nodes": ["Python", "FastAPI", "Redis"],
+        }
+    else:
+        async with graph_service.driver.session() as session:
+            result = await session.run("MATCH (n:Skill) RETURN n.name AS name LIMIT 50")
+            records = await result.data()
+            graph_data = {"nodes": [r["name"] for r in records]}
+
+    return [
+        types.TextContent(
+            type="text",
+            text=f"SupremeAI Skills Graph Context:\n{json.dumps(graph_data, indent=2)}",
+        )
+    ]
+
+
+async def _call_optimal_learning_path(arguments, name: Any, tenant_id: Any):
+    start = arguments.get("start_skill")
+    end = arguments.get("end_skill")
+
+    path = await graph_service.get_skill_path(start, end)
+    return [
+        types.TextContent(
+            type="text",
+            text=f"Optimal execution path from {start} to {end}:\n{' -> '.join(path) if path else 'No path found.'}",
+        )
+    ]
+
+
+async def _call_mesh_dispatch_task(arguments, name: Any, tenant_id: Any):
+    # MESH-6 (#926): নতুন task Tower queue-তে জমা দাও।
+    from core.routing.task_router import get_task_router
+
+    _router = await get_task_router()
+    rec = await _router.submit_task(
+        task_type=str(arguments.get("task_type") or "custom"),
+        title=str(arguments.get("title") or ""),
+        payload=arguments.get("payload") or {},
+        required_capabilities=arguments.get("required_capabilities") or [],
+        target_role=arguments.get("target_role"),
+        priority=int(arguments.get("priority", 5)),
+    )
+    return [
+        types.TextContent(
+            type="text",
+            text=json.dumps({"submitted": rec.task_id, "status": rec.status}, indent=2),
+        )
+    ]
+
+
+async def _call_mesh_task_status(arguments, name: Any, tenant_id: Any):
+    # MESH-6 (#926): নির্দিষ্ট task বা পুরো queue-র বর্তমান state।
+    from core.routing.task_router import get_task_router
+
+    _router = await get_task_router()
+    task_id = str(arguments.get("task_id") or "").strip()
+    if task_id:
+        rec = await _router.get_task(task_id)
+        payload_out = rec.model_dump() if rec else {"error": f"task {task_id!r} not found"}
+    else:
+        payload_out = {
+            "stats": await _router.queue_stats(),
+            "tasks": [t.model_dump() for t in await _router.list_tasks()],
+        }
+    return [types.TextContent(type="text", text=json.dumps(payload_out, indent=2))]
+
+
+async def _call_mesh_release_task(arguments, name: Any, tenant_id: Any):
+    # MESH-6 (#926): task cancel/release (operator action)।
+    from core.routing.task_router import get_task_router
+
+    _router = await get_task_router()
+    task_id = str(arguments.get("task_id") or "").strip()
+    rec = await _router.cancel_task(task_id)
+    return [
+        types.TextContent(
+            type="text",
+            text=json.dumps({"released": rec.task_id, "status": rec.status}, indent=2),
+        )
+    ]
+
+
+async def _call_agent_send(arguments, name: Any, tenant_id: Any):
+    # MCP Tower gap-3 (#927): একটি mailbox বার্তা পাঠাও (direct/role/topic)।
+    from core.agents.runtime.agent_mailbox import get_agent_mailbox
+
+    _mailbox = await get_agent_mailbox()
+    msg = await _mailbox.send(
+        from_agent=str(arguments.get("from_agent") or ""),
+        to_agent=str(arguments.get("to_agent") or ""),
+        tenant_id=tenant_id or "default",
+        to_role=arguments.get("to_role"),
+        topic=arguments.get("topic"),
+        body=arguments.get("body") or {},
+        reply_to=arguments.get("reply_to"),
+        ttl_seconds=arguments.get("ttl_seconds"),
+    )
+    return [types.TextContent(type="text", text=json.dumps(msg.model_dump(), indent=2))]
+
+
+async def _call_agent_inbox(arguments, name: Any, tenant_id: Any):
+    # MCP Tower gap-3 (#927): pull-based inbox poll (direct + broadcast)।
+    from core.agents.runtime.agent_mailbox import get_agent_mailbox
+
+    _mailbox = await get_agent_mailbox()
+    messages = await _mailbox.inbox(
+        agent_id=str(arguments.get("agent_id") or ""),
+        tenant_id=tenant_id or "default",
+        role=arguments.get("role"),
+        unread_only=bool(arguments.get("unread_only", False)),
+        limit=int(arguments.get("limit") or 50),
+    )
+    payload_out = {
+        "agent_id": arguments.get("agent_id"),
+        "tenant_id": tenant_id or "default",
+        "count": len(messages),
+        "messages": [m.model_dump() for m in messages],
+    }
+    return [types.TextContent(type="text", text=json.dumps(payload_out, indent=2))]
+
+
+async def _call_agent_ack(arguments, name: Any, tenant_id: Any):
+    # MCP Tower gap-3 (#927): বার্তা ack (idempotent; cross-tenant → error)।
+    from core.agents.runtime.agent_mailbox import get_agent_mailbox
+
+    _mailbox = await get_agent_mailbox()
+    msg = await _mailbox.ack(
+        message_id=str(arguments.get("message_id") or ""),
+        agent_id=str(arguments.get("agent_id") or ""),
+        tenant_id=tenant_id or "default",
+    )
+    return [types.TextContent(type="text", text=json.dumps(msg.model_dump(), indent=2))]
+
+
+async def _call_topic_subscribe(arguments, name: Any, tenant_id: Any):
+    # MCP Tower gap-3 (#927): topic pub/sub subscription (idempotent union)।
+    from core.agents.runtime.agent_mailbox import get_agent_mailbox
+
+    _mailbox = await get_agent_mailbox()
+    topics = await _mailbox.subscribe(
+        agent_id=str(arguments.get("agent_id") or ""),
+        topics=list(arguments.get("topics") or []),
+        tenant_id=tenant_id or "default",
+    )
+    return [
+        types.TextContent(
+            type="text",
+            text=json.dumps(
+                {
+                    "status": "ok",
+                    "agent_id": arguments.get("agent_id"),
+                    "tenant_id": tenant_id or "default",
+                    "topics": topics,
+                },
+                indent=2,
+            ),
+        )
+    ]
+
+
+async def _call_audit_query(arguments, name: Any, tenant_id: Any):
+    # ── MCP Tower gap-4 (#928): per-agent verified audit query ──
+    from datetime import datetime
+
+    since_raw = str(arguments.get("since") or "").strip()
+    since = datetime.fromisoformat(since_raw) if since_raw else None
+    events = await get_audit_chain_store().query(
+        tenant_id,
+        agent_id=str(arguments.get("agent_id") or "") or None,
+        tool=str(arguments.get("tool") or "") or None,
+        since=since,
+        limit=int(arguments.get("limit") or 100),
+    )
+    return [
+        types.TextContent(
+            type="text",
+            text=json.dumps(
+                {"status": "ok", "count": len(events), "events": events}, indent=2
+            ),
+        )
+    ]
+
+
+async def _call_audit_verify(arguments, name: Any, tenant_id: Any):
+    # ── MCP Tower gap-4 (#928): hash-chain integrity + anomaly flags ──
+    report = await get_audit_chain_store().verify(
+        tenant_id,
+        limit=int(arguments.get("limit") or 1000),
+    )
+    report["status"] = "ok" if report["chain_intact"] else "TAMPERED"
+    return [types.TextContent(type="text", text=json.dumps(report, indent=2))]
+
+
+
+async def handle_call_tool(name: str, arguments: dict | None) -> list[types.TextContent]:
+    """বাংলা মন্তব্য: এআই এজেন্টের রিকোয়েস্ট অনুযায়ী নির্দিষ্ট গ্রাফ কোয়েরি এক্সিকিউট করে কনটেক্সট রিটার্ন করবে।"""
+    _early_result, _screen_ctx = await _screen_tool_call(name, arguments)
+    if _early_result is not None:
+        return _early_result
+    (
+        tenant_id,
+        _agent_id,
+        _client_role,
+        _provider,
+        _args_hash,
+        _result_status,
+        decision,
+        risk_level,
+        start_time,
+    ) = _screen_ctx
 
     try:
         if name == "get_render_deploy_preflight":
-            from services.render_account_service import RenderAccountService
-
-            overview = RenderAccountService.get_status_overview()
-            return [types.TextContent(type="text", text=json.dumps(overview, indent=2))]
+            return await _call_render_deploy_preflight(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "get_render_account_status":
-            from services.render_account_service import RenderAccountService
-
-            role = arguments.get("account_role")
-            from database.supabase_client import db
-
-            states = db.get_render_account_states(role=role)
-            return [types.TextContent(type="text", text=json.dumps(states, indent=2))]
+            return await _call_render_account_status(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "refresh_render_account_status":
-            from services.render_account_service import RenderAccountService
-
-            role = arguments.get("account_role", "")
-            force = bool(arguments.get("force", False))
-            result = RenderAccountService.refresh_account_status(
-                account_role=role, force=force, manual_by="mcp_tool"
-            )
-            return [types.TextContent(type="text", text=json.dumps(result, indent=2))]
+            return await _call_refresh_render_account_status(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "get_skill_dependencies":
-            # ডাটাবেস সেশন বা মক ডেটা থেকে কনটেক্সট গ্যাদারিং
-            if graph_service.dry_run:
-                graph_data = {
-                    "status": "dry-run",
-                    "nodes": ["Python", "FastAPI", "Redis"],
-                }
-            else:
-                async with graph_service.driver.session() as session:
-                    result = await session.run("MATCH (n:Skill) RETURN n.name AS name LIMIT 50")
-                    records = await result.data()
-                    graph_data = {"nodes": [r["name"] for r in records]}
-
-            return [
-                types.TextContent(
-                    type="text",
-                    text=f"SupremeAI Skills Graph Context:\n{json.dumps(graph_data, indent=2)}",
-                )
-            ]
+            return await _call_skill_dependencies(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "find_optimal_learning_path":
-            start = arguments.get("start_skill")
-            end = arguments.get("end_skill")
-
-            path = await graph_service.get_skill_path(start, end)
-            return [
-                types.TextContent(
-                    type="text",
-                    text=f"Optimal execution path from {start} to {end}:\n{' -> '.join(path) if path else 'No path found.'}",
-                )
-            ]
+            return await _call_optimal_learning_path(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "mesh_dispatch_task":
-            # MESH-6 (#926): নতুন task Tower queue-তে জমা দাও।
-            from core.routing.task_router import get_task_router
-
-            _router = await get_task_router()
-            rec = await _router.submit_task(
-                task_type=str(arguments.get("task_type") or "custom"),
-                title=str(arguments.get("title") or ""),
-                payload=arguments.get("payload") or {},
-                required_capabilities=arguments.get("required_capabilities") or [],
-                target_role=arguments.get("target_role"),
-                priority=int(arguments.get("priority", 5)),
-            )
-            return [
-                types.TextContent(
-                    type="text",
-                    text=json.dumps({"submitted": rec.task_id, "status": rec.status}, indent=2),
-                )
-            ]
+            return await _call_mesh_dispatch_task(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "mesh_task_status":
-            # MESH-6 (#926): নির্দিষ্ট task বা পুরো queue-র বর্তমান state।
-            from core.routing.task_router import get_task_router
-
-            _router = await get_task_router()
-            task_id = str(arguments.get("task_id") or "").strip()
-            if task_id:
-                rec = await _router.get_task(task_id)
-                payload_out = rec.model_dump() if rec else {"error": f"task {task_id!r} not found"}
-            else:
-                payload_out = {
-                    "stats": await _router.queue_stats(),
-                    "tasks": [t.model_dump() for t in await _router.list_tasks()],
-                }
-            return [types.TextContent(type="text", text=json.dumps(payload_out, indent=2))]
+            return await _call_mesh_task_status(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "mesh_release_task":
-            # MESH-6 (#926): task cancel/release (operator action)।
-            from core.routing.task_router import get_task_router
-
-            _router = await get_task_router()
-            task_id = str(arguments.get("task_id") or "").strip()
-            rec = await _router.cancel_task(task_id)
-            return [
-                types.TextContent(
-                    type="text",
-                    text=json.dumps({"released": rec.task_id, "status": rec.status}, indent=2),
-                )
-            ]
+            return await _call_mesh_release_task(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "agent_send":
-            # MCP Tower gap-3 (#927): একটি mailbox বার্তা পাঠাও (direct/role/topic)।
-            from core.agents.runtime.agent_mailbox import get_agent_mailbox
-
-            _mailbox = await get_agent_mailbox()
-            msg = await _mailbox.send(
-                from_agent=str(arguments.get("from_agent") or ""),
-                to_agent=str(arguments.get("to_agent") or ""),
-                tenant_id=tenant_id or "default",
-                to_role=arguments.get("to_role"),
-                topic=arguments.get("topic"),
-                body=arguments.get("body") or {},
-                reply_to=arguments.get("reply_to"),
-                ttl_seconds=arguments.get("ttl_seconds"),
-            )
-            return [types.TextContent(type="text", text=json.dumps(msg.model_dump(), indent=2))]
+            return await _call_agent_send(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "agent_inbox":
-            # MCP Tower gap-3 (#927): pull-based inbox poll (direct + broadcast)।
-            from core.agents.runtime.agent_mailbox import get_agent_mailbox
-
-            _mailbox = await get_agent_mailbox()
-            messages = await _mailbox.inbox(
-                agent_id=str(arguments.get("agent_id") or ""),
-                tenant_id=tenant_id or "default",
-                role=arguments.get("role"),
-                unread_only=bool(arguments.get("unread_only", False)),
-                limit=int(arguments.get("limit") or 50),
-            )
-            payload_out = {
-                "agent_id": arguments.get("agent_id"),
-                "tenant_id": tenant_id or "default",
-                "count": len(messages),
-                "messages": [m.model_dump() for m in messages],
-            }
-            return [types.TextContent(type="text", text=json.dumps(payload_out, indent=2))]
+            return await _call_agent_inbox(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "agent_ack":
-            # MCP Tower gap-3 (#927): বার্তা ack (idempotent; cross-tenant → error)।
-            from core.agents.runtime.agent_mailbox import get_agent_mailbox
-
-            _mailbox = await get_agent_mailbox()
-            msg = await _mailbox.ack(
-                message_id=str(arguments.get("message_id") or ""),
-                agent_id=str(arguments.get("agent_id") or ""),
-                tenant_id=tenant_id or "default",
-            )
-            return [types.TextContent(type="text", text=json.dumps(msg.model_dump(), indent=2))]
+            return await _call_agent_ack(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "topic_subscribe":
-            # MCP Tower gap-3 (#927): topic pub/sub subscription (idempotent union)।
-            from core.agents.runtime.agent_mailbox import get_agent_mailbox
-
-            _mailbox = await get_agent_mailbox()
-            topics = await _mailbox.subscribe(
-                agent_id=str(arguments.get("agent_id") or ""),
-                topics=list(arguments.get("topics") or []),
-                tenant_id=tenant_id or "default",
-            )
-            return [
-                types.TextContent(
-                    type="text",
-                    text=json.dumps(
-                        {
-                            "status": "ok",
-                            "agent_id": arguments.get("agent_id"),
-                            "tenant_id": tenant_id or "default",
-                            "topics": topics,
-                        },
-                        indent=2,
-                    ),
-                )
-            ]
+            return await _call_topic_subscribe(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "audit_query":
-            # ── MCP Tower gap-4 (#928): per-agent verified audit query ──
-            from datetime import datetime
-
-            since_raw = str(arguments.get("since") or "").strip()
-            since = datetime.fromisoformat(since_raw) if since_raw else None
-            events = await get_audit_chain_store().query(
-                tenant_id,
-                agent_id=str(arguments.get("agent_id") or "") or None,
-                tool=str(arguments.get("tool") or "") or None,
-                since=since,
-                limit=int(arguments.get("limit") or 100),
-            )
-            return [
-                types.TextContent(
-                    type="text",
-                    text=json.dumps(
-                        {"status": "ok", "count": len(events), "events": events}, indent=2
-                    ),
-                )
-            ]
+            return await _call_audit_query(arguments, name=name, tenant_id=tenant_id)
 
         elif name == "audit_verify":
-            # ── MCP Tower gap-4 (#928): hash-chain integrity + anomaly flags ──
-            report = await get_audit_chain_store().verify(
-                tenant_id,
-                limit=int(arguments.get("limit") or 1000),
-            )
-            report["status"] = "ok" if report["chain_intact"] else "TAMPERED"
-            return [types.TextContent(type="text", text=json.dumps(report, indent=2))]
-
+            return await _call_audit_verify(arguments, name=name, tenant_id=tenant_id)
         else:
             raise ValueError(f"Unknown MCP tool: {name}")
 
