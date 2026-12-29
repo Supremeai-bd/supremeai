@@ -7,7 +7,7 @@ identity, tenant, role-vs-risk, and budget checks plus audit emission.
 import pytest
 
 from core.security.tool_gateway import (
-    PolicyDecision,
+    ToolPolicyDecision,
     ToolPolicyGateway,
     ToolPolicyViolation,
 )
@@ -107,7 +107,7 @@ async def test_enforce_raises_violation(gateway):
             tool_name="platform_action.slack", user={"sub": "user-1", "role": "user"}
         )
     decision = excinfo.value.decision
-    assert isinstance(decision, PolicyDecision)
+    assert isinstance(decision, ToolPolicyDecision)
     assert decision.allowed is False
 
 
