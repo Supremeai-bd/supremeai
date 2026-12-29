@@ -104,11 +104,12 @@ class ConfigService:
             cls._last_known_good[key] = val
             if redis and config is not None:
                 try:
+                    # বাংলা মন্তব্য: setex deprecated; SET ... EX দিয়ে ক্যাশে লিখি।
                     await redis.execute_with_retry(
-                        "setex",
+                        "set",
                         cache_key,
-                        cls.DEFAULT_TTL,
                         json.dumps(val) if not isinstance(val, str) else val,
+                        ex=cls.DEFAULT_TTL,
                     )
                 except Exception as e:
                     logger.warning(f"Failed to cache config {key} in Redis: {e}")

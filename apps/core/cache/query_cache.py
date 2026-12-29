@@ -204,7 +204,8 @@ class QueryCache:
                 "metadata": metadata or {},
             }
 
-            await redis.setex(cache_key, ttl, json.dumps(data))
+            # বাংলা মন্তব্য: setex deprecated; SET ... EX ব্যবহার করি।
+            await redis.set(cache_key, json.dumps(data), ex=ttl)
             logger.debug(f"💾 Cached {query_hash[:8]}... for {ttl}s")
             return True
 

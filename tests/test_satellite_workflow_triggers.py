@@ -110,11 +110,11 @@ def _validated_branches(
 
 
 @pytest.mark.parametrize(
-    "path", _mirror_workflows(), ids=lambda p: str(p.relative_to(REPO_ROOT))
+    "path", _mirror_workflows(), ids=lambda p: p.relative_to(REPO_ROOT).as_posix()
 )
 def test_workflow_trigger_filters_are_well_formed(path: pathlib.Path) -> None:
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-    rel = str(path.relative_to(REPO_ROOT))
+    rel = path.relative_to(REPO_ROOT).as_posix()
     push_branches = _validated_branches(doc, path, "push")
     _validated_branches(doc, path, "pull_request")
     if rel in MAIN_TRIGGER_LANES:

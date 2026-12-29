@@ -54,6 +54,8 @@ _GEMINI_ENV_KEYS = (
 @pytest.fixture(autouse=True)
 def _isolate_home_and_env(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    # বাংলা মন্তব্য: Windows-এ pathlib.Path.home() USERPROFILE পড়ে, HOME নয়; তাই উভয় সেট করা হলো।
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     for key in _GEMINI_ENV_KEYS + (
         "HTTPS_PROXY",
         "HTTP_PROXY",

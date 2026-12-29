@@ -44,7 +44,7 @@ def redis_client():
     c = MagicMock()
     c.ping = MagicMock(return_value=True)
     c.get = MagicMock(return_value=None)
-    c.setex = MagicMock(return_value=True)
+    c.set = MagicMock(return_value=True)
     c.keys = MagicMock(return_value=[])
     c.delete = MagicMock(return_value=0)
     c.info = MagicMock(return_value={"used_memory": 100, "db0": {"keys": 2}})
@@ -137,7 +137,8 @@ async def test_set_stores_local_and_redis(cache, redis_client):
     ok = await cache.set("k", {"v": 1})
     assert ok is True
     assert "k" in cache._local_cache
-    redis_client.setex.assert_called_once()
+    redis_client.set.assert_called_once()
+    assert redis_client.set.call_args.kwargs["ex"] > 0
 
 
 async def test_set_disabled_returns_false(cache):

@@ -37,7 +37,7 @@ def modules_declaring(class_name: str) -> list[str]:
         except (SyntaxError, OSError, ValueError):
             continue
         if any(isinstance(node, ast.ClassDef) and node.name == class_name for node in ast.walk(tree)):
-            found.append(str(path.relative_to(ROOT)))
+            found.append(path.relative_to(ROOT).as_posix())
     return sorted(found)
 
 

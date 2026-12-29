@@ -180,7 +180,7 @@ def test_no_enum_name_anywhere_has_two_conflicting_value_sets():
                         if isinstance(tgt, ast.Name) and isinstance(stmt.value, ast.Constant):
                             values.add(str(stmt.value.value))
             if values:
-                enums[node.name][str(path.relative_to(ROOT))] = values
+                enums[node.name][path.relative_to(ROOT).as_posix()] = values
 
     divergent = {
         name: files for name, files in enums.items()

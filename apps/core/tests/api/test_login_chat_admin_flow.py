@@ -309,7 +309,8 @@ def test_refresh_storage_outage_never_mints_session(flow, monkeypatch, outage):
     if outage == "missing":
         monkeypatch.setattr(redis_manager, "_client", None)
     else:
-        method = {"read": "get", "consume": "set", "revoke": "setex"}[outage]
+        # বাংলা মন্তব্য: revoke_token এখন redis.set(..., ex=) ব্যবহার করে (setex deprecated); তাই একই write পথে outage ইনজেক্ট।
+        method = {"read": "get", "consume": "set", "revoke": "set"}[outage]
         monkeypatch.setattr(
             flow.redis, method, AsyncMock(side_effect=ConnectionError("fixture storage outage"))
         )

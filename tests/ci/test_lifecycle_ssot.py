@@ -43,7 +43,8 @@ def _only_declaration(name: str) -> list[str]:
             continue
         for node in ast.walk(tree):
             if isinstance(node, ast.ClassDef) and node.name == name:
-                found.append(str(path.relative_to(ROOT)))
+                # বাংলা মন্তব্য: Windows-এ str() backslash দেয়; as_posix() দিয়ে OS-নিরপেক্ষ রাখি।
+                found.append(path.relative_to(ROOT).as_posix())
     return found
 
 

@@ -315,8 +315,8 @@ async def revoke_token(jti: str, exp: int | None = None, *, is_admin: bool = Fal
     if redis_manager and getattr(redis_manager, "client", None):
         ttl = max(1, (exp - int(time.time())) if exp else BLACKLIST_TTL)
         try:
-            await redis_manager.client.setex(
-                f"{BLACKLIST_PREFIX}{jti}", min(ttl, BLACKLIST_TTL), "revoked"
+            await redis_manager.client.set(
+                f"{BLACKLIST_PREFIX}{jti}", "revoked", ex=min(ttl, BLACKLIST_TTL)
             )
             logger.info(f"✅ JWT Token revoked: {jti}")
             return True
@@ -439,8 +439,8 @@ async def revoke_all_user_sessions(user_id: str) -> int:
         for jti in jtis:
             _IN_MEMORY_BLACKLIST.add(jti)
             try:
-                await redis_manager.client.setex(
-                    f"{BLACKLIST_PREFIX}{jti}", BLACKLIST_TTL, "revoked"
+                await redis_manager.client.set(
+                    f"{BLACKLIST_PREFIX}{jti}", "revoked", ex=BLACKLIST_TTL
                 )
                 count += 1
             except Exception as e:

@@ -122,5 +122,5 @@ def test_canonical_module_is_the_only_severity_definition_left():
             continue
         for node in ast.walk(tree):
             if isinstance(node, ast.ClassDef) and node.name == "Severity":
-                declarations.append(str(path.relative_to(ROOT)))
+                declarations.append(path.relative_to(ROOT).as_posix())
     assert declarations == ["apps/core/contracts/canonical.py"], declarations

@@ -13,7 +13,7 @@ def fake_redis():
     client = AsyncMock()
     client.ping = AsyncMock(return_value=True)
     client.get = AsyncMock(return_value=None)
-    client.setex = AsyncMock(return_value=True)
+    client.set = AsyncMock(return_value=True)
     client.delete = AsyncMock(return_value=1)
     client.keys = AsyncMock(return_value=[])
     client.close = AsyncMock()
@@ -81,15 +81,16 @@ async def test_set_success(fake_redis):
     cache._redis = fake_redis
     ok = await cache.set("k", {"a": 1}, ttl=60)
     assert ok is True
-    fake_redis.setex.assert_awaited_once()
-    args, _kwargs = fake_redis.setex.await_args
+    fake_redis.set.assert_awaited_once()
+    args, kwargs = fake_redis.set.await_args
     assert args[0] == f"{QueryCache.PREFIX_EXACT}k"
+    assert kwargs["ex"] == 60
 
 
 async def test_set_redis_error_returns_false(fake_redis):
     cache = QueryCache(redis_url="redis://x")
     cache._redis = fake_redis
-    fake_redis.setex = AsyncMock(side_effect=RedisError("boom"))
+    fake_redis.set = AsyncMock(side_effect=RedisError("boom"))
     assert await cache.set("k", 1, ttl=60) is False
     assert cache._stats["errors"] == 1
 
@@ -114,7 +115,7 @@ async def test_get_or_compute_miss_then_compute(fake_redis):
     result, meta = await cache.get_or_compute("hello", compute, model="gpt")
     assert result == {"computed": True}
     assert meta["source"] == "computed"
-    fake_redis.setex.assert_awaited_once()
+    fake_redis.set.assert_awaited_once()
 
 
 async def test_get_or_compute_cache_hit_skips_compute(fake_redis):

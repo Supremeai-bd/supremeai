@@ -30,10 +30,10 @@ async def test_both_cache_layers_isolate_the_complete_scope(cache, monkeypatch, 
     rows = {}
     redis = SimpleNamespace(
         get=AsyncMock(side_effect=rows.get),
-        setex=AsyncMock(side_effect=lambda key, ttl, value: rows.__setitem__(key, value)),
+        set=AsyncMock(side_effect=lambda key, value, ex=None, **kw: rows.__setitem__(key, value)),
     )
     if redis_state == "down":
-        redis.get.side_effect = redis.setex.side_effect = ConnectionError("fixture outage")
+        redis.get.side_effect = redis.set.side_effect = ConnectionError("fixture outage")
     get_redis = Mock(return_value=None if redis_state == "unconfigured" else redis)
     monkeypatch.setattr(mlc, "_get_redis_client", get_redis)
     await cache.set("complete prompt", "private reply", **SCOPE)
@@ -59,7 +59,7 @@ async def test_redis_roundtrip_does_not_read_unscoped_legacy_keys(cache, monkeyp
     async with fakeredis.FakeRedis(decode_responses=True) as redis:
         monkeypatch.setattr(mlc, "_get_redis_client", lambda: redis)
         legacy_digest = hashlib.sha256(b"alice:fixture:requested-model").hexdigest()
-        await redis.setex(f"exact:{legacy_digest}", 60, "legacy response")
+        await redis.set(f"exact:{legacy_digest}", "legacy response", ex=60)
         assert await cache.get("fixture", **SCOPE) is None
         await cache.set("fixture", "scoped", **SCOPE)
         mlc.invalidate_session_cache(all_scopes=True)
@@ -79,12 +79,12 @@ async def test_unowned_or_oversized_writes_do_not_open_redis(cache, monkeypatch)
 
 
 async def test_exact_ttl_with_operator_opt_in(cache, monkeypatch):
-    redis = SimpleNamespace(setex=AsyncMock())
+    redis = SimpleNamespace(set=AsyncMock())
     monkeypatch.setattr(mlc, "_get_redis_client", lambda: redis)
     monkeypatch.setenv("ENABLE_SMART_TTL", "true")
     monkeypatch.setattr("core.learning.policies.smart_ttl", lambda *args, **kwargs: 1200)
     await cache.set("fixture", "scoped", **SCOPE)
-    assert redis.setex.call_args.args[1] == 1200
+    assert redis.set.call_args.kwargs["ex"] == 1200
 
 
 async def test_invalidation_matches_tenant_not_session_substring(cache, monkeypatch):

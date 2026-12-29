@@ -211,6 +211,6 @@ def test_no_bot_hostile_ddg_html_endpoint_left_in_open_surfaces() -> None:
             continue
         for path in top_dir.rglob("*.py"):
             if "duckduckgo.com/html" in path.read_text(encoding="utf-8", errors="replace"):
-                offenders.append(str(path.relative_to(REPO_ROOT)))
+                offenders.append(path.relative_to(REPO_ROOT).as_posix())
     assert offenders == [], f"bot-hostile DDG-HTML scrape reappeared in: {offenders}"
 

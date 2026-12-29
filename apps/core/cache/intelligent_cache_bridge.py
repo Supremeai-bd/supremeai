@@ -178,10 +178,11 @@ class TokenJuiceCompressor:
 
         if self.redis:
             try:
-                await self.redis.setex(
+                # বাংলা মন্তব্য: setex deprecated; SET ... EX ব্যবহার করি (একই TTL)।
+                await self.redis.set(
                     cache_key,
-                    int(self.cache_ttl.total_seconds()),
                     json.dumps(entry.__dict__),
+                    ex=int(self.cache_ttl.total_seconds()),
                 )
                 logger.debug(f"Cache stored: {cache_key[:16]}...")
             except Exception as e:

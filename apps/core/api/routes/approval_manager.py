@@ -86,7 +86,8 @@ def _audit(event: str, task_id: str, actor: str, outcome: str, detail: str | Non
             try:
                 payload = json.dumps(event, default=str)
                 pipe = client.pipeline()
-                pipe.setex(f"audit:event:{event_id}", 86400 * 30, payload)
+                # বাংলা মন্তব্য: pipeline-এও setex deprecated; SET ... EX ব্যবহার করি।
+                pipe.set(f"audit:event:{event_id}", payload, ex=86400 * 30)
                 pipe.lpush("audit:recent:", payload)
                 pipe.ltrim("audit:recent:", 0, 999)
                 pipe.execute()

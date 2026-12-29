@@ -148,7 +148,8 @@ class MultiLayerCache:
         start = time.monotonic()
         try:
             if redis_cache := self._get_redis_cache():
-                await redis_cache.setex(_redis_key(key), self._exact_ttl(), response)
+                # বাংলা মন্তব্য: setex deprecated; SET ... EX ব্যবহার করি।
+                await redis_cache.set(_redis_key(key), response, ex=self._exact_ttl())
         except Exception as exc:
             self._record_redis_error("WRITE", exc)
 
