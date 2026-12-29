@@ -420,7 +420,7 @@ def write_outputs(current: dict, root: Path = ROOT) -> None:
 # ─── self-test ───────────────────────────────────────────────────────────────
 
 
-def run_self_test() -> int:
+def run_self_test(as_json: bool = False) -> int:
     """বাংলা: hermetic প্রমাণ — tmp tree-তে নয়টি দাবি, mutation সহ।
 
     "exit 0 এসেছে" মানেই গার্ড কাজ করছে না-ও হতে পারে, তাই ইচ্ছাকৃতভাবে ফ্ল্যাট
@@ -500,7 +500,10 @@ def run_self_test() -> int:
         for failure in failures:
             print(f"  - {failure}", file=sys.stderr)
         return 1
-    print("module_layout_guard self-test: OK (11 cases)")
+    if as_json:
+        print("module_layout_guard self-test: OK (11 cases)", file=sys.stderr)
+    else:
+        print("module_layout_guard self-test: OK (11 cases)")
     return 0
 
 
@@ -514,10 +517,14 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--update", action="store_true", help="baseline + MODULE_MAP.md লেখা")
     group.add_argument("--self-test", action="store_true", help="hermetic প্রমাণ")
     group.add_argument("--report", action="store_true", help="শুধু মাপ, কিছু লেখে না")
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract; human লাইন stderr-এ)")
     args = parser.parse_args(argv)
 
     if args.self_test:
-        return run_self_test()
+        rc = run_self_test(as_json=args.json)
+        if args.json:
+            print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
+        return rc
 
     current = measure(ROOT)
     if args.report:
@@ -531,13 +538,22 @@ def main(argv: list[str] | None = None) -> int:
         }, indent=2, ensure_ascii=False))
         return 0
 
+    counts = {
+        "production_files": current["production_files"],
+        "flat": len(current["flat_core_modules"]),
+        "duplicate": len(current["duplicate_basenames"]),
+        "sys_path": len(current["sys_path_mutations"]),
+    }
     if args.update:
         write_outputs(current)
-        print(
-            f"module_layout_guard: baseline + map লেখা হলো — flat {len(current['flat_core_modules'])}, "
-            f"duplicate {len(current['duplicate_basenames'])}, "
-            f"sys.path {len(current['sys_path_mutations'])}"
-        )
+        if args.json:
+            print(json.dumps({"updated": True, "counts": counts}, ensure_ascii=False, indent=2))
+        else:
+            print(
+                f"module_layout_guard: baseline + map লেখা হলো — flat {counts['flat']}, "
+                f"duplicate {counts['duplicate']}, "
+                f"sys.path {counts['sys_path']}"
+            )
         return 0
 
     try:
@@ -545,6 +561,8 @@ def main(argv: list[str] | None = None) -> int:
     except RuntimeError as exc:
         print(f"module_layout_guard: {exc}", file=sys.stderr)
         print("  সমাধান: `python3 ops/ci/module_layout_guard.py --update`", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"ok": False, "mode": "check", "error": str(exc), "problems": [str(exc)]}, ensure_ascii=False, indent=2))
         return 2
 
     problems = compare(current, baseline)
@@ -579,12 +597,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"module_layout_guard: {len(problems)} problem(s)", file=sys.stderr)
         for problem in problems:
             print(f"  ✗ {problem}", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"ok": False, "mode": "check", "problems": problems, "counts": counts}, ensure_ascii=False, indent=2))
         return 1
-    print(
-        f"module_layout_guard: OK — flat {len(current['flat_core_modules'])}, "
-        f"duplicate {len(current['duplicate_basenames'])}, "
-        f"sys.path {len(current['sys_path_mutations'])} (baseline মেনে)"
-    )
+    if args.json:
+        print(json.dumps({"ok": True, "mode": "check", "problems": [], "counts": counts}, ensure_ascii=False, indent=2))
+    else:
+        print(
+            f"module_layout_guard: OK — flat {counts['flat']}, "
+            f"duplicate {counts['duplicate']}, "
+            f"sys.path {counts['sys_path']} (baseline মেনে)"
+        )
     return 0
 
 
