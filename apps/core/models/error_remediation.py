@@ -2,10 +2,9 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from tenacity import RetryError, retry, stop_after_attempt, wait_exponential
-
 from core.monitoring.logging_config import logger
 from core.resilience.circuit_breaker import CircuitBreaker, CircuitBreakerOpenError
+from tenacity import RetryError, retry, stop_after_attempt, wait_exponential
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
