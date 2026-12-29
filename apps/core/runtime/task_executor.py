@@ -9,8 +9,8 @@ from typing import Any
 from core.integration_layer import SupremeAIIntegrator
 from core.monitoring.logging_config import logger
 from core.provider_rate_limiter import IntelligentRateLimiter, get_provider_rate_limiter
-from core.task_contract import OrchestrationTaskContract
 from core.runtime.task_context import TaskContext
+from core.task_contract import OrchestrationTaskContract
 
 
 class TaskExecutor:
