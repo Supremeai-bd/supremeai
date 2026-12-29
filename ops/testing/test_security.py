@@ -2,7 +2,6 @@
 
 # --- Merged from security_audit.py ---
 
-#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
 ============================================================================
@@ -258,7 +257,6 @@ if __name__ == "__main__":
 
 # --- Merged from security_penetration_test.py ---
 
-#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================================
 # ফাইল    : security_penetration_test.py

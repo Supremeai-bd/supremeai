@@ -89,9 +89,10 @@ VALID_LEVELS = {"read", "write", "none"}
 _ABSENT = object()
 
 #: Rule 11: a shell interpreter invoking a repo-relative script path.
+# বাংলা: scripts/ → ops/ consolidation-এর পরে ops/-ও repo-relative স্ক্রিপ্ট-গাছ।
 _REPO_SCRIPT = re.compile(
     r"(?:^|[\s;&|(])(?:python3?|bash|sh|node)\s+(?:-[\w-]+\s+)*(?:\./)?"
-    r"((?:scripts|\.github)/[\w./-]+)"
+    r"((?:ops|scripts|\.github)/[\w./-]+)"
 )
 _CD = re.compile(r"(?:^|[\s;&|(])cd\s")
 

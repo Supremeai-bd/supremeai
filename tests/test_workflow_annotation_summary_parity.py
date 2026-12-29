@@ -62,10 +62,14 @@ def test_report_summarizes_counts_without_leaking_messages():
         "tok_readonly",
         fetch=fake_fetch,
     )
-    assert "| Actions job `101` | 1 | 0 |" in summary
-    assert "| Same-SHA CodeQL `555` | 0 | 1 |" in summary
+    # বাংলা: Actions-job রো-তে ৬টি কাউন্ট কলাম (error|warning|info|deprecation|fallback|skip);
+    # CodeQL রো-তে ৩টি (failure|warning|notice) — টুলের বর্তমান চুক্তি।
+    # বাংলা: job-এর check_run_url থাকলে check-run annotation path-ই রো দেয়
+    # (failure|warning|notice তিন কাউন্ট); log-scan না চাওয়ায় ৬-কাউন্ট রো নেই।
+    assert "| Actions job `101` | 0 | 1 | 1 |" in summary
+    assert "| Same-SHA CodeQL `555` | 1 | 0 | 0 |" in summary
     assert "**INCOMPLETE SNAPSHOT:** 1 job(s) and 0 CodeQL check(s)" in summary
-    assert "**Total:** 1 warning, 1 failure annotations" in summary
+    assert "**Total:** 1 error, 1 warning, 1 hint annotations" in summary
     assert secret_text not in summary
 
 

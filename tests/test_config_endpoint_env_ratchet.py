@@ -34,25 +34,25 @@ def _write(root: Path, rel: str, text: str) -> None:
 
 
 def test_runtime_reads_are_counted_but_tests_and_readers_are_exempt(guard, tmp_path):
-    _write(tmp_path, "core/api/routes/x.py", 'import os\nurl = os.getenv("SUPABASE_URL")\n')
-    _write(tmp_path, "gateway/service/y.py", "import os\nu = os.environ['SUPABASE_URL']\n")
-    _write(tmp_path, "core/tests/test_x.py", 'import os\nos.getenv("SUPABASE_URL")\n')
-    _write(tmp_path, "gateway/tests/test_y.py", 'import os\nos.getenv("SUPABASE_URL")\n')
-    _write(tmp_path, "core/utils/environment.py", 'import os\nos.getenv("SUPABASE_URL")\n')
-    _write(tmp_path, "gateway/service/supabase_settings.py", 'import os\nos.getenv("SUPABASE_URL")\n')
+    _write(tmp_path, "apps/core/api/routes/x.py", 'import os\nurl = os.getenv("SUPABASE_URL")\n')
+    _write(tmp_path, "apps/gateway/service/y.py", "import os\nu = os.environ['SUPABASE_URL']\n")
+    _write(tmp_path, "apps/core/tests/test_x.py", 'import os\nos.getenv("SUPABASE_URL")\n')
+    _write(tmp_path, "apps/gateway/tests/test_y.py", 'import os\nos.getenv("SUPABASE_URL")\n')
+    _write(tmp_path, "apps/core/utils/environment.py", 'import os\nos.getenv("SUPABASE_URL")\n')
+    _write(tmp_path, "apps/gateway/service/supabase_settings.py", 'import os\nos.getenv("SUPABASE_URL")\n')
     _write(tmp_path, "ops/ci/tool.py", 'import os\nos.getenv("SUPABASE_URL")\n')  # outside runtime roots
 
     hits = guard.scattered_endpoint_reads(tmp_path)
 
-    assert hits["SUPABASE_URL"] == ["core/api/routes/x.py:2", "gateway/service/y.py:2"]
+    assert hits["SUPABASE_URL"] == ["apps/core/api/routes/x.py:2", "apps/gateway/service/y.py:2"]
 
 
 def test_a_new_scattered_read_fails_the_ratchet(guard, tmp_path):
-    _write(tmp_path, "core/finops/z.py", 'import os\nos.environ.get("SUPABASE_URL", "")\n')
+    _write(tmp_path, "apps/core/finops/z.py", 'import os\nos.environ.get("SUPABASE_URL", "")\n')
     failures = guard.endpoint_env_failures(guard.scattered_endpoint_reads(tmp_path))
     assert len(failures) == 1
     assert "SUPABASE_URL" in failures[0]
-    assert "core/finops/z.py:2" in failures[0]
+    assert "apps/core/finops/z.py:2" in failures[0]
 
 
 def test_live_tree_respects_the_caps(guard):

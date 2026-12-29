@@ -8,7 +8,7 @@ sentinel alert, অথবা manual report) থেকে একটি *draft* gu
 code commit/push করে না এবং target code execute করে না; generated test
 stdlib-only এবং compilable হতে হবে — সেটাই এই টুলের contract।
 
-Finding input (JSON, দুটি shape গৃহীত):
+GuardTestGenFinding input (JSON, দুটি shape গৃহীত):
   1. Canonical: {"schema": "supremeai-finding/1", "id": ..., "title": ...,
      "category": "forbidden-pattern"|"import-ban"|"required-symbol"|
                  "metric-anomaly"|"custom", "severity": ...,
@@ -45,7 +45,7 @@ CATEGORIES = (
 
 
 @dataclass(frozen=True)
-class Finding:
+class GuardTestGenFinding:
     finding_id: str
     title: str
     category: str
@@ -74,7 +74,7 @@ def _severity_text(value: object) -> str:
     return text or "medium"
 
 
-def _alert_to_finding(raw: Mapping) -> Finding:
+def _alert_to_finding(raw: Mapping) -> GuardTestGenFinding:
     details = raw.get("details") if isinstance(raw.get("details"), Mapping) else {}
     anomalies = details.get("anomalies") if isinstance(details, Mapping) else None
     metric = "latency"
@@ -89,7 +89,7 @@ def _alert_to_finding(raw: Mapping) -> Finding:
         evidence_parts.append(f"health_score={score}")
     if isinstance(anomalies, list) and anomalies:
         evidence_parts.append(f"anomalies={anomalies[:3]}")
-    return Finding(
+    return GuardTestGenFinding(
         finding_id=f"SENTINEL-{slugify(service)}-{slugify(str(raw.get('message') or 'alert'))[:24]}",
         title=str(raw.get("message") or f"Sentinel alert: {service}"),
         category="metric-anomaly",
@@ -104,7 +104,7 @@ def _alert_to_finding(raw: Mapping) -> Finding:
     )
 
 
-def normalize_finding(raw: object) -> Finding:
+def normalize_finding(raw: object) -> GuardTestGenFinding:
     """Canonical finding JSON or sentinel Alert dict -> Finding.
 
     Raises ValueError with a human-actionable message on any other shape —
@@ -128,7 +128,7 @@ def normalize_finding(raw: object) -> Finding:
             raise ValueError("category 'forbidden-pattern' requires a regex 'pattern'")
         if category == "required-symbol" and not str(raw.get("symbol") or ""):
             raise ValueError("category 'required-symbol' requires 'symbol'")
-        return Finding(
+        return GuardTestGenFinding(
             finding_id=finding_id,
             title=title or finding_id,
             category=category,
@@ -296,7 +296,7 @@ def _one_line(text: str) -> str:
     return " ".join(str(text).split())[:200]
 
 
-def render_guard_test(finding: Finding) -> tuple[str, str]:
+def render_guard_test(finding: GuardTestGenFinding) -> tuple[str, str]:
     """(filename, source) for the draft guard test. Source always compiles."""
     filename = f"test_guard_{slugify(finding.finding_id)}.py"
     needs_path = finding.category in ("forbidden-pattern", "import-ban", "required-symbol")
@@ -312,7 +312,7 @@ def render_guard_test(finding: Finding) -> tuple[str, str]:
     header = "\n".join(
         [
             "# AUTO-GENERATED DRAFT — review and tighten before landing.",
-            f"# Finding: {finding.finding_id} (severity: {finding.severity}, "
+            f"# GuardTestGenFinding: {finding.finding_id} (severity: {finding.severity}, "
             f"category: {finding.category})",
             f"# Title: {_one_line(finding.title)}",
             f"# Evidence: {_one_line(finding.evidence) or '(none supplied)'}",
@@ -339,7 +339,7 @@ def render_guard_test(finding: Finding) -> tuple[str, str]:
     return filename, source
 
 
-def render_summary(finding: Finding) -> str:
+def render_summary(finding: GuardTestGenFinding) -> str:
     """Markdown Attack/Defend/Verify note that travels with the draft."""
     filename = f"test_guard_{slugify(finding.finding_id)}.py"
     target = finding.path or finding.service or "(no target)"
@@ -370,14 +370,14 @@ def render_summary(finding: Finding) -> str:
 
 def _self_test() -> bool:
     samples = [
-        Finding("T-1", "bad pattern", "forbidden-pattern", path="apps/x.py",
+        GuardTestGenFinding("T-1", "bad pattern", "forbidden-pattern", path="apps/x.py",
                 pattern=r"eval\(", evidence="e", invariant="no eval"),
-        Finding("T-2", "star imports", "import-ban", path="apps/core"),
-        Finding("T-3", "banned module", "import-ban", path="a.py", module="os.path"),
-        Finding("T-4", "must exist", "required-symbol", path="a.py",
+        GuardTestGenFinding("T-2", "star imports", "import-ban", path="apps/core"),
+        GuardTestGenFinding("T-3", "banned module", "import-ban", path="a.py", module="os.path"),
+        GuardTestGenFinding("T-4", "must exist", "required-symbol", path="a.py",
                 symbol="resolve_ingest_url"),
-        Finding("T-5", "spike", "metric-anomaly", metric="latency", service="brain"),
-        Finding("T-6", "stub", "custom"),
+        GuardTestGenFinding("T-5", "spike", "metric-anomaly", metric="latency", service="brain"),
+        GuardTestGenFinding("T-6", "stub", "custom"),
     ]
     ok = True
     for finding in samples:

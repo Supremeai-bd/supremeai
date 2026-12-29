@@ -86,8 +86,8 @@ def test_fake_sha_fallback_eradicated_from_source():
     ঢুকেছে (আগে শুধু ফ্যাসাড দেখত, আর কোড সরালে গার্ডটা অন্ধ হয়ে যেত)।
     """
     sources = {
-        "facade": (_ROOT / "gateway/service/frontend_compat.py"),
-        "control-plane domain": (_ROOT / "gateway/service/compat/control_plane.py"),
+        "facade": (_ROOT / "apps/gateway/service/frontend_compat.py"),
+        "control-plane domain": (_ROOT / "apps/gateway/service/compat/control_plane.py"),
     }
     for origin, path in sources.items():
         text = path.read_text(encoding="utf-8")
@@ -103,10 +103,10 @@ def test_fake_sha_fallback_eradicated_from_source():
 @pytest.mark.parametrize(
     "relpath",
     [
-        "core/api/routes/health_routes.py",  # #2199: routes live with the other route modules
-        "core/worker_service.py",
-        "core/services/brain/main.py",
-        "gateway/service/app.py",
+        "apps/core/api/routes/health_routes.py",  # #2199: routes live with the other route modules
+        "apps/core/execution/worker_service.py",
+        "apps/core/services/brain/main.py",
+        "apps/gateway/service/app.py",
     ],
 )
 def test_every_release_surface_delegates_to_ssot(relpath):

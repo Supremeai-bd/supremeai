@@ -135,8 +135,9 @@ class TestDeployArtifactContract(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        repo_root = Path(__file__).resolve().parents[3]
-        validator_script = repo_root / "scripts" / "ci" / "validate_frontend_build.py"
+        repo_root = Path(__file__).resolve().parents[4]
+        # বাংলা: scripts/ci/ → ops/ci/ consolidation-এর পর থেকে validator-এর আসল বাসা।
+        validator_script = repo_root / "ops" / "ci" / "validate_frontend_build.py"
         self.assertTrue(validator_script.exists())
 
         spec = importlib.util.spec_from_file_location("validate_frontend_build", validator_script)

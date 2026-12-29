@@ -1093,9 +1093,11 @@ def self_test() -> bool:
         assert load_sentinel_pairs(fake_root) == [dict(p) for p in DEFAULT_SENTINEL_PAIRS], (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "Manifest fallback must return built-in defaults"
         )
-        man_dir = fake_root / "scripts" / "ci"
+        # বাংলা: SSOT কনস্ট্যান্ট ব্যবহার — scripts/ci → ops/ci consolidation-এর
+        # পরে পুরনো হার্ডকোড পাথে লিখলে loader পড়তই না (fallback-এ চুপ করে যেত)।
+        man_dir = fake_root / SENTINEL_MANIFEST_PATH.parent
         man_dir.mkdir(parents=True)
-        (man_dir / "satellite_sentinels.json").write_text(
+        (man_dir / SENTINEL_MANIFEST_PATH.name).write_text(
             json.dumps(
                 {
                     "pairs": [

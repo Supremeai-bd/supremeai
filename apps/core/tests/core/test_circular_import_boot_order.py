@@ -46,8 +46,13 @@ def _import_in_fresh_process(mod_a: str, mod_b: str) -> subprocess.CompletedProc
     ক্যাশ যেন ফলাফলকে প্রভাবিত না করে।"""
     code = f"import {mod_a}\nimport {mod_b}\nprint('BOOT-OK')"
     env = dict(os.environ)
+    # বাংলা: monorepo-তে আসল repo root-ও দরকার — মডিউল-বডির `from apps.…` import
+    # (BACKEND_ROOT=apps/ শুধু `core.*` import-root; repo root ছাড়া apps.* ভাঙে)।
     env["PYTHONPATH"] = (
-        str(BACKEND_ROOT) + os.pathsep + str(CORE_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+        str(BACKEND_ROOT.parent)
+        + os.pathsep + str(BACKEND_ROOT)
+        + os.pathsep + str(CORE_ROOT)
+        + os.pathsep + env.get("PYTHONPATH", "")
     )
     # বাংলা: টেস্ট-বুট ডি-নয়েজ — হেভি মডিউলের ঐচ্ছিক ইন্টিগ্রেশন নীরব
     env.setdefault("SUPREMEAI_SERVICE_ROLE", "monolith")

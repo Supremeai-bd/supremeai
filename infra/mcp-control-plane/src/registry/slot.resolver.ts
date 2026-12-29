@@ -155,10 +155,16 @@ async function readCloudflareKvValue(
       signal: AbortSignal.timeout(5_000),
     });
     if (res.status === 404) return null;
-    if (!res.ok) return undefined;
+    if (!res.ok) {
+      // বাংলা: tri-state চুক্তি (null=নেই, undefined=অজানা) বহাল — তবে স্ট্যাটাস নীরবে গিলে ফেলা হয় না।
+      console.warn(`[slot-resolver] Cloudflare KV read failed with status ${res.status} (treating as unknown)`);
+      return undefined;
+    }
     const text = (await res.text()).trim();
     return text || null;
-  } catch {
+  } catch (err) {
+    // বাংলা: নেটওয়ার্ক/টাইমআউট ব্যর্থতা — undefined (অজানা) ফেরত, কিন্তু কারণ দৃশ্যমান।
+    console.warn('[slot-resolver] Cloudflare KV read failed (treating as unknown):', err);
     return undefined;
   }
 }

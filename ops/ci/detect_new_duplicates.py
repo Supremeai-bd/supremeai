@@ -181,7 +181,7 @@ SUGGESTION_BY_PREFIX: list[tuple[str, str]] = [
     ("functions/_lib", "reuse functions/_lib shared modules (e.g. edgeHelpers.ts) instead of copying"),
     ("apps/core/testing", "reuse the shared fakes in core/testing/ (e.g. hitl_fake_store)"),
     ("tests/", "use the shared fixtures/fakes under core/testing/; keep suite headers dissimilar"),
-    ("ops/ci/", "extract a shared scripts/ci helper module; guards must stay single-path"),
+    ("ops/ci/", "extract a shared ops/ci helper module; guards must stay single-path"),
     ("gateway/", "extract to a gateway shared helper or reuse an existing one"),
     ("core/", "extract to a core/ shared module — single source of logic (Operator Creed)"),
     ("src/", "reuse a src/ shared module or extract one beside the consumers"),

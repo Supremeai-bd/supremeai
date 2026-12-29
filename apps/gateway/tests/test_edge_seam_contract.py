@@ -59,7 +59,7 @@ def test_seam_contract_allowlist_matches_edge_forward_list():
     ট্রানজিটে থাকে কিন্তু enforceAuthCaptcha অ-শর্তভাবে স্ট্রিপ করে — #787)।"""
     edge_src = (
         Path(__file__).resolve().parents[3]
-        / "infrastructure"
+        / "infra"
         / "edge-gateway"
         / "src"
         / "lib"

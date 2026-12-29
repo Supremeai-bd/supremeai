@@ -4,7 +4,9 @@
 বাংলা: snapshot নয়, সব-page live evidence; unknown API result কখনো empty নয়।
 এক request-এ বিপরীত labels বদলায়; expiry-র আগে claim এবং PR আবার পড়া হয়।
 Refs/bare mentions থেকে issue close করা বা PR body rewrite এখানে নিষিদ্ধ —
-কেবল GitHub-স্বীকৃত closingIssuesReference যুক্ত MERGED PR (#2847) দেখে
+কেবল GitHub-স্বীকৃত closingIssuesReference যুক্ত MERGED PR (#2847) এবং
+মার্জড PR-এর commit-message-এর standalone closing-keyword (#3025 Option-1 —
+GitHub-এর default-branch auto-close সিমান্টিকসেরই সমতুল্য same-repo প্রমাণ) দেখে
 ইস্যু-সেটলমেন্ট হবে: মার্জড কাজের ইস্যু আর কখনো status:unclaimed দেখাবে না।
 Default is dry-run. No third-party dependencies, no code from PR heads executed.
 """
@@ -35,6 +37,15 @@ SOURCE = re.compile(r"cross-repo-sync:pair=[^,\s]+,src=([^#\s,]+)#(\d+)")
 # Explicit, standalone work links only; dependency prose/code examples are not links.
 WORK_LINK = re.compile(
     r"(?im)^\s*(?:[-*]\s+)?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s+"
+    r"(?:(https://github\.com/[^/\s]+/[^/\s]+/issues/\d+)|"
+    r"((?:[\w.-]+/[\w.-]+)?#\d+))\s*[.!]?\s*$"
+)
+# বাংলা মন্তব্য (#3025): মার্জড PR-এর commit-message-এ standalone closing-keyword লাইন —
+# GitHub নিজেই default-branch commit-message-এ এই প্যাটার্ন দেখে ইস্যু auto-close করে,
+# তাই এটি bare mention/Refs নয়, GitHub-নেটিভ সেটলমেন্ট সিমান্টিকস। WORK_LINK-এর মতোই
+# স্ট্যান্ডঅ্যালোন লাইন কেবল; কেবল `refs?` বাদ (Refs কখনো সেটল নয় — #2847 চুক্তি)।
+MERGE_COMMIT_SETTLE = re.compile(
+    r"(?im)^\s*(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+"
     r"(?:(https://github\.com/[^/\s]+/[^/\s]+/issues/\d+)|"
     r"((?:[\w.-]+/[\w.-]+)?#\d+))\s*[.!]?\s*$"
 )
@@ -83,6 +94,35 @@ def work_refs(body: str, repo: str, source_repo: str | None = None) -> set[int]:
             target_repo, number = target.rsplit("#", 1)
         if target_repo.lower() == repo.lower():
             result.add(int(number))
+    return result
+
+
+def commit_settle_refs(pr: dict, source_repo: str) -> set[tuple[str, int]]:
+    """মার্জড PR commit-message-এর standalone closing-keyword refs (#3025 Option-1)।
+
+    বাংলা: GitHub-এর default-branch auto-close সিমান্টিকস same-repo refs-এ কেবল কাজ করে,
+    তাই এখানেও same-repo closing-keyword কেবল — cross-repo বা prose উল্লেখ প্রমাণ নয়
+    (#2847 চুক্তি অক্ষুণ্ণ)। commit-page ট্রাঙ্কেটেড (প্রথম ২০-এর বেশি) হলে fail-closed:
+    আংশিক স্ক্যানে কখনো সেটল নয় — মিসড সিগনাল ≡ পরিবর্তনের আগের অবস্থা।
+    """
+    commits = pr.get("commits") or {}
+    if not isinstance(commits, dict) or (commits.get("pageInfo") or {}).get("hasNextPage"):
+        return set()
+    result: set[tuple[str, int]] = set()
+    for node in commits.get("nodes") or []:
+        message = (node.get("commit") or {}).get("message") or ""
+        for match in MERGE_COMMIT_SETTLE.finditer(message):
+            target = match[1] or match[2]
+            if target.startswith("https:"):
+                parts = target.split("/")
+                target_repo, number = "/".join(parts[3:5]), int(parts[-1])
+            elif target.startswith("#"):
+                target_repo, number = source_repo, int(target[1:])
+            else:
+                target_repo, raw_number = target.rsplit("#", 1)
+                number = int(raw_number)
+            if target_repo.lower() == source_repo.lower():
+                result.add((source_repo, number))
     return result
 
 
@@ -204,9 +244,15 @@ class GitHub:
             self.call(f"repos/{repo}/labels", method="POST", payload={
                 "name": name, "color": "d4c5f9", "description": "Automatic issue lifecycle state (#1435)"})
 
-    def _prs_in_state(self, repo: str, states: list[str]) -> list[dict]:
+    def _prs_in_state(self, repo: str, states: list[str], include_commits: bool = False) -> list[dict]:
         # বাংলা মন্তব্য (#2847): OPEN ও MERGED উভয় অবস্থার PR একই কোয়েরি-পথে পড়ি —
         # DRY; truncation হলে fail-closed (আংশিক প্রমাণে কখনো রিকনসিল নয়)।
+        # বাংলা মন্তব্য (#3025): মার্জড পাঠে কেবল commit-message-ও চাই (first:20);
+        # ট্রাঙ্কেশনে commit-সিগনাল fail-closed skip — মূল closing-ref প্রমাণ অপ্রভাবিত।
+        commits_field = (
+            "\n        commits(first:20) { totalCount pageInfo { hasNextPage } "
+            "nodes { commit { message } } }" if include_commits else ""
+        )
         owner, name = repo.split("/")
         cursor = None
         result: list[dict] = []
@@ -215,7 +261,8 @@ class GitHub:
 query($owner:String!, $name:String!, $cursor:String, $states:[PRState!]!) {
   repository(owner:$owner, name:$name) {
     pullRequests(states:$states, first:100, after:$cursor) {
-      nodes { number body closingIssuesReferences(first:100) {
+      nodes { number body""" + commits_field + """
+        closingIssuesReferences(first:100) {
         nodes { number repository { nameWithOwner } } pageInfo { hasNextPage }
       } } pageInfo { hasNextPage endCursor }
     }
@@ -242,9 +289,11 @@ query($owner:String!, $name:String!, $cursor:String, $states:[PRState!]!) {
     def _merged_prs(self, repo: str) -> list[dict]:
         # বাংলা মন্তব্য (#2847): মার্জড PR প্রমাণ-হিসেবে পড়ি — এগুলির closingIssuesReference
         # ই GitHub-এর অফিসিয়াল "কাজ ইন্টিগ্রেটেড" সংকেত; bare mentions এখানে কখনো নয়।
-        return self._prs_in_state(repo, ["MERGED"])
+        # বাংলা মন্তব্য (#3025): commit-message সহ পড়ি — standalone closing-keyword-ও
+        # GitHub-নেটিভ settlement প্রমাণ (Option-1)।
+        return self._prs_in_state(repo, ["MERGED"], include_commits=True)
 
-    def _canonical_map(self, repo: str, pr_lists: dict[str, list[dict]]) -> dict[int, set[int]]:
+    def _canonical_map(self, repo: str, pr_lists: dict[str, list[dict]], commit_settle: bool = False) -> dict[int, set[int]]:
         # Both repositories may implement a canonical task. A public PR against
         # its mirror must protect the private claim too (and vice versa).
         result: dict[int, set[int]] = {}
@@ -256,6 +305,10 @@ query($owner:String!, $name:String!, $cursor:String, $states:[PRState!]!) {
                 refs.update((n["repository"]["nameWithOwner"], n["number"])
                             for n in pr["closingIssuesReferences"]["nodes"]
                             if n["repository"]["nameWithOwner"] in REPOS)
+                if commit_settle:
+                    # বাংলা মন্তব্য (#3025): মার্জড PR-এর commit-message standalone closing-keyword
+                    # অতিরিক্ত settlement প্রমাণ (same-repo কেবল — GitHub auto-close সিমান্টিকস)।
+                    refs.update(commit_settle_refs(pr, source))
                 for target, number in refs:
                     key = (target, number)
                     if key not in mirrors:
@@ -273,7 +326,9 @@ query($owner:String!, $name:String!, $cursor:String, $states:[PRState!]!) {
     def merged_prs(self, repo: str) -> dict[int, set[int]]:
         # বাংলা মন্তব্য (#2847): মার্জড PR → canonical ইস্যু ম্যাপ; reconcile এটি দেখে
         # খোলা ইস্যু সেটল (বন্ধ) করবে — মার্জড কাজের ইস্যু কিউ-তে মিথ্যা unclaimed হবে না।
-        return self._canonical_map(repo, {r: self._merged_prs(r) for r in REPOS})
+        # বাংলা মন্তব্য (#3025): commit-message-এর standalone closing-keyword-ও এখন
+        # settlement প্রমাণ — বডিতে closing keyword না থাকা মার্জড কাজ আর আটকে থাকবে না।
+        return self._canonical_map(repo, {r: self._merged_prs(r) for r in REPOS}, commit_settle=True)
 
     def issue(self, repo: str, number: int) -> dict:
         value = self.call(f"repos/{repo}/issues/{number}")

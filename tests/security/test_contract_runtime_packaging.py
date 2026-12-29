@@ -63,7 +63,7 @@ def test_core_and_gateway_images_include_contract_data():
     core_docker = (ROOT / "apps/core/Dockerfile").read_text(encoding="utf-8")
     gateway_docker = (ROOT / "apps/gateway/Dockerfile").read_text(encoding="utf-8")
     assert "COPY --chown=supremeai:supremeai . ." in core_docker
-    assert "COPY --chown=supremeai:supremeai apps/core/ apps/core/" in gateway_docker
+    assert "COPY --chown=supremeai:supremeai apps/core/ core/" in gateway_docker
     assert (ROOT / "apps/core/security/contract_data/network-policy.json").is_file()
     assert (ROOT / "apps/core/security/contract_data/pii-policy.json").is_file()
 
@@ -86,7 +86,7 @@ def test_real_python_consumers_work_in_standalone_layout(tmp_path, monkeypatch):
 def test_simulated_image_imports_and_enforces_packaged_contracts(tmp_path):
     """Copy Core without a repo-root mirror; run real consumers in a new process."""
     shutil.copytree(
-        ROOT / "core",
+        ROOT / "apps" / "core",
         tmp_path / "core",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )

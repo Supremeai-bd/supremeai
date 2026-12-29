@@ -321,7 +321,8 @@ class VisionAnalyzer:
         # stack ever consumed (payloads were text-only). The read is kept for
         # exact file-validation parity; the kwarg is no longer forwarded.
         with open(image_path, "rb") as f:
-            base64_image = base64.b64encode(f.read()).decode("utf-8")
+            # বাংলা: রিড ইচ্ছাকৃত (ফাইল-ভ্যালিডেশন parity) — ভ্যারিয়েবলটি ব্যবহৃত হয় না।
+            _base64_image = base64.b64encode(f.read()).decode("utf-8")
 
         # Build prompt based on diagram type
         prompts = {

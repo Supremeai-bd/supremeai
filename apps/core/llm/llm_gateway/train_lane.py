@@ -95,7 +95,8 @@ class TrainLaneBudget:
                 raise TrainLaneError(
                     f"train-lane budget for {provider!r} exhausted "
                     f"({used}/{self.max_calls} calls in the {self.window_s:.0f}s window) — "
-                    "brain training must not drain serving quota; retry after the window resets"
+                    "brain training must not drain serving quota; "
+                    f"retry after the window resets (~{max(0.0, reset_in):.0f}s)"
                 )
             self._counts[provider] = used + 1
 

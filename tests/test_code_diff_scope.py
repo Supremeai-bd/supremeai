@@ -25,21 +25,21 @@ def test_code_suffixes_cover_the_shipped_languages() -> None:
 
 def test_migrations_and_mirror_are_out_of_scope() -> None:
     """Immutable history and the vendored mirror must never be ratcheted."""
-    assert not cds.is_tracked_path("core/alembic_migrations/versions/x.py")
+    assert not cds.is_tracked_path("apps/core/alembic_migrations/versions/x.py")
     assert not cds.is_tracked_path("public-mirror/src/components/A.tsx")
 
 
 def test_generated_and_minified_artifacts_are_out_of_scope() -> None:
     for path in (
         "frontend/dist/app.min.js",
-        "core/protos/service_pb2.py",
+        "apps/core/protos/service_pb2.py",
         "types/api.d.ts",
     ):
         assert not cds.is_tracked_path(path), path
 
 
 def test_normal_source_is_in_scope() -> None:
-    assert cds.is_tracked_path("gateway/service/app.py")
+    assert cds.is_tracked_path("apps/gateway/service/app.py")
     assert cds.is_tracked_path("ops/ci/run_all_guards.py")
 
 

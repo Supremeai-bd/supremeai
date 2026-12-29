@@ -118,7 +118,11 @@ def test_is_high_or_above_is_fail_closed():
 ])
 def test_every_former_risk_level_site_now_reexports(rel):
     assert not _declares(rel, "RiskLevel"), f"{rel} declares RiskLevel again"
-    assert "from core.contracts.canonical import RiskLevel" in _src(rel)
+    # বাংলা: কিছু সাইট multi-name import-এ RiskLevel নেয় (ruff I001 সাজানো) —
+    # canonical module থেকে import হলেই চুক্তি পূরণ; এক-লাইন আকৃতি বাধ্যতমূলক নয়।
+    src = _src(rel)
+    assert "from core.contracts.canonical import" in src, f"{rel} imports canonical enums"
+    assert "RiskLevel" in src, f"{rel} re-exports RiskLevel"
 
 
 # ── The canonical module stays the single source ────────────────────────────

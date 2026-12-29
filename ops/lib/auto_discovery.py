@@ -140,7 +140,8 @@ def get_layout(start_env: str = "SUPREMEAI_REPO_ROOT") -> RepoLayout:
         root=root,
         backend=_find_child_with_markers(root, "backend", _BACKEND_MARKERS),
         frontend=_find_child_with_markers(root, "frontend", _FRONTEND_MARKERS),
-        scripts=root / "scripts" if (root / "scripts").is_dir() else None,
+        # বাংলা: scripts/ → ops/ consolidation-এর পর থেকে ops/-ই script-গাছ।
+        scripts=root / "ops" if (root / "ops").is_dir() else None,
         docs=root / "docs" if (root / "docs").is_dir() else None,
     )
 

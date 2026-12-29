@@ -364,7 +364,7 @@ def self_test() -> bool:
     #    failure, missing lockfile and malformed baseline fail-closed.
     with tempfile.TemporaryDirectory(prefix="js-dep-cve-guard-") as td:
         root = Path(td)
-        (root / "scripts" / "ci").mkdir(parents=True)
+        (root / "ops" / "ci").mkdir(parents=True)
         (root / "studio").mkdir(parents=True)
         (root / LOCK_PATH).write_text(_FIXTURE_LOCK, encoding="utf-8")
         (root / BASELINE_PATH).write_text(

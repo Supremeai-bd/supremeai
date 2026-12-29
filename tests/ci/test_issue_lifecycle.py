@@ -286,6 +286,74 @@ class MergedSettlementTests(unittest.TestCase):
         self.assertEqual(len(api.writes), 0)
 
 
+class MergedCommitSettleTests(unittest.TestCase):
+    """বাংলা মন্তব্য (#3025): মার্জড PR-এর commit-message-এ standalone closing-keyword —
+    GitHub-এর default-branch auto-close সিমান্টিকসের সমতুল্য settlement প্রমাণ (same-repo কেবল);
+    Refs/bare mention আগের মতোই নয়, commit-page ট্রাঙ্কেশনে fail-closed।"""
+
+    def _api(self, private_merged=None):
+        class API(life.GitHub):
+            def __init__(self):
+                pass
+            def _open_prs(self, repo):
+                return []
+            def _merged_prs(self, repo):
+                return [] if repo == PUBLIC else (private_merged or [])
+            def issue(self, repo, number):
+                return issue()
+        return API()
+
+    def test_commit_message_standalone_closes_settles(self):
+        nodes = [{"number": 42, "body": "Refs #1435", "closingIssuesReferences": {"nodes": []},
+                  "commits": {"pageInfo": {"hasNextPage": False}, "nodes": [
+                      {"commit": {"message": "fix(sidecar): tier writer (Refs #1435)\n\nCloses #1435"}}]}}]
+        self.assertEqual(self._api(nodes).merged_prs(REPO), {1435: {42}})
+
+    def test_refs_mention_and_prose_never_settle(self):
+        nodes = [{"number": 42, "body": "", "closingIssuesReferences": {"nodes": []},
+                  "commits": {"pageInfo": {"hasNextPage": False}, "nodes": [
+                      {"commit": {"message": "fix(sidecar): work (Refs #1435)\n\nrelated, closes later in prose"}}]}}]
+        self.assertEqual(self._api(nodes).merged_prs(REPO), {})
+
+    def test_truncated_commit_page_is_fail_closed(self):
+        nodes = [{"number": 42, "body": "", "closingIssuesReferences": {"nodes": []},
+                  "commits": {"pageInfo": {"hasNextPage": True}, "nodes": [
+                      {"commit": {"message": "Closes #1435"}}]}}]
+        self.assertEqual(self._api(nodes).merged_prs(REPO), {})
+
+    def test_cross_repo_commit_keyword_is_not_settlement(self):
+        # বাংলা: GitHub commit-message auto-close same-repo কেবল — cross-repo উল্লেখ প্রমাণ নয়।
+        nodes = [{"number": 42, "body": "", "closingIssuesReferences": {"nodes": []},
+                  "commits": {"pageInfo": {"hasNextPage": False}, "nodes": [
+                      {"commit": {"message": f"fix: relay\n\nCloses {PUBLIC}#518"}}]}}]
+        self.assertEqual(self._api(nodes).merged_prs(REPO), {})
+
+    def test_https_same_repo_commit_closes_settle(self):
+        nodes = [{"number": 42, "body": "", "closingIssuesReferences": {"nodes": []},
+                  "commits": {"pageInfo": {"hasNextPage": False}, "nodes": [
+                      {"commit": {"message": f"fix: relay\n\nFixes https://github.com/{REPO}/issues/1435"}}]}}]
+        self.assertEqual(self._api(nodes).merged_prs(REPO), {1435: {42}})
+
+    def test_missing_commits_field_keeps_existing_settlement_only(self):
+        # বাংলা: commits ক্ষেত্র নেই এমন নোডে আগের closing-ref পথই একমাত্র প্রমাণ — আচরণ অপরিবর্তিত।
+        nodes = [{"number": 42, "body": "", "closingIssuesReferences": {"nodes": []}}]
+        self.assertEqual(self._api(nodes).merged_prs(REPO), {})
+
+    def test_open_pr_path_never_reads_commit_signal(self):
+        # বাংলা: has-pr লেবেলের জন্য commit-message সংকেত নয় — খোলা PR-পথ আগের চুক্তিতেই থাকে।
+        class API(life.GitHub):
+            def _open_prs(self, repo):
+                return [] if repo == PUBLIC else [{"number": 42, "body": "",
+                    "closingIssuesReferences": {"nodes": []},
+                    "commits": {"pageInfo": {"hasNextPage": False}, "nodes": [
+                        {"commit": {"message": "Closes #1435"}}]}}]
+            def _merged_prs(self, repo):
+                return []
+            def issue(self, repo, number):
+                return issue()
+        self.assertEqual(API().prs(REPO), {})
+
+
 class ReferenceAndTransportTests(unittest.TestCase):
     def test_only_intentional_work_links_count(self):
         body = ("Closes #1435\nRefs #892\nDepends on #99\nSee #88\n"

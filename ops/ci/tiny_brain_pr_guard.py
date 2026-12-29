@@ -102,11 +102,11 @@ SECRET_PATHS = {
     "apps/gateway/service/auth_identity.py",
     "apps/gateway/service/keygen.py",
     "apps/gateway/service/passkey_auth.py",
-    "infrastructure/mcp-control-plane/src/guardian/policy.ts",
+    "infra/mcp-control-plane/src/guardian/policy.ts",
     # বাংলা মন্তব্য: Tower-এর session authentication সিদ্ধান্ত — fail-open হলে
     # anonymous caller admin পায়, তাই মানুষের রিভিউ বাধ্যতামূলক।
-    "infrastructure/mcp-control-plane/src/http_server.ts",
-    "infrastructure/mcp-control-plane/src/lib/session_principal.ts",
+    "infra/mcp-control-plane/src/http_server.ts",
+    "infra/mcp-control-plane/src/lib/session_principal.ts",
     "ops/ci/infisical_loader.py",
     "ops/runtime/infisical_bootstrap.py",
 }
@@ -114,16 +114,16 @@ SECRET_PREFIXES = (
     "apps/core/security/",
     # বাংলা মন্তব্য: http_server.ts-এর route বডি (/clients, /tenants, /approve, /autonomy/kill …)
     # src/http/-এ সরেছে — সরানো code যেন SECRET_PATHS-এর মানুষের রিভিউ হারিয়ে না ফেলে।
-    "infrastructure/mcp-control-plane/src/http/",
-    "infrastructure/mcp-control-plane/src/policy/",
-    "infrastructure/mcp-control-plane/src/tenancy/",
+    "infra/mcp-control-plane/src/http/",
+    "infra/mcp-control-plane/src/policy/",
+    "infra/mcp-control-plane/src/tenancy/",
 )
 DATA_PREFIXES = (
     "apps/core/alembic_migrations/",
     "apps/core/database/migrations/",
     "apps/core/database/supabase/",
     "apps/core/scripts/migrations/",
-    "infrastructure/supabase/",
+    "infra/supabase/",
     "migrations/",
     "liquibase/",
 )
@@ -156,11 +156,11 @@ AGENT_PATHS = {
     "apps/core/plugins/permission_manager.py",
     "apps/core/tools/headless_agent_registry.py",
     "apps/gateway/services/rbac.py",
-    "infrastructure/mcp-control-plane/src/actions/executor.ts",
-    "infrastructure/mcp-control-plane/src/dynamic/tool.registry.ts",
-    "infrastructure/mcp-control-plane/src/lib/session_admission.ts",
-    "infrastructure/mcp-control-plane/src/lib/webhook_signature.ts",
-    "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
+    "infra/mcp-control-plane/src/actions/executor.ts",
+    "infra/mcp-control-plane/src/dynamic/tool.registry.ts",
+    "infra/mcp-control-plane/src/lib/session_admission.ts",
+    "infra/mcp-control-plane/src/lib/webhook_signature.ts",
+    "infra/mcp-control-plane/src/registry/capability.registry.ts",
     "mcp.json",
     "ops/ci/generate_agents_md.py",  # বাংলা: AGENTS.md-এর generator — নিয়মের লেখা এটাই বানায়
     "ops/ci/run_all_guards.py",
@@ -171,7 +171,7 @@ AGENT_PREFIXES = (
     ".github/agents/", ".github/instructions/", ".github/prompts/",
     # বাংলা: agent constitution — rules.yml (AGENTS.md-এর SSOT), exceptions.yml, ও নিয়ম-প্রয়োগের engine।
     ".github/constitution/", ".github/scripts/constitution/",
-    "infrastructure/mcp-control-plane/src/tools/",
+    "infra/mcp-control-plane/src/tools/",
     "ops/git/",
 )
 # বাংলা: যেকোনো ফোল্ডারের agent-নির্দেশনা ফাইল (core/AGENTS.md, vscode/AGENTS.md …)।

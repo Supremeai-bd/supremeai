@@ -33,9 +33,11 @@ import pytest
 from core.config import Settings
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-# বাংলা মন্তব্য (#1580): monorepo-তে `core` package-টি repo root-এর নিচে — subprocess-এ
-# `from core.config import ...` চলতে root লাগে; pytest.ini-র `pythonpath = . core`-এর হুবহু মিল।
-REPO_ROOT = BACKEND_DIR.parent
+# বাংলা মন্তব্য (#1580): monorepo-তে `core` package-টি `apps/core`-এ — subprocess-এ
+# `from core.config import ...` চলতে `apps/` লাগে, আর মডিউল-বডির `from apps.…`
+# import চলতে আসল repo root (apps/-এর parent) লাগে। আগে শুধু `BACKEND_DIR.parent`
+# (মানে apps/) ছিল — ফলে subprocess-এ `ModuleNotFoundError: No module named 'apps'`।
+REPO_ROOT = BACKEND_DIR.parents[1]
 PROD_JWT = "p" * 64
 
 PLATFORM_VARS = (
@@ -195,7 +197,11 @@ def _boot_env(**extra) -> dict[str, str]:
     env["SUPABASE_DATABASE_URL_POOLER"] = "postgresql://u:p@db.example.com:5432/supremeai"
     env.setdefault("DATABASE_URL", "postgresql://u:p@db.example.com:5432/supremeai")
     env.setdefault("REDIS_URL", "redis://u:p@cache.example.com:6379")
-    env["PYTHONPATH"] = os.pathsep.join([str(REPO_ROOT), str(BACKEND_DIR)])
+    # বাংলা: তিনটি import-root লাগে — repo root (`apps.*`), apps/ (`core.*`),
+    # এবং apps/core নিজে (`brain.*`/`tools.*`-জাতীয় ভেতরের top-level মডিউল)।
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(REPO_ROOT), str(BACKEND_DIR.parent), str(BACKEND_DIR)]
+    )
     env.update(extra)
     return env
 

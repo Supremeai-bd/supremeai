@@ -14,13 +14,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 RELOCATIONS = {
-    "core.knowledge_base": ("core.knowledge.memory_vault", "core/knowledge"),
-    "core.knowledge_contract": ("core.knowledge.contract", "core/knowledge"),
-    "core.knowledge_facade": ("core.knowledge.facade", "core/knowledge"),
-    "core.action_policy": ("core.policy.action_policy", "core/policy"),
-    "core.execution_policy": ("core.policy.execution_policy", "core/policy"),
-    "core.effective_policy": ("core.policy.effective_policy", "core/policy"),
-    "core.task_policy": ("core.policy.task_policy", "core/policy"),
+    "core.knowledge_base": ("core.knowledge.memory_vault", "apps/core/knowledge"),
+    "core.knowledge_contract": ("core.knowledge.contract", "apps/core/knowledge"),
+    "core.knowledge_facade": ("core.knowledge.facade", "apps/core/knowledge"),
+    "core.action_policy": ("core.policy.action_policy", "apps/core/policy"),
+    "core.execution_policy": ("core.policy.execution_policy", "apps/core/policy"),
+    "core.effective_policy": ("core.policy.effective_policy", "apps/core/policy"),
+    "core.task_policy": ("core.policy.task_policy", "apps/core/policy"),
 }
 
 PUBLIC_SYMBOLS = {
@@ -72,6 +72,12 @@ def test_memory_vault_base_dir_stays_repo_root_or_respects_override(tmp_path, ov
     env.pop("SUPREMEAI_BASE_DIR", None)
     env.pop("SUPREMEAI_MEMORY_FILE_PATH", None)
     env["SUPREMEAI_DATA_DIR"] = str(tmp_path / "data")
+    # বাংলা: monorepo-তে `core.*` import-root হলো apps/ — subprocess-এ PYTHONPATH
+    # না দিলে `from core.knowledge...` ModuleNotFoundError হত (আগে নীরব লাল)।
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(ROOT), str(ROOT / "apps"), str(ROOT / "apps" / "core")]
+        + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
+    )
     expected = tmp_path / "explicit-base" if override else ROOT
     if override:
         env["SUPREMEAI_BASE_DIR"] = str(expected)

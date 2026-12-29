@@ -14,7 +14,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 OPS = ROOT / "ops" / "ops" / "supreme_ops.py"
-GHOST = ROOT / "browser" / "ghost_tower"
+GHOST = ROOT / "apps" / "browser" / "ghost_tower"
 
 
 def _load():

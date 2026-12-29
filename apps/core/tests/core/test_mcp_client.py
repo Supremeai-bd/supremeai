@@ -75,8 +75,6 @@ async def test_mcp_client_fallback_when_no_servers_respond(monkeypatch):
     monkeypatch.setattr(
         "core.mcp_runtime.mcp_client.MCPSecurityGuard.is_safe_url", lambda url, enforce_https: True
     )
-    captured: dict = {}
-
     def _boom(url, **_kw):
         raise RuntimeError("net down")
 

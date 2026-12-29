@@ -60,7 +60,10 @@ def _get_database_url() -> str:
         url = ""
     if not url:
         # Direct env fallback - Render commonly provisions DATABASE_URL directly.
-        url = os.environ.get("DATABASE_URL", "")
+        # বাংলা (scattered-env ratchet): সরাসরি os.environ নয় — canonical accessor।
+        from core.utils.environment import database_url as _canonical_db_url
+
+        url = _canonical_db_url()
     if not url:
         raise RuntimeError("Production database URL is required; SQLite fallback is disabled")
 

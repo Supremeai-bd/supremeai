@@ -157,9 +157,10 @@ def _build_sandbox(root: Path) -> tuple[dict[str, str], set[tuple[str, str]]]:
     (root / "studio" / "package.json").write_text('{"name":"s","license":"MIT"}', encoding="utf-8")
     (root / "vscode").mkdir()
     (root / "vscode" / "package.json").write_text('{"name":"v"}', encoding="utf-8")
-    (root / "core").mkdir()
-    (root / "gateway").mkdir()
-    (root / "gateway" / "LICENSE").write_text("MIT License\n", encoding="utf-8")
+    # বাংলা: monorepo লেআউট — MIRROR_SURFACE_TABLE-এর মতো apps/core, apps/gateway।
+    (root / "apps" / "core").mkdir(parents=True)
+    (root / "apps" / "gateway").mkdir(parents=True)
+    (root / "apps" / "gateway" / "LICENSE").write_text("MIT License\n", encoding="utf-8")
     (root / "package.json").write_text('{"name":"root"}', encoding="utf-8")
     mapping, why = guard.parse_ssot(SSOT_FIXTURE)
     assert mapping is not None, why
@@ -173,8 +174,8 @@ def test_sandbox_detects_all_finding_classes() -> None:
         assert ("PACKAGE_LICENSE_MISSING", "vscode/package.json") in keys
         assert ("PACKAGE_LICENSE_MISSING", "package.json") in keys
         assert ("LICENSE_FILE_ABSENT", "vscode") in keys
-        assert ("LICENSE_FILE_ABSENT", "core") in keys
-        assert ("MODEL_CONTRADICTION", "gateway/LICENSE") in keys
+        assert ("LICENSE_FILE_ABSENT", "apps/core") in keys
+        assert ("MODEL_CONTRADICTION", "apps/gateway/LICENSE") in keys
         assert not any(k[0] == "MAPPING_DRIFT" for k in keys), keys
 
 

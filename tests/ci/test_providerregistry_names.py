@@ -66,7 +66,7 @@ def test_the_fallback_stub_matches_its_own_success_path_name():
     name — DynamicAiProviderRegistry — not the bare old one, and not either of
     the other two unrelated registries."""
     src = (ROOT / "apps/core/services/dynamic_ai/orchestrator.py").read_text(encoding="utf-8")
-    assert "from .provider_registry import ProviderConfig, DynamicAiProviderRegistry" in src
+    assert "from .provider_registry import DynamicAiProviderRegistry, ProviderConfig" in src
     assert "class DynamicAiProviderRegistry:" in src
     assert "self.registry = DynamicAiProviderRegistry()" in src
     assert "ProviderRegistry" not in src.replace("DynamicAiProviderRegistry", "")

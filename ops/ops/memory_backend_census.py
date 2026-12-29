@@ -20,7 +20,7 @@ def main() -> int:
         if "__pycache__" not in p.parts and p.name != "__init__.py"
     ]
     callers: dict[str, list[str]] = {b: [] for b in backends}
-    for d in ("core", "gateway", "browser", "scripts"):
+    for d in ("apps/core", "apps/gateway", "apps/browser", "ops/ci"):
         if not (ROOT / d).exists():
             continue
         for p in (ROOT / d).rglob("*.py"):
@@ -48,7 +48,7 @@ def main() -> int:
     # into which backend/table (save/insert/add/update/upsert semantics).
     write_names = ("save", "insert", "add_", "append", "update", "upsert", "store", "put_")
     write_paths: list[dict] = []
-    for d in ("core", "gateway", "browser", "scripts"):
+    for d in ("apps/core", "apps/gateway", "apps/browser", "ops/ci"):
         if not (ROOT / d).exists():
             continue
         for path in (ROOT / d).rglob("*.py"):

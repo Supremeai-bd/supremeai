@@ -6,7 +6,7 @@ import importlib.util
 import json
 import sys
 
-from tests.ci.test_json_contract_tier2 import ROOT, _run
+from test_json_contract_tier2 import ROOT, _run
 
 
 def test_schema_contract_json():

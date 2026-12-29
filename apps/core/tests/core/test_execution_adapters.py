@@ -1,4 +1,4 @@
-from core.execution_adapters import (
+from core.execution.execution_adapters import (
     AdapterKind,
     ExecutionRequest,
     build_execution_plan,
