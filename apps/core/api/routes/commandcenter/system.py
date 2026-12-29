@@ -60,14 +60,13 @@ async def update_config(payload: ConfigUpdatePayload):
     # লেখা হতো না — fake-success। এখন আসল পথ: registry validation (unknown key →
     # 422 fail-closed) → ConfigService.set_config (version bump + config_audit)।
     # Backend unavailable → সৎ 503, কখনো ভুয়া success নয়।
+    from core.api.routes.config_routes import db as _config_db
     from core.services.config_errors import (
         ConfigBackendUnavailable,
         ConfigWriteError,
         UnknownConfigKey,
     )
     from core.services.config_service import ConfigService
-
-    from core.api.routes.config_routes import db as _config_db
 
     try:
         validated = ConfigService.validate_for_write(payload.key, payload.value)
@@ -95,7 +94,11 @@ async def update_config(payload: ConfigUpdatePayload):
 def get_flags():
     # বাংলা (Dynamic Audit crack 2): আগে [] stub — এখন feature_flags টেবিলের
     # আসল তালিকা (endpoints_flags-এর shared reader দিয়ে)।
-    from core.api.routes.admin_dashboard.endpoints_flags import _flags_table, _require_db, _row_to_flag
+    from core.api.routes.admin_dashboard.endpoints_flags import (
+        _flags_table,
+        _require_db,
+        _row_to_flag,
+    )
 
     db = _require_db()
     rows = _flags_table(db).select("*").execute().data or []
