@@ -16,7 +16,6 @@ so these tests never import or call the real LiteLLM client.
 from types import SimpleNamespace
 
 import pytest
-
 from core.llm.providers.cloud_adapter import (
     CloudProviderAdapter,
     _is_anthropic_family_model,
