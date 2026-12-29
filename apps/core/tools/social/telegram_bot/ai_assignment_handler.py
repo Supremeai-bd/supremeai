@@ -11,7 +11,6 @@ from __future__ import annotations
 import os
 
 
-
 class AIAssignmentHandlerMixin:
     """AI assignment commands mixin for TelegramBotHandler."""
 
