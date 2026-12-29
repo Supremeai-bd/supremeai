@@ -16,11 +16,10 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from fastapi import status
-from fastapi.responses import JSONResponse
-
 from core.config import settings
 from core.monitoring.logging_config import logger
+from fastapi import status
+from fastapi.responses import JSONResponse
 
 from ._router import router
 
