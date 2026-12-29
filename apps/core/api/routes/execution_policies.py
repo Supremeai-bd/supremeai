@@ -1,12 +1,12 @@
 import uuid
 
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from api.dependencies import get_current_admin
-from core.monitoring.logging_config import logger
 from database.session import get_db_session
 from models.execution_policy import ExecutionPolicy
 
