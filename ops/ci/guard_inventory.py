@@ -119,19 +119,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="fail on new orphans")
     parser.add_argument("--list", action="store_true", help="show the full inventory")
     parser.add_argument("--baseline", action="store_true", help="rewrite the register")
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = parser.parse_args(argv)
+    dest = sys.stderr if args.json else sys.stdout
+    def _emit(payload: dict) -> None:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
 
     orphans, wired, _ = scan()
     register = load_register()
     known = register.get("known_orphans", {})
 
     if args.list:
-        print(f"guards: {len(wired) + len(orphans)}  wired: {len(wired)}  orphan: {len(orphans)}")
+        print(f"guards: {len(wired) + len(orphans)}  wired: {len(wired)}  orphan: {len(orphans)}", file=dest)
         for name, where in sorted(wired.items()):
-            print(f"  WIRED   {name:52} <- {', '.join(sorted(set(where)))}")
+            print(f"  WIRED   {name:52} <- {', '.join(sorted(set(where)))}", file=dest)
         for name in orphans:
             tag = "KNOWN" if name in known else "NEW"
-            print(f"  {tag:6}  {name:52} <- (no caller)")
+            print(f"  {tag:6}  {name:52} <- (no caller)", file=dest)
+        _emit({"mode": "list",
+               "wired": {name: sorted(set(where)) for name, where in sorted(wired.items())},
+               "orphans": list(orphans), "known_orphans": sorted(known),
+               "wired_count": len(wired), "orphan_count": len(orphans)})
         return 0
 
     if args.baseline:
@@ -148,33 +157,40 @@ def main(argv: list[str] | None = None) -> int:
             },
         }
         REGISTER.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        print(f"register written: {len(orphans)} known orphan(s)")
+        print(f"register written: {len(orphans)} known orphan(s)", file=dest)
+        _emit({"mode": "baseline", "written": True, "orphans": list(orphans),
+               "count": len(orphans)})
         return 0
 
     if not args.check:
-        parser.print_help()
+        parser.print_help(file=dest)
+        _emit({"mode": "help", "hint": "run with --check or --list"})
         return 0
 
     new = [o for o in orphans if o not in known]
     fixed = [k for k in known if k not in orphans]
 
     print(f"guard inventory: {len(wired)} wired, {len(orphans)} orphan "
-          f"({len(known)} known, {len(new)} new)")
+          f"({len(known)} known, {len(new)} new)", file=dest)
     if fixed:
-        print(f"\n{len(fixed)} guard(s) wired since the freeze — remove from the register:")
+        print(f"\n{len(fixed)} guard(s) wired since the freeze — remove from the register:", file=dest)
         for name in fixed:
-            print(f"  + {name}")
+            print(f"  + {name}", file=dest)
+    _emit({"ok": not new, "mode": "check", "wired_count": len(wired),
+           "orphan_count": len(orphans), "known_count": len(known),
+           "new": new, "fixed": fixed})
     if new:
-        print(f"\n::error::{len(new)} guard(s) have no caller and are not in the register:")
+        print(f"\n::error::{len(new)} guard(s) have no caller and are not in the register:", file=dest)
         for name in new:
-            print(f"  - {name}")
+            print(f"  - {name}", file=dest)
         print(
             "\nWire it into run_all_guards.py, or record it in "
-            "ops/ops/guard_inventory_register.json with a reason."
+            "ops/ops/guard_inventory_register.json with a reason.",
+            file=dest,
         )
         return 1
 
-    print("OK: no unwired guards beyond the frozen register")
+    print("OK: no unwired guards beyond the frozen register", file=dest)
     return 0
 
 
