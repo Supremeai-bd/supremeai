@@ -23,7 +23,7 @@ if not (_ci_dir / "build_test_failure_trend.py").is_file():
         allow_module_level=True,
     )
 
-from build_test_failure_trend import (  # noqa: E402
+from build_test_failure_trend import (
     build_trend_report,
     main,
     parse_junit,
