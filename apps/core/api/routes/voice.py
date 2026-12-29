@@ -1,7 +1,6 @@
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-
-from core.monitoring.logging_config import logger
 
 router = APIRouter()
 
