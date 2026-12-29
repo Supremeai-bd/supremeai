@@ -177,7 +177,9 @@ export class TowerToolCatalog {
 
   /** Tools the CURRENT caller may both see and call (static gate). */
   private visible(): CatalogEntry[] {
-    return [...this.entries.values()].filter((entry) => toolListAccessError(entry.name) === null);
+    return [...this.entries.values()].filter(
+      (entry) => !/\s/.test(entry.name) && toolListAccessError(entry.name) === null,
+    );
   }
 
   /** Async visible() enforcing dynamic tool_access_policy via single per-request read (B1 + D1). */
