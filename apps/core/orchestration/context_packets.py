@@ -153,5 +153,5 @@ def build_objective_packet(
             tokens_after=estimate_messages_tokens(packet_messages),
             tier=effective_tier,
         )
-    except Exception:  # noqa: BLE001 — packet build must never block the turn
+    except Exception:
         return _identity(base, effective_tier, tokens_before, fallback=True)
