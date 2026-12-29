@@ -102,11 +102,12 @@ async def maybe_semantic_cache_store(
     """Best-effort store of a successful non-streaming completion."""
     if stream or not prompt_text or not response_text or not semantic_cache_enabled():
         return
-    cache = _get_cache()
-    if cache is None:
+    backend = _get_cache()
+    if backend is None:
         return
     try:
-        await cache.set(
+        # Vector-backed ExperienceDatabase store (not a Redis key write).
+        await backend.set(
             prompt_text,
             response_text,
             provider=provider,
