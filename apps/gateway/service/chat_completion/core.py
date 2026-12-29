@@ -39,8 +39,12 @@ from .streaming import (
 
 logger = logging.getLogger("supremeai.gateway")
 
-async def _prepare_chat_execution(request, body, x_supremeai_key):
-    """Auth/permission/persistence/context prep (extracted from _execute_chat_completion)."""
+async def _execute_chat_completion(
+    request: Request,
+    body: dict,
+    x_supremeai_key: Optional[str] = None
+):
+    """Core completion execution engine for /v1/chat/completions and compatibility aliases."""
     if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body: JSON object expected")
     # Per-request latency attribution (see gateway/service/request_trace.py).
     trace = _seam('RequestTrace')(model=str(body.get("model") or "supreme-spark"))
@@ -132,7 +136,7 @@ async def _prepare_chat_execution(request, body, x_supremeai_key):
         trace.lane = "trivial"
         trace.provider = "template"
         trace.log()
-        return ( JSONResponse(
+        return JSONResponse(
             status_code=200,
             content=_trivial,
             headers={
@@ -140,7 +144,7 @@ async def _prepare_chat_execution(request, body, x_supremeai_key):
                 "X-SupremeAI-Tier": "zero-cost",
                 "Server-Timing": trace.server_timing(),
             },
-        ), None)
+        )
 
     from .route_arbiter import API_ONLY_MODELS, RELAY_ONLY_MODELS, route_arbiter
 
@@ -264,7 +268,7 @@ async def _prepare_chat_execution(request, body, x_supremeai_key):
     if not is_tool_iteration and _seam('should_run_tool_loop')(body):
         if not body.get("tools"):  # wiring fix (#teach): schema না থাকলে রেজিস্ট্রি থেকে
             body["tools"] = _seam('openai_tool_schemas')()
-        return ( await _seam('_run_server_tool_loop')(request, body, x_supremeai_key), None)
+        return await _seam('_run_server_tool_loop')(request, body, x_supremeai_key)
 
     # 2. Server-Side Context Compiler (Phase 1):
     # Injects Core Identity Anchor + Platform Grounding Sheet + 3-Tier Memory + Deterministic Sampling Lock
@@ -375,787 +379,17 @@ async def _prepare_chat_execution(request, body, x_supremeai_key):
                 yield f"data: {json.dumps(_format_sse_chunk(chunk_id, requested_model, content, False, brand))}\n\n"
                 yield f"data: {json.dumps(_format_sse_chunk(chunk_id, requested_model, '', True, brand))}\n\n"
                 yield "data: [DONE]\n\n"
-            return ( StreamingResponse(stream_source_result(), media_type="text/event-stream", headers=headers), None)
+            return StreamingResponse(stream_source_result(), media_type="text/event-stream", headers=headers)
         response = {"id": chunk_id, "object": "chat.completion", "created": int(time.time()),
                     "model": requested_model, "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
                     "supremeai": brand, "source_search": {"status": source_result.get("status"), "executed": source_result.get("executed")}}
         if conv_id:
             response.update({"conversation_id": conv_id, "session_id": conv_id})
-        return ( JSONResponse(status_code=200, content=response, headers=headers), None)
+        return JSONResponse(status_code=200, content=response, headers=headers)
 
     # Do not share private completions or bypass current lane/approval checks
     # through the legacy prompt-only cache namespace.
     trace.mark("context")
-
-    return None, {"trace": trace, "requested_model": requested_model, "relay_only": relay_only, "preferred_provider": preferred_provider, "has_image": has_image, "c": c, "msg": msg, "conv_id": conv_id, "user_id": user_id, "_format_sse_chunk": _format_sse_chunk, "headers": headers, "route_arbiter": route_arbiter}
-
-
-async def _run_priority_branch(body, trace, requested_model, relay_only, has_image, conv_id, user_id, _format_sse_chunk, headers, candidates, _relay_failure_detail):
-    """Priority-1 (stealth-webhook) branch (extracted from _execute_chat_completion)."""
-    w_status, w_response = None, None
-    start_time = time.time()
-    try:
-        # The relay is the lane a slow 6.2s reply actually came from: its
-        # timeout was a flat 8s regardless of the model's declared budget.
-        relay_timeout_s = min(
-            _seam('STEALTH_WEBHOOK_TIMEOUT'),
-            max(_route_deadline_for(requested_model), RELAY_MIN_TIMEOUT_S),
-        )
-        w_status, w_response = await _seam('forward_stealth_webhook')(
-            _seam('STEALTH_WEBHOOK_URL'),
-            _seam('STEALTH_WEBHOOK_SECRET'),
-            body,
-            timeout=relay_timeout_s,
-        )
-    except Exception as exc:
-        logger.warning(f"Priority-1 Web Relay attempt exception: {exc}")
-        w_status, w_response = 500, None
-
-    # Auto-wrap raw {"reply": "..."} payloads if received
-    # বাংলা মন্তব্য: কাঁচা {"reply": ...} পে-লোডে যদি source বা engine থাকে, তা নতুন ডিকশনারিতে প্রিজার্ভ করি যেন ব্র্যান্ডিং ব্যাজ w.xx না হয়ে আসল ইঞ্জিন দেখায়।
-    if isinstance(w_response, dict) and "reply" in w_response and "choices" not in w_response and str(w_response["reply"]).strip():
-        raw_engine = w_response.get("supremeai_engine") or w_response.get("engine") or w_response.get("source")
-        w_response = {
-            "id": "chatcmpl-stealth-" + os.urandom(6).hex(),
-            "object": "chat.completion",
-            "created": int(time.time()),
-            "model": body.get("model", "auto"),
-            "supremeai_engine": raw_engine,
-            "choices": [
-                {
-                    "index": 0,
-                    "message": {
-                        "role": "assistant",
-                        "content": str(w_response["reply"]).strip(),
-                    },
-                    "finish_reason": "stop",
-                }
-            ],
-            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-        }
-
-    chat_content = ""
-    if (
-        isinstance(w_response, dict)
-        and bool(w_response.get("choices"))
-        and isinstance(w_response["choices"], list)
-        and len(w_response["choices"]) > 0
-        and isinstance(w_response["choices"][0], dict)
-        and isinstance(w_response["choices"][0].get("message"), dict)
-    ):
-        chat_content = str(w_response["choices"][0]["message"].get("content", "")).strip()
-
-    # SPINE-style stream sanitization: strip unearned cushions / reflexive
-    # apologies from the relay output before serving (no mid-stream pivot
-    # here because the full content is already buffered).
-    if chat_content:
-        try:
-            from gateway.service.stream_sanitizer import (
-                sanitize_stream as _sanitize_stream,
-            )
-        except ImportError:
-            try:
-                from service.stream_sanitizer import (
-                    sanitize_stream as _sanitize_stream,
-                )
-            except ImportError:
-                _sanitize_stream = None
-        if _sanitize_stream is not None:
-            chat_content = _sanitize_stream(chat_content).text
-
-    # বাংলা মন্তব্য (quality-guard): relay-এর full-buffered reply-তেও
-    # repetition loop আসতে পারে। লুপ পেলে এটিকে invalid ধরি — নিচের
-    # ব্যর্থতা-পথ তখন adaptive failover-এ চলে যায় (relay-only হলে
-    # fail-closed 502)। আবর্জনা কখনো brand/persist/stream হয় না।
-    if chat_content and _seam('is_degenerate_repetition') and _seam('is_degenerate_repetition')(chat_content):
-        logger.warning("Stealth relay reply rejected: degenerate repetition loop")
-        chat_content = ""
-
-    # Reject mock/dummy stubs and require genuine non-empty content
-    is_valid_chat = bool(chat_content) and not any(
-        marker in chat_content for marker in ("Web Session Active", "health=", "Authenticated via")
-    )
-
-    # 3. Post-Generation Response Guard (Phase 2): Identity Bleed Scrubbing & Stub/Markdown Sanitization
-    if is_valid_chat and _seam('validate_and_sanitize') is None:
-        raise HTTPException(status_code=503, detail="Response sanitization unavailable")
-    if is_valid_chat:
-        try:
-            w_response = _seam('validate_and_sanitize')(w_response)
-            if (
-                isinstance(w_response, dict)
-                and w_response.get("choices")
-                and isinstance(w_response["choices"][0].get("message"), dict)
-            ):
-                chat_content = str(w_response["choices"][0]["message"].get("content", "")).strip()
-        except Exception as exc:
-            logger.warning(f"Response guard rejected output: {exc}")
-            is_valid_chat = False
-
-    # 4. Provider Attempts Ledger (Phase 3 persistence)
-    if _seam('log_provider_attempt'):
-        try:
-            latency_ms = int((time.time() - start_time) * 1000)
-            _seam('log_provider_attempt')(
-                request_id=f"req-{uuid.uuid4().hex[:10]}",
-                conversation_id=conv_id or "ephemeral",
-                provider="stealth-webhook",
-                model=body.get("model", "auto"),
-                status_code=w_status or 500,
-                latency_ms=latency_ms,
-                error_message=None if is_valid_chat else "Invalid chat or stub content rejected by guard",
-            )
-        except Exception as exc:
-            logger.debug(f"Failed to log provider attempt: {exc}")
-
-    if w_status is not None and 200 <= w_status < 300 and is_valid_chat:
-        _seam('_adaptive_routes')["stealth-webhook"].record(
-            (time.time() - start_time) * 1000,
-            success=True,
-            remaining=(w_response.get("remaining") if isinstance(w_response, dict) else None),
-        )
-        # Server-decided reply badge (e.g. "SupremeAI w.ge Turbo"); UI only displays it.
-        served_model = str(w_response.get("model") or "")
-        engine_src = w_response.get("supremeai_engine") or (
-            served_model if served_model and served_model != "auto" else "gemini"
-        )
-        w_response["supremeai"] = _seam('build_brand')("w", str(engine_src), served_model)
-        headers = {
-            "X-SupremeAI-Provider": "stealth-webhook",
-            "X-SupremeAI-Slot": "adaptive-route",
-            "X-SupremeAI-Tier": "free-tier-adaptive",
-        }
-
-        if conv_id:
-            w_response["conversation_id"] = conv_id
-            w_response["session_id"] = conv_id
-            if chat_content:
-                if _seam('append_canonical_message'):
-                    try:
-                        await asyncio.to_thread(
-                            _seam('append_canonical_message'),
-                            conv_id,
-                            "assistant",
-                            chat_content,
-                            user_id=user_id,
-                            provider="stealth-webhook",
-                            model=served_model or "auto",
-                            metadata={"supremeai": w_response.get("supremeai")},
-                        )
-                    except Exception as exc:
-                        logger.warning("Canonical memory store error (assistant msg): %s", type(exc).__name__)
-                        raise HTTPException(status_code=503, detail="Conversation storage unavailable") from exc
-                else:
-                    raise HTTPException(status_code=503, detail="Conversation storage unavailable")
-                if _seam('add_message'):
-                    try:
-                        await asyncio.to_thread(
-                            _seam('add_message'),
-                            conv_id,
-                            "assistant",
-                            chat_content,
-                            extra={"supremeai": w_response.get("supremeai")},
-                            user_id=user_id,
-                        )
-                    except Exception as exc:
-                        logger.warning("Legacy storage error (assistant msg): %s", type(exc).__name__)
-                        raise HTTPException(status_code=503, detail="Conversation storage unavailable") from exc
-
-        if body.get("stream"):
-            async def stream_generator():
-                # Stream tokens in progressive chunks
-                words = chat_content.split(" ")
-                for idx, word in enumerate(words):
-                    chunk_text = word + (" " if idx < len(words) - 1 else "")
-                    chunk_payload = _format_sse_chunk(
-                        w_response.get("id"), served_model, chunk_text, idx == len(words) - 1, w_response.get("supremeai")
-                    )
-                    yield f"data: {json.dumps(chunk_payload)}\n\n"
-                    await asyncio.sleep(0.012)
-                yield "data: [DONE]\n\n"
-
-            return ( StreamingResponse(
-                stream_generator(),
-                media_type="text/event-stream",
-                headers={**headers, "Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-            ), None)
-
-        trace.mark("upstream")
-        trace.provider = engine_src
-        trace.log()
-        headers["Server-Timing"] = trace.server_timing()
-        return ( JSONResponse(status_code=w_status, content=w_response, headers=headers), None)
-
-    _seam('_adaptive_routes')["stealth-webhook"].record(
-        (time.time() - start_time) * 1000,
-        success=False,
-    )
-    logger.warning("Stealth Webhook relay failed or returned no chat reply (status=%s)", w_status)
-    _relay_failure_detail = (
-        str((w_response or {}).get("error") or f"relay returned status {w_status}")
-        if isinstance(w_response, dict)
-        else f"relay returned status {w_status}"
-    )
-    if relay_only:
-        if _api_fallback_enabled() and _seam('squad'):
-            # Admin-enabled fallback: serve from the sovereign API pool
-            # instead of hard-failing. Default (false) preserves the
-            # documented relay-only lock.
-            logger.warning(
-                "ENABLE_API_FALLBACK=true: relay unavailable for %s; "
-                "falling through to API pool.",
-                requested_model,
-            )
-            candidates = _seam('squad').get_candidate_slots("auto", vision=has_image)
-            use_priority_1 = False
-        else:
-            raise HTTPException(status_code=502, detail="Stealth Webhook relay is unavailable")
-    return None, {"candidates": candidates, "_relay_failure_detail": _relay_failure_detail, "chat_content": chat_content}
-
-
-class _StreamHelperDone(Exception):
-    """Carries final ctx tuple out of an async-generator stream helper."""
-
-
-def _stream_init_state(candidates, has_image, requested_model, stream_served_model):
-    """Stream generator initial state (extracted from squad_true_stream_generator)."""
-    acc: list = []
-    pending: list = []  # pre-emit quality-gate buffer (প্রথম yield-এর আগে)
-    started = False
-    completed = False
-    saw_tool_calls = False
-    last_stream_err = "Upstream stream failed"
-    # বাংলা (#1129 B): প্রথম specific quota কারণ ধরে রাখা (শেষ generic
-    # error-এ হারায় না) + try-করা provider তালিকা চূড়ান্ত বার্তায়।
-    stream_quota_err: str | None = None
-    stream_tried_providers: list = []
-    last_brand = _seam('build_brand')("api", candidates[0][0], stream_served_model)
-    # বাংলা মন্তব্য: per-model budget (route_arbiter-এর ঘোষিত threshold),
-    # flat global envelope নয়: supreme-spark 1.5s promise-এ 8s খরচ করতে
-    # পারে না। vision হলে আলাদা multimodal budget (ছবি আপলোড + VLM
-    # first-token কখনো text envelope-এ আসে না — root-cause fix)।
-    stream_deadline_s = (
-        _vision_route_deadline_s() if has_image else _route_deadline_for(requested_model)
-    )
-    stream_connect_s = (
-        _vision_connect_s() if has_image else _connect_timeout_for(requested_model)
-    )
-    stream_first_token_s = (
-        _vision_first_token_s() if has_image else _first_token_timeout_for(requested_model)
-    )
-    route_deadline = time.monotonic() + stream_deadline_s
-    return (acc, pending, started, completed, saw_tool_calls, last_stream_err, stream_quota_err, stream_tried_providers, last_brand, stream_deadline_s, stream_connect_s, stream_first_token_s, route_deadline)
-
-
-async def _stream_events_loop(_STREAM_QUALITY_GATE_CHARS, _format_sse_chunk, acc, body, call_start, completed, header_at, last_stream_err, pending, provider, route_deadline, saw_tool_calls, slot, started, stream_brand, stream_chunk_id, stream_connect_s, stream_first_token_s, stream_iter, stream_quota_err, stream_served_model, upstream_produced):
-    """Per-kind stream event loop (extracted from squad_true_stream_generator)."""
-    async for kind, data in _aiter_stream_first_token(
-        stream_iter,
-        connect_timeout_s=stream_connect_s,
-        first_token_timeout_s=stream_first_token_s,
-        route_deadline=route_deadline,
-        heartbeat_ceiling_s=CHAT_STREAM_HEARTBEAT_CEILING_S,
-    ):
-        if kind == "status":
-            header_at = time.monotonic()
-            continue
-        if kind == "done":
-            # বাংলা মন্তব্য (quality-guard): ছোট reply পুরোটাই
-            # pre-emit buffer-এ শেষ হতে পারে — commit-এর আগে
-            # ফাইনাল gate চালাই; লুপ হলে পরের candidate-এ যাই।
-            joined = "".join(pending)
-            if joined and _seam('is_degenerate_repetition') and _seam('is_degenerate_repetition')(joined):
-                call_latency = (time.monotonic() - call_start) * 1000
-                pool = _seam('squad').pools.get(provider) if _seam('squad') else None
-                if pool:
-                    pool.report_injury(slot, 502, call_latency)
-                _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
-                logger.warning(
-                    "[stream] Provider %s slot %s emitted a degenerate repetition loop before commit; failing over.",
-                    provider,
-                    slot.name,
-                )
-                acc.clear()
-                pending.clear()
-                break
-            if pending:
-                started = True
-                for chunk_text in pending:
-                    yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
-                pending.clear()
-            # The first delta commits the provider, not the result.
-            completed = started
-            break
-        if kind == "event":
-            tool_calls = data.get("tool_calls")
-            text = data.get("delta") or ""
-            if not upstream_produced and (text or tool_calls):
-                upstream_produced = True
-                first_token_ms = (time.monotonic() - call_start) * 1000
-                header_ms = (header_at - call_start) * 1000 if header_at is not None else -1.0
-                if _seam('squad'):
-                    _seam('squad').report_success(provider, slot, first_token_ms, first_token_ms=first_token_ms)
-                _seam('_adaptive_routes')["api-pool"].record(first_token_ms, success=True)
-                logger.info(
-                    "[stream] first token provider=%s slot=%s model=%s header_ms=%.0f first_token_ms=%.0f",
-                    provider,
-                    slot.name,
-                    body.get("model"),
-                    header_ms,
-                    first_token_ms,
-                )
-            if tool_calls:
-                saw_tool_calls = True
-                if pending:
-                    for chunk_text in pending:
-                        yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
-                    pending.clear()
-                # বাংলা মন্তব্য: tool delta সঙ্গে সঙ্গে ইউজারের কাছে যায় —
-                # প্রথম delta-ই provider-কে commit করে (আগের চুক্তি)।
-                started = True
-                chunk_payload = {
-                    "id": stream_chunk_id,
-                    "object": "chat.completion.chunk",
-                    "created": int(time.time()),
-                    "model": stream_served_model,
-                    "choices": [
-                        {
-                            "index": 0,
-                            "delta": {"role": "assistant", "tool_calls": tool_calls},
-                            "finish_reason": None,
-                        }
-                    ],
-                    "supremeai": stream_brand,
-                }
-                yield f"data: {json.dumps(chunk_payload)}\n\n"
-            elif text:
-                acc.append(text)
-                if not started:
-                    # বাংলা মন্তব্য (quality-guard): pre-emit gate —
-                    # প্রথম yield-এর আগেই লুপ ধরা পড়লে এই
-                    # candidate-এর একটি ফ্রেমও বেরোয় না।
-                    pending.append(text)
-                    joined = "".join(pending)
-                    if _seam('is_degenerate_repetition') and _seam('is_degenerate_repetition')(joined):
-                        call_latency = (time.monotonic() - call_start) * 1000
-                        pool = _seam('squad').pools.get(provider) if _seam('squad') else None
-                        if pool:
-                            pool.report_injury(slot, 502, call_latency)
-                        _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
-                        logger.warning(
-                            "[stream] Provider %s slot %s emitted a degenerate repetition loop before first token; failing over.",
-                            provider,
-                            slot.name,
-                        )
-                        acc.clear()
-                        pending.clear()
-                        break
-                    if len(joined) >= _STREAM_QUALITY_GATE_CHARS:
-                        started = True
-                        for chunk_text in pending:
-                            yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
-                        pending.clear()
-                else:
-                    # বাংলা মন্তব্য (quality-guard): mid-stream
-                    # watchdog — প্রতিটি delta-র পরে tail পরীক্ষা;
-                    # লুপ গঠিত হওয়া মাত্রই আবর্জনার ধারা বন্ধ।
-                    if (
-                        _seam('is_degenerate_repetition')
-                        and _seam('is_degenerate_repetition')("".join(acc), tail_chars=_seam('DEGENERATE_STREAM_TAIL_CHARS'))
-                    ):
-                        logger.warning(
-                            "[stream] Provider %s mid-stream repetition loop detected; stopping the stream.",
-                            provider,
-                        )
-                        break
-                    yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, text, False, stream_brand))}\n\n"
-            continue
-        if kind == "error":
-            # বাংলা মন্তব্য (root-cause honesty): upstream-এর আসল
-            # error কারণ ধরে রাখি। আগে এই লাইনটা ছিল না বলে কোনো
-            # candidate-এর প্রকৃত ব্যর্থতা (quota/policy/400)
-            # হারিয়ে যেত — এখন লগে পূর্ণ কারণ থাকে এবং রেসপন্সে
-            # শুধু নিরাপদ (_safe_stream_error) রূপ যায়।
-            _raw_stream_err = data.get("error")
-            if isinstance(_raw_stream_err, dict):
-                _raw_stream_err = _raw_stream_err.get("message") or json.dumps(
-                    _raw_stream_err
-                )
-            if _raw_stream_err:
-                last_stream_err = str(_raw_stream_err)
-                _safe_candidate = _safe_stream_error(last_stream_err)
-                if stream_quota_err is None and (
-                    "quota" in _safe_candidate
-                    or "rate-limited" in _safe_candidate
-                ):
-                    stream_quota_err = last_stream_err
-            if pending:
-                # বাংলা মন্তব্য: pending বাফার ইতিমধ্যে প্রতি delta-তে
-                # quality-gate পাস করেছে — upstream ব্যর্থ হলেও বৈধ
-                # আংশিক টেক্সট ইউজার দেখবে (আগের চুক্তি অটুট)।
-                started = True
-                for chunk_text in pending:
-                    yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
-                pending.clear()
-            if started:
-                logger.warning("[stream] Provider %s failed mid-stream.", provider)
-                break
-            call_latency = (time.monotonic() - call_start) * 1000
-            pool = _seam('squad').pools.get(provider) if _seam('squad') else None
-            if pool:
-                pool.report_injury(slot, data.get("status", 500), call_latency)
-            _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
-            logger.warning(
-                f"[stream] Provider {provider} slot {slot.name} failed before stream start: {last_stream_err}. "
-                f"Failing over to next squad player..."
-            )
-            break
-    # বাংলা মন্তব্য: for-else — [DONE]/error ছাড়া upstream EOF হলে
-    # বাফারে জমা বৈধ আংশিক টেক্সট ইউজারকে দিয়ে নেই (আগের চুক্তি);
-    # লুপ break (failover/abort) হলে else চলে না।
-    else:
-        if pending:
-            started = True
-            for chunk_text in pending:
-                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
-            pending.clear()
-    raise _StreamHelperDone((started, completed, saw_tool_calls, last_stream_err, stream_quota_err))
-
-
-async def _stream_fallback(_format_sse_chunk, acc, body, candidates, completed, has_image, last_brand, started, stream_chunk_id, stream_deadline_s, stream_served_model):
-    """Non-stream fallback when all stream candidates fail (extracted)."""
-    ns_body = {**body, "stream": False}
-    # বাংলা মন্তব্য: text fallback 8s cap-এ চলে, কিন্তু vision
-    # fallback-এ ছবিসহ VLM উত্তরের জন্য পূর্ণ multimodal deadline লাগে।
-    fb_timeout = (
-        _vision_route_deadline_s() if has_image else min(8.0, stream_deadline_s)
-    )
-    for provider, slot in candidates[:2]:
-        try:
-            status, response_data = await asyncio.wait_for(
-                _seam('forward_chat_completion')(
-                    provider,
-                    slot.key,
-                    ns_body,
-                    slot=slot,
-                    deadline_s=fb_timeout,
-                ),
-                timeout=fb_timeout,
-            )
-        except Exception:
-            continue
-        if 200 <= status < 300 and isinstance(response_data, dict):
-            choices = response_data.get("choices") or []
-            msg = choices[0].get("message") if choices and isinstance(choices[0], dict) else {}
-            fb_text = (msg.get("content") or "") if isinstance(msg, dict) else ""
-            if fb_text.strip() and not _seam('is_degenerate_repetition')(fb_text):
-                last_brand = _seam('build_brand')("api", provider, stream_served_model)
-                acc.append(fb_text)
-                started = True
-                completed = True
-                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, fb_text, False, last_brand))}\n\n"
-                break
-    raise _StreamHelperDone((started, completed, last_brand))
-
-
-async def _stream_finalize(_format_sse_chunk, acc, conv_id, last_brand, saw_tool_calls, stream_chunk_id, stream_served_model, user_id):
-    """Post-stream canonical append + final chunk build (extracted)."""
-    full_text = "".join(acc)
-    if conv_id and full_text:
-        try:
-            if not _seam('append_canonical_message'):
-                raise RuntimeError("Conversation storage unavailable")
-            await asyncio.to_thread(
-                _seam('append_canonical_message'),
-                conv_id,
-                "assistant",
-                full_text,
-                user_id=user_id,
-                provider="dynamic-squad",
-                model=stream_served_model,
-                metadata={"supremeai": last_brand, "stream": True},
-            )
-        except Exception as exc:
-            logger.warning("Failed to persist streamed assistant message (%s)", type(exc).__name__)
-            yield f"data: {json.dumps({'error': 'Conversation storage unavailable', 'supremeai': last_brand})}\n\n"
-            yield "data: [DONE]\n\n"
-            return
-    final_chunk = _format_sse_chunk(stream_chunk_id, stream_served_model, "", True, last_brand)
-    if saw_tool_calls:
-        final_chunk["choices"][0]["finish_reason"] = "tool_calls"
-    raise _StreamHelperDone(final_chunk)
-
-
-async def _run_squad_branch(body, trace, requested_model, has_image, msg, conv_id, user_id, _format_sse_chunk, headers, candidates, _ns_tried_providers, chat_content, _ns_saw_429):
-    """Squad/API-pool branch (extracted from _execute_chat_completion)."""
-    # Audit P0-5 fix: TRUE streaming. When the client asks for SSE, live-
-    # proxy upstream chunks via stream_chat_completion_events (internal
-    # model cascade included) instead of buffering the whole reply and
-    # re-simulating it word-by-word with asyncio.sleep(0.01).
-    # Multi-provider failover: if candidate 0 fails before producing any tokens,
-    # seamlessly fail over to candidate 1..N in the squad.
-    if body.get("stream") and candidates:
-        stream_served_model = requested_model or "supremeai-api"
-        stream_chunk_id = f"chatcmpl-stream-{int(time.time() * 1000)}"
-
-        # বাংলা মন্তব্য (quality-guard): প্রথম yield-এর আগে এই অক্ষর-সংখ্যক
-        # টেক্সট বাফার করে quality gate চালানো হয়। Groq-স্তরের গতিতে এটি
-        # ~0.2s বিলম্ব — এর বিনিময়ে repetition loop-দানকারী candidate একটি
-        # ফ্রেমও ইউজারের কাছে পৌঁছানোর আগেই বাদ পড়ে।
-        _STREAM_QUALITY_GATE_CHARS = 200
-
-        async def squad_true_stream_generator():
-            _init = _stream_init_state(candidates=candidates, has_image=has_image, requested_model=requested_model, stream_served_model=stream_served_model)
-            (acc, pending, started, completed, saw_tool_calls, last_stream_err, stream_quota_err, stream_tried_providers, last_brand, stream_deadline_s, stream_connect_s, stream_first_token_s, route_deadline) = _init
-
-            for provider, slot in candidates:
-                if not started and time.monotonic() > route_deadline:
-                    logger.warning(
-                        "[stream] Route deadline (%.1fs, budget for %s) exceeded before first token; stopping failover.",
-                        stream_deadline_s,
-                        requested_model,
-                    )
-                    break
-                slot.total_calls += 1
-                call_start = time.monotonic()
-                if provider not in stream_tried_providers:
-                    stream_tried_providers.append(provider)
-                stream_brand = _seam('build_brand')("api", provider, stream_served_model)
-                last_brand = stream_brand
-
-                header_at: float | None = None
-                upstream_produced = False  # বাংলা মন্তব্য: first-token metrics প্রতি candidate-এ একবারই।
-                stream_iter = _seam('stream_chat_completion_events')(
-                    provider,
-                    slot.key,
-                    body,
-                    slot=slot,
-                    deadline_s=max(0.001, route_deadline - time.monotonic()),
-                ).__aiter__()
-                try:
-                    _agen = _stream_events_loop(_STREAM_QUALITY_GATE_CHARS=_STREAM_QUALITY_GATE_CHARS, _format_sse_chunk=_format_sse_chunk, acc=acc, body=body, call_start=call_start, completed=completed, header_at=header_at, last_stream_err=last_stream_err, pending=pending, route_deadline=route_deadline, saw_tool_calls=saw_tool_calls, started=started, stream_brand=stream_brand, stream_chunk_id=stream_chunk_id, stream_connect_s=stream_connect_s, stream_first_token_s=stream_first_token_s, stream_iter=stream_iter, stream_quota_err=stream_quota_err, stream_served_model=stream_served_model, upstream_produced=upstream_produced, provider=provider, slot=slot)
-                    try:
-                        while True:
-                            yield await _agen.__anext__()
-                    except _StreamHelperDone as _done:
-                        started, completed, saw_tool_calls, last_stream_err, stream_quota_err = _done.args[0]
-                except asyncio.TimeoutError:
-                    if pending and not started:
-                        # বাংলা মন্তব্য: বাফার ইতিমধ্যে quality-gate পাস করেছে —
-                        # timeout হলেও বৈধ আংশিক টেক্সট ইউজার দেখবে।
-                        started = True
-                        for chunk_text in pending:
-                            yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
-                        pending.clear()
-                    if not started:
-                        call_latency = (time.monotonic() - call_start) * 1000
-                        logger.warning(
-                            "[stream] First-token timeout (%.1fs) provider=%s slot=%s model=%s; failing over.",
-                            _seam('CHAT_FIRST_TOKEN_TIMEOUT_S'),
-                            provider,
-                            slot.name,
-                            body.get("model"),
-                        )
-                        pool = _seam('squad').pools.get(provider) if _seam('squad') else None
-                        if pool:
-                            pool.report_injury(slot, 504, call_latency)
-                        _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
-                        continue
-                    logger.warning("[stream] Provider %s stream read timed out mid-stream.", provider)
-                except Exception as exc:
-                    if pending and not started:
-                        started = True
-                        for chunk_text in pending:
-                            yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
-                        pending.clear()
-                    logger.warning("[stream] candidate %s failed: %s", provider, type(exc).__name__)
-                finally:
-                    try:
-                        await stream_iter.aclose()
-                    except Exception as exc:
-                        logger.debug("Stream iterator close failed (%s)", type(exc).__name__)
-
-                if started:
-                    break  # Never replay text or tool deltas from another slot.
-
-            # বাংলা: কোনো টোকেন আসার আগেই সব stream candidate ব্যর্থ হলে ইউজারকে
-            # সরাসরি "Upstream stream failed" না দিয়ে একবার দ্রুত non-stream
-            # fallback চেষ্টা করি — সাময়িক stream ব্যর্থতাতেও উত্তর পাওয়া যাবে।
-            if not completed and not started and candidates:
-                _agen = _stream_fallback(_format_sse_chunk=_format_sse_chunk, acc=acc, body=body, candidates=candidates, completed=completed, has_image=has_image, last_brand=last_brand, started=started, stream_chunk_id=stream_chunk_id, stream_deadline_s=stream_deadline_s, stream_served_model=stream_served_model)
-                try:
-                    while True:
-                        yield await _agen.__anext__()
-                except _StreamHelperDone as _done:
-                    started, completed, last_brand = _done.args[0]
-
-            if not completed:
-                # বাংলা মন্তব্য: রেসপন্সে শুধু allowlist-পরিষ্কৃত কারণ যায় —
-                # আসল কারণ লগে থাকে (CWE-209: upstream/exception text নয়)।
-                error = format_stream_failure_error(
-                    started=started,
-                    stream_quota_err=stream_quota_err,
-                    last_stream_err=last_stream_err,
-                    tried_providers=stream_tried_providers,
-                    safe_stream_error=_safe_stream_error,
-                )
-                yield f"data: {json.dumps({'error': error, 'supremeai': last_brand})}\n\n"
-                yield "data: [DONE]\n\n"
-                return
-            _agen = _stream_finalize(_format_sse_chunk=_format_sse_chunk, acc=acc, conv_id=conv_id, last_brand=last_brand, saw_tool_calls=saw_tool_calls, stream_chunk_id=stream_chunk_id, stream_served_model=stream_served_model, user_id=user_id)
-            try:
-                while True:
-                    yield await _agen.__anext__()
-            except _StreamHelperDone as _done:
-                final_chunk = _done.args[0]
-            yield f"data: {json.dumps(final_chunk)}\n\n"
-            yield "data: [DONE]\n\n"
-
-        # Stream started: everything before the first body byte is now
-        # measured. The generator itself is NOT instrumented (per-chunk
-        # timing would add overhead to the path this protects).
-        trace.mark("upstream")
-        trace.log()
-        return ( StreamingResponse(
-            squad_true_stream_generator(),
-            media_type="text/event-stream",
-            headers={
-                "X-SupremeAI-Provider": "supremeai-dynamic-squad",
-                "X-SupremeAI-Slot": "adaptive-route",
-                "X-SupremeAI-Tier": "free-tier-adaptive",
-                "Cache-Control": "no-cache",
-                "X-Accel-Buffering": "no",
-                "Server-Timing": trace.server_timing(),
-            },
-        ), None)
-
-    # বাংলা মন্তব্য: vision হলে multimodal budget — text envelope-এ ছবিসহ
-    # উত্তর অসম্ভব (root-cause fix, উপরের stream পথের সাথে সামঞ্জস্যপূর্ণ)।
-    ns_deadline_s = (
-        _vision_route_deadline_s() if has_image else _route_deadline_for(requested_model)
-    )
-    route_deadline = time.monotonic() + ns_deadline_s
-    for provider, slot in candidates:
-        remaining = route_deadline - time.monotonic()
-        if remaining <= 0:
-            logger.warning(
-                "Route deadline (%.1fs, budget for %s) exceeded; stopping provider failover.",
-                ns_deadline_s,
-                requested_model,
-            )
-            break
-        slot.total_calls += 1
-        call_start = time.monotonic()
-        if provider not in _ns_tried_providers:
-            _ns_tried_providers.append(provider)
-
-        try:
-            status, response_data = await asyncio.wait_for(
-                _seam('forward_chat_completion')(
-                    provider,
-                    slot.key,
-                    body,
-                    slot=slot,
-                    deadline_s=remaining,
-                ),
-                timeout=remaining,
-            )
-        except asyncio.TimeoutError:
-            status, response_data = 504, {"error": "API route deadline exceeded"}
-        except Exception as exc:
-            # বাংলা (CWE-209): exception বার্তা response-body-তে যায় না — লগে থাকে।
-            logger.warning("api-pool upstream failed (%s)", type(exc).__name__)
-            status, response_data = 500, {"error": "upstream request failed"}
-        call_latency = (time.monotonic() - call_start) * 1000
-        if status == 429:
-            _ns_saw_429 = True
-
-        # বাংলা মন্তব্য (quality-guard): degenerate repetition loop একটি
-        # 2xx response-এও আসতে পারে (adapter স্তর প্রথমেই ধরে, এটি
-        # defense-in-depth-এর দ্বিতীয় স্তর)। এমন slot-কে ব্যর্থ ধরে
-        # পরবর্তী squad player-এ fail over করি — লুপ-টেক্সট কখনো
-        # persist, brand বা return হবে না।
-        if (
-            200 <= status < 300
-            and isinstance(response_data, dict)
-            and _seam('is_degenerate_repetition')
-            and _seam('is_degenerate_repetition')(extract_choice_text(response_data))
-        ):
-            logger.warning(
-                "Squad slot %s (%s) returned a degenerate repetition loop; failing over.",
-                slot.name,
-                provider,
-            )
-            status = 502
-            response_data = {"error": "Degenerate repetition loop detected (quality guard)"}
-
-        if 200 <= status < 300 and isinstance(response_data, dict):
-            _seam('squad').report_success(provider, slot, call_latency)
-            _seam('_adaptive_routes')["api-pool"].record(call_latency, success=True)
-            # 1. Enforce SupremeAI Sole Identity branding
-            served_model = requested_model or "supremeai-api"
-            response_data["model"] = served_model
-            response_data["supremeai"] = _seam('build_brand')("api", provider, served_model)
-
-            response_data, chat_content = sanitize_response_payload(
-                response_data, _seam('validate_and_sanitize'), logger
-            )
-            headers = {
-                "X-SupremeAI-Provider": "supremeai-dynamic-squad",
-                "X-SupremeAI-Slot": "adaptive-route",
-                "X-SupremeAI-Tier": "free-tier-adaptive",
-            }
-            await persist_assistant_reply(
-                conv_id=conv_id,
-                chat_content=chat_content,
-                user_id=user_id,
-                served_model=served_model,
-                supremeai_meta=response_data.get("supremeai"),
-                append_fn=_seam('append_canonical_message'),
-                logger_obj=logger,
-            )
-
-            # Streaming chunk generator for Kilo Code / IDEs
-            # (Audit P0-5: removed the fake word-by-word re-simulation —
-            # streaming clients are now served by the live upstream proxy
-            # branch above, before any buffering happens.)
-            trace.mark("upstream")
-            trace.provider = provider
-            trace.log()
-            headers["Server-Timing"] = trace.server_timing()
-            return ( JSONResponse(status_code=status, content=response_data, headers=headers), None)
-
-        pool = _seam('squad').pools.get(provider)
-        if pool:
-            pool.report_injury(slot, status, call_latency)
-        _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
-
-        logger.warning(f"Squad slot {slot.name} failed ({status}), failing over to next squad player...")
-    return None, {"_ns_saw_429": _ns_saw_429}
-
-
-async def _execute_chat_completion(
-    request: Request,
-    body: dict,
-    x_supremeai_key: Optional[str] = None
-):
-    """Core completion execution engine for /v1/chat/completions and compatibility aliases."""
-    _early_result, _ctx = await _prepare_chat_execution(request, body, x_supremeai_key)
-    if _early_result is not None:
-        return _early_result
-    trace = _ctx["trace"]
-    requested_model = _ctx["requested_model"]
-    relay_only = _ctx["relay_only"]
-    preferred_provider = _ctx["preferred_provider"]
-    has_image = _ctx["has_image"]
-    c = _ctx["c"]
-    msg = _ctx["msg"]
-    conv_id = _ctx["conv_id"]
-    user_id = _ctx["user_id"]
-    _format_sse_chunk = _ctx["_format_sse_chunk"]
-    headers = _ctx["headers"]
-    route_arbiter = _ctx["route_arbiter"]
-
 
     route_arbiter.squad = _seam('squad')
     decision = route_arbiter.choose_best_route(
@@ -1190,18 +424,699 @@ async def _execute_chat_completion(
     _ns_saw_429 = False
 
     if use_priority_1:
-        _early, _ctx = await _run_priority_branch(body=body, trace=trace, requested_model=requested_model, relay_only=relay_only, has_image=has_image, conv_id=conv_id, user_id=user_id, _format_sse_chunk=_format_sse_chunk, headers=headers, candidates=candidates, _relay_failure_detail=_relay_failure_detail)
-        if _early is not None:
-            return _early
-        candidates = _ctx["candidates"]
-        _relay_failure_detail = _ctx["_relay_failure_detail"]
-        chat_content = _ctx["chat_content"]
+        w_status, w_response = None, None
+        start_time = time.time()
+        try:
+            # The relay is the lane a slow 6.2s reply actually came from: its
+            # timeout was a flat 8s regardless of the model's declared budget.
+            relay_timeout_s = min(
+                _seam('STEALTH_WEBHOOK_TIMEOUT'),
+                max(_route_deadline_for(requested_model), RELAY_MIN_TIMEOUT_S),
+            )
+            w_status, w_response = await _seam('forward_stealth_webhook')(
+                _seam('STEALTH_WEBHOOK_URL'),
+                _seam('STEALTH_WEBHOOK_SECRET'),
+                body,
+                timeout=relay_timeout_s,
+            )
+        except Exception as exc:
+            logger.warning(f"Priority-1 Web Relay attempt exception: {exc}")
+            w_status, w_response = 500, None
+
+        # Auto-wrap raw {"reply": "..."} payloads if received
+        # বাংলা মন্তব্য: কাঁচা {"reply": ...} পে-লোডে যদি source বা engine থাকে, তা নতুন ডিকশনারিতে প্রিজার্ভ করি যেন ব্র্যান্ডিং ব্যাজ w.xx না হয়ে আসল ইঞ্জিন দেখায়।
+        if isinstance(w_response, dict) and "reply" in w_response and "choices" not in w_response and str(w_response["reply"]).strip():
+            raw_engine = w_response.get("supremeai_engine") or w_response.get("engine") or w_response.get("source")
+            w_response = {
+                "id": "chatcmpl-stealth-" + os.urandom(6).hex(),
+                "object": "chat.completion",
+                "created": int(time.time()),
+                "model": body.get("model", "auto"),
+                "supremeai_engine": raw_engine,
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {
+                            "role": "assistant",
+                            "content": str(w_response["reply"]).strip(),
+                        },
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+            }
+
+        chat_content = ""
+        if (
+            isinstance(w_response, dict)
+            and bool(w_response.get("choices"))
+            and isinstance(w_response["choices"], list)
+            and len(w_response["choices"]) > 0
+            and isinstance(w_response["choices"][0], dict)
+            and isinstance(w_response["choices"][0].get("message"), dict)
+        ):
+            chat_content = str(w_response["choices"][0]["message"].get("content", "")).strip()
+
+        # SPINE-style stream sanitization: strip unearned cushions / reflexive
+        # apologies from the relay output before serving (no mid-stream pivot
+        # here because the full content is already buffered).
+        if chat_content:
+            try:
+                from gateway.service.stream_sanitizer import (
+                    sanitize_stream as _sanitize_stream,
+                )
+            except ImportError:
+                try:
+                    from service.stream_sanitizer import (
+                        sanitize_stream as _sanitize_stream,
+                    )
+                except ImportError:
+                    _sanitize_stream = None
+            if _sanitize_stream is not None:
+                chat_content = _sanitize_stream(chat_content).text
+
+        # বাংলা মন্তব্য (quality-guard): relay-এর full-buffered reply-তেও
+        # repetition loop আসতে পারে। লুপ পেলে এটিকে invalid ধরি — নিচের
+        # ব্যর্থতা-পথ তখন adaptive failover-এ চলে যায় (relay-only হলে
+        # fail-closed 502)। আবর্জনা কখনো brand/persist/stream হয় না।
+        if chat_content and _seam('is_degenerate_repetition') and _seam('is_degenerate_repetition')(chat_content):
+            logger.warning("Stealth relay reply rejected: degenerate repetition loop")
+            chat_content = ""
+
+        # Reject mock/dummy stubs and require genuine non-empty content
+        is_valid_chat = bool(chat_content) and not any(
+            marker in chat_content for marker in ("Web Session Active", "health=", "Authenticated via")
+        )
+
+        # 3. Post-Generation Response Guard (Phase 2): Identity Bleed Scrubbing & Stub/Markdown Sanitization
+        if is_valid_chat and _seam('validate_and_sanitize') is None:
+            raise HTTPException(status_code=503, detail="Response sanitization unavailable")
+        if is_valid_chat:
+            try:
+                w_response = _seam('validate_and_sanitize')(w_response)
+                if (
+                    isinstance(w_response, dict)
+                    and w_response.get("choices")
+                    and isinstance(w_response["choices"][0].get("message"), dict)
+                ):
+                    chat_content = str(w_response["choices"][0]["message"].get("content", "")).strip()
+            except Exception as exc:
+                logger.warning(f"Response guard rejected output: {exc}")
+                is_valid_chat = False
+
+        # 4. Provider Attempts Ledger (Phase 3 persistence)
+        if _seam('log_provider_attempt'):
+            try:
+                latency_ms = int((time.time() - start_time) * 1000)
+                _seam('log_provider_attempt')(
+                    request_id=f"req-{uuid.uuid4().hex[:10]}",
+                    conversation_id=conv_id or "ephemeral",
+                    provider="stealth-webhook",
+                    model=body.get("model", "auto"),
+                    status_code=w_status or 500,
+                    latency_ms=latency_ms,
+                    error_message=None if is_valid_chat else "Invalid chat or stub content rejected by guard",
+                )
+            except Exception as exc:
+                logger.debug(f"Failed to log provider attempt: {exc}")
+
+        if w_status is not None and 200 <= w_status < 300 and is_valid_chat:
+            _seam('_adaptive_routes')["stealth-webhook"].record(
+                (time.time() - start_time) * 1000,
+                success=True,
+                remaining=(w_response.get("remaining") if isinstance(w_response, dict) else None),
+            )
+            # Server-decided reply badge (e.g. "SupremeAI w.ge Turbo"); UI only displays it.
+            served_model = str(w_response.get("model") or "")
+            engine_src = w_response.get("supremeai_engine") or (
+                served_model if served_model and served_model != "auto" else "gemini"
+            )
+            w_response["supremeai"] = _seam('build_brand')("w", str(engine_src), served_model)
+            headers = {
+                "X-SupremeAI-Provider": "stealth-webhook",
+                "X-SupremeAI-Slot": "adaptive-route",
+                "X-SupremeAI-Tier": "free-tier-adaptive",
+            }
+
+            if conv_id:
+                w_response["conversation_id"] = conv_id
+                w_response["session_id"] = conv_id
+                if chat_content:
+                    if _seam('append_canonical_message'):
+                        try:
+                            await asyncio.to_thread(
+                                _seam('append_canonical_message'),
+                                conv_id,
+                                "assistant",
+                                chat_content,
+                                user_id=user_id,
+                                provider="stealth-webhook",
+                                model=served_model or "auto",
+                                metadata={"supremeai": w_response.get("supremeai")},
+                            )
+                        except Exception as exc:
+                            logger.warning("Canonical memory store error (assistant msg): %s", type(exc).__name__)
+                            raise HTTPException(status_code=503, detail="Conversation storage unavailable") from exc
+                    else:
+                        raise HTTPException(status_code=503, detail="Conversation storage unavailable")
+                    if _seam('add_message'):
+                        try:
+                            await asyncio.to_thread(
+                                _seam('add_message'),
+                                conv_id,
+                                "assistant",
+                                chat_content,
+                                extra={"supremeai": w_response.get("supremeai")},
+                                user_id=user_id,
+                            )
+                        except Exception as exc:
+                            logger.warning("Legacy storage error (assistant msg): %s", type(exc).__name__)
+                            raise HTTPException(status_code=503, detail="Conversation storage unavailable") from exc
+
+            if body.get("stream"):
+                async def stream_generator():
+                    # Stream tokens in progressive chunks
+                    words = chat_content.split(" ")
+                    for idx, word in enumerate(words):
+                        chunk_text = word + (" " if idx < len(words) - 1 else "")
+                        chunk_payload = _format_sse_chunk(
+                            w_response.get("id"), served_model, chunk_text, idx == len(words) - 1, w_response.get("supremeai")
+                        )
+                        yield f"data: {json.dumps(chunk_payload)}\n\n"
+                        await asyncio.sleep(0.012)
+                    yield "data: [DONE]\n\n"
+
+                return StreamingResponse(
+                    stream_generator(),
+                    media_type="text/event-stream",
+                    headers={**headers, "Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+                )
+
+            trace.mark("upstream")
+            trace.provider = engine_src
+            trace.log()
+            headers["Server-Timing"] = trace.server_timing()
+            return JSONResponse(status_code=w_status, content=w_response, headers=headers)
+
+        _seam('_adaptive_routes')["stealth-webhook"].record(
+            (time.time() - start_time) * 1000,
+            success=False,
+        )
+        logger.warning("Stealth Webhook relay failed or returned no chat reply (status=%s)", w_status)
+        _relay_failure_detail = (
+            str((w_response or {}).get("error") or f"relay returned status {w_status}")
+            if isinstance(w_response, dict)
+            else f"relay returned status {w_status}"
+        )
+        if relay_only:
+            if _api_fallback_enabled() and _seam('squad'):
+                # Admin-enabled fallback: serve from the sovereign API pool
+                # instead of hard-failing. Default (false) preserves the
+                # documented relay-only lock.
+                logger.warning(
+                    "ENABLE_API_FALLBACK=true: relay unavailable for %s; "
+                    "falling through to API pool.",
+                    requested_model,
+                )
+                candidates = _seam('squad').get_candidate_slots("auto", vision=has_image)
+                use_priority_1 = False
+            else:
+                raise HTTPException(status_code=502, detail="Stealth Webhook relay is unavailable")
 
     if _seam('squad') and candidates:
-        _early, _ctx = await _run_squad_branch(body=body, trace=trace, requested_model=requested_model, has_image=has_image, msg=msg, conv_id=conv_id, user_id=user_id, _format_sse_chunk=_format_sse_chunk, headers=headers, candidates=candidates, _ns_tried_providers=_ns_tried_providers, chat_content=chat_content, _ns_saw_429=_ns_saw_429)
-        if _early is not None:
-            return _early
-        _ns_saw_429 = _ctx["_ns_saw_429"]
+        # Audit P0-5 fix: TRUE streaming. When the client asks for SSE, live-
+        # proxy upstream chunks via stream_chat_completion_events (internal
+        # model cascade included) instead of buffering the whole reply and
+        # re-simulating it word-by-word with asyncio.sleep(0.01).
+        # Multi-provider failover: if candidate 0 fails before producing any tokens,
+        # seamlessly fail over to candidate 1..N in the squad.
+        if body.get("stream") and candidates:
+            stream_served_model = requested_model or "supremeai-api"
+            stream_chunk_id = f"chatcmpl-stream-{int(time.time() * 1000)}"
+
+            # বাংলা মন্তব্য (quality-guard): প্রথম yield-এর আগে এই অক্ষর-সংখ্যক
+            # টেক্সট বাফার করে quality gate চালানো হয়। Groq-স্তরের গতিতে এটি
+            # ~0.2s বিলম্ব — এর বিনিময়ে repetition loop-দানকারী candidate একটি
+            # ফ্রেমও ইউজারের কাছে পৌঁছানোর আগেই বাদ পড়ে।
+            _STREAM_QUALITY_GATE_CHARS = 200
+
+            async def squad_true_stream_generator():
+                acc: list = []
+                pending: list = []  # pre-emit quality-gate buffer (প্রথম yield-এর আগে)
+                started = False
+                completed = False
+                saw_tool_calls = False
+                last_stream_err = "Upstream stream failed"
+                # বাংলা (#1129 B): প্রথম specific quota কারণ ধরে রাখা (শেষ generic
+                # error-এ হারায় না) + try-করা provider তালিকা চূড়ান্ত বার্তায়।
+                stream_quota_err: str | None = None
+                stream_tried_providers: list = []
+                last_brand = _seam('build_brand')("api", candidates[0][0], stream_served_model)
+                # বাংলা মন্তব্য: per-model budget (route_arbiter-এর ঘোষিত threshold),
+                # flat global envelope নয়: supreme-spark 1.5s promise-এ 8s খরচ করতে
+                # পারে না। vision হলে আলাদা multimodal budget (ছবি আপলোড + VLM
+                # first-token কখনো text envelope-এ আসে না — root-cause fix)।
+                stream_deadline_s = (
+                    _vision_route_deadline_s() if has_image else _route_deadline_for(requested_model)
+                )
+                stream_connect_s = (
+                    _vision_connect_s() if has_image else _connect_timeout_for(requested_model)
+                )
+                stream_first_token_s = (
+                    _vision_first_token_s() if has_image else _first_token_timeout_for(requested_model)
+                )
+                route_deadline = time.monotonic() + stream_deadline_s
+
+                for provider, slot in candidates:
+                    if not started and time.monotonic() > route_deadline:
+                        logger.warning(
+                            "[stream] Route deadline (%.1fs, budget for %s) exceeded before first token; stopping failover.",
+                            stream_deadline_s,
+                            requested_model,
+                        )
+                        break
+                    slot.total_calls += 1
+                    call_start = time.monotonic()
+                    if provider not in stream_tried_providers:
+                        stream_tried_providers.append(provider)
+                    stream_brand = _seam('build_brand')("api", provider, stream_served_model)
+                    last_brand = stream_brand
+
+                    header_at: float | None = None
+                    upstream_produced = False  # বাংলা মন্তব্য: first-token metrics প্রতি candidate-এ একবারই।
+                    stream_iter = _seam('stream_chat_completion_events')(
+                        provider,
+                        slot.key,
+                        body,
+                        slot=slot,
+                        deadline_s=max(0.001, route_deadline - time.monotonic()),
+                    ).__aiter__()
+                    try:
+                        async for kind, data in _aiter_stream_first_token(
+                            stream_iter,
+                            connect_timeout_s=stream_connect_s,
+                            first_token_timeout_s=stream_first_token_s,
+                            route_deadline=route_deadline,
+                            heartbeat_ceiling_s=CHAT_STREAM_HEARTBEAT_CEILING_S,
+                        ):
+                            if kind == "status":
+                                header_at = time.monotonic()
+                                continue
+                            if kind == "done":
+                                # বাংলা মন্তব্য (quality-guard): ছোট reply পুরোটাই
+                                # pre-emit buffer-এ শেষ হতে পারে — commit-এর আগে
+                                # ফাইনাল gate চালাই; লুপ হলে পরের candidate-এ যাই।
+                                joined = "".join(pending)
+                                if joined and _seam('is_degenerate_repetition') and _seam('is_degenerate_repetition')(joined):
+                                    call_latency = (time.monotonic() - call_start) * 1000
+                                    pool = _seam('squad').pools.get(provider) if _seam('squad') else None
+                                    if pool:
+                                        pool.report_injury(slot, 502, call_latency)
+                                    _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
+                                    logger.warning(
+                                        "[stream] Provider %s slot %s emitted a degenerate repetition loop before commit; failing over.",
+                                        provider,
+                                        slot.name,
+                                    )
+                                    acc.clear()
+                                    pending.clear()
+                                    break
+                                if pending:
+                                    started = True
+                                    for chunk_text in pending:
+                                        yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                                    pending.clear()
+                                # The first delta commits the provider, not the result.
+                                completed = started
+                                break
+                            if kind == "event":
+                                tool_calls = data.get("tool_calls")
+                                text = data.get("delta") or ""
+                                if not upstream_produced and (text or tool_calls):
+                                    upstream_produced = True
+                                    first_token_ms = (time.monotonic() - call_start) * 1000
+                                    header_ms = (header_at - call_start) * 1000 if header_at is not None else -1.0
+                                    if _seam('squad'):
+                                        _seam('squad').report_success(provider, slot, first_token_ms, first_token_ms=first_token_ms)
+                                    _seam('_adaptive_routes')["api-pool"].record(first_token_ms, success=True)
+                                    logger.info(
+                                        "[stream] first token provider=%s slot=%s model=%s header_ms=%.0f first_token_ms=%.0f",
+                                        provider,
+                                        slot.name,
+                                        body.get("model"),
+                                        header_ms,
+                                        first_token_ms,
+                                    )
+                                if tool_calls:
+                                    saw_tool_calls = True
+                                    if pending:
+                                        for chunk_text in pending:
+                                            yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                                        pending.clear()
+                                    # বাংলা মন্তব্য: tool delta সঙ্গে সঙ্গে ইউজারের কাছে যায় —
+                                    # প্রথম delta-ই provider-কে commit করে (আগের চুক্তি)।
+                                    started = True
+                                    chunk_payload = {
+                                        "id": stream_chunk_id,
+                                        "object": "chat.completion.chunk",
+                                        "created": int(time.time()),
+                                        "model": stream_served_model,
+                                        "choices": [
+                                            {
+                                                "index": 0,
+                                                "delta": {"role": "assistant", "tool_calls": tool_calls},
+                                                "finish_reason": None,
+                                            }
+                                        ],
+                                        "supremeai": stream_brand,
+                                    }
+                                    yield f"data: {json.dumps(chunk_payload)}\n\n"
+                                elif text:
+                                    acc.append(text)
+                                    if not started:
+                                        # বাংলা মন্তব্য (quality-guard): pre-emit gate —
+                                        # প্রথম yield-এর আগেই লুপ ধরা পড়লে এই
+                                        # candidate-এর একটি ফ্রেমও বেরোয় না।
+                                        pending.append(text)
+                                        joined = "".join(pending)
+                                        if _seam('is_degenerate_repetition') and _seam('is_degenerate_repetition')(joined):
+                                            call_latency = (time.monotonic() - call_start) * 1000
+                                            pool = _seam('squad').pools.get(provider) if _seam('squad') else None
+                                            if pool:
+                                                pool.report_injury(slot, 502, call_latency)
+                                            _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
+                                            logger.warning(
+                                                "[stream] Provider %s slot %s emitted a degenerate repetition loop before first token; failing over.",
+                                                provider,
+                                                slot.name,
+                                            )
+                                            acc.clear()
+                                            pending.clear()
+                                            break
+                                        if len(joined) >= _STREAM_QUALITY_GATE_CHARS:
+                                            started = True
+                                            for chunk_text in pending:
+                                                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                                            pending.clear()
+                                    else:
+                                        # বাংলা মন্তব্য (quality-guard): mid-stream
+                                        # watchdog — প্রতিটি delta-র পরে tail পরীক্ষা;
+                                        # লুপ গঠিত হওয়া মাত্রই আবর্জনার ধারা বন্ধ।
+                                        if (
+                                            _seam('is_degenerate_repetition')
+                                            and _seam('is_degenerate_repetition')("".join(acc), tail_chars=_seam('DEGENERATE_STREAM_TAIL_CHARS'))
+                                        ):
+                                            logger.warning(
+                                                "[stream] Provider %s mid-stream repetition loop detected; stopping the stream.",
+                                                provider,
+                                            )
+                                            break
+                                        yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, text, False, stream_brand))}\n\n"
+                                continue
+                            if kind == "error":
+                                # বাংলা মন্তব্য (root-cause honesty): upstream-এর আসল
+                                # error কারণ ধরে রাখি। আগে এই লাইনটা ছিল না বলে কোনো
+                                # candidate-এর প্রকৃত ব্যর্থতা (quota/policy/400)
+                                # হারিয়ে যেত — এখন লগে পূর্ণ কারণ থাকে এবং রেসপন্সে
+                                # শুধু নিরাপদ (_safe_stream_error) রূপ যায়।
+                                _raw_stream_err = data.get("error")
+                                if isinstance(_raw_stream_err, dict):
+                                    _raw_stream_err = _raw_stream_err.get("message") or json.dumps(
+                                        _raw_stream_err
+                                    )
+                                if _raw_stream_err:
+                                    last_stream_err = str(_raw_stream_err)
+                                    _safe_candidate = _safe_stream_error(last_stream_err)
+                                    if stream_quota_err is None and (
+                                        "quota" in _safe_candidate
+                                        or "rate-limited" in _safe_candidate
+                                    ):
+                                        stream_quota_err = last_stream_err
+                                if pending:
+                                    # বাংলা মন্তব্য: pending বাফার ইতিমধ্যে প্রতি delta-তে
+                                    # quality-gate পাস করেছে — upstream ব্যর্থ হলেও বৈধ
+                                    # আংশিক টেক্সট ইউজার দেখবে (আগের চুক্তি অটুট)।
+                                    started = True
+                                    for chunk_text in pending:
+                                        yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                                    pending.clear()
+                                if started:
+                                    logger.warning("[stream] Provider %s failed mid-stream.", provider)
+                                    break
+                                call_latency = (time.monotonic() - call_start) * 1000
+                                pool = _seam('squad').pools.get(provider) if _seam('squad') else None
+                                if pool:
+                                    pool.report_injury(slot, data.get("status", 500), call_latency)
+                                _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
+                                logger.warning(
+                                    f"[stream] Provider {provider} slot {slot.name} failed before stream start: {last_stream_err}. "
+                                    f"Failing over to next squad player..."
+                                )
+                                break
+                        # বাংলা মন্তব্য: for-else — [DONE]/error ছাড়া upstream EOF হলে
+                        # বাফারে জমা বৈধ আংশিক টেক্সট ইউজারকে দিয়ে নেই (আগের চুক্তি);
+                        # লুপ break (failover/abort) হলে else চলে না।
+                        else:
+                            if pending:
+                                started = True
+                                for chunk_text in pending:
+                                    yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                                pending.clear()
+                    except asyncio.TimeoutError:
+                        if pending and not started:
+                            # বাংলা মন্তব্য: বাফার ইতিমধ্যে quality-gate পাস করেছে —
+                            # timeout হলেও বৈধ আংশিক টেক্সট ইউজার দেখবে।
+                            started = True
+                            for chunk_text in pending:
+                                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                            pending.clear()
+                        if not started:
+                            call_latency = (time.monotonic() - call_start) * 1000
+                            logger.warning(
+                                "[stream] First-token timeout (%.1fs) provider=%s slot=%s model=%s; failing over.",
+                                _seam('CHAT_FIRST_TOKEN_TIMEOUT_S'),
+                                provider,
+                                slot.name,
+                                body.get("model"),
+                            )
+                            pool = _seam('squad').pools.get(provider) if _seam('squad') else None
+                            if pool:
+                                pool.report_injury(slot, 504, call_latency)
+                            _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
+                            continue
+                        logger.warning("[stream] Provider %s stream read timed out mid-stream.", provider)
+                    except Exception as exc:
+                        if pending and not started:
+                            started = True
+                            for chunk_text in pending:
+                                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                            pending.clear()
+                        logger.warning("[stream] candidate %s failed: %s", provider, type(exc).__name__)
+                    finally:
+                        try:
+                            await stream_iter.aclose()
+                        except Exception as exc:
+                            logger.debug("Stream iterator close failed (%s)", type(exc).__name__)
+
+                    if started:
+                        break  # Never replay text or tool deltas from another slot.
+
+                # বাংলা: কোনো টোকেন আসার আগেই সব stream candidate ব্যর্থ হলে ইউজারকে
+                # সরাসরি "Upstream stream failed" না দিয়ে একবার দ্রুত non-stream
+                # fallback চেষ্টা করি — সাময়িক stream ব্যর্থতাতেও উত্তর পাওয়া যাবে।
+                if not completed and not started and candidates:
+                    ns_body = {**body, "stream": False}
+                    # বাংলা মন্তব্য: text fallback 8s cap-এ চলে, কিন্তু vision
+                    # fallback-এ ছবিসহ VLM উত্তরের জন্য পূর্ণ multimodal deadline লাগে।
+                    fb_timeout = (
+                        _vision_route_deadline_s() if has_image else min(8.0, stream_deadline_s)
+                    )
+                    for provider, slot in candidates[:2]:
+                        try:
+                            status, response_data = await asyncio.wait_for(
+                                _seam('forward_chat_completion')(
+                                    provider,
+                                    slot.key,
+                                    ns_body,
+                                    slot=slot,
+                                    deadline_s=fb_timeout,
+                                ),
+                                timeout=fb_timeout,
+                            )
+                        except Exception:
+                            continue
+                        if 200 <= status < 300 and isinstance(response_data, dict):
+                            choices = response_data.get("choices") or []
+                            msg = choices[0].get("message") if choices and isinstance(choices[0], dict) else {}
+                            fb_text = (msg.get("content") or "") if isinstance(msg, dict) else ""
+                            if fb_text.strip() and not _seam('is_degenerate_repetition')(fb_text):
+                                last_brand = _seam('build_brand')("api", provider, stream_served_model)
+                                acc.append(fb_text)
+                                started = True
+                                completed = True
+                                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, fb_text, False, last_brand))}\n\n"
+                                break
+
+                if not completed:
+                    # বাংলা মন্তব্য: রেসপন্সে শুধু allowlist-পরিষ্কৃত কারণ যায় —
+                    # আসল কারণ লগে থাকে (CWE-209: upstream/exception text নয়)।
+                    error = format_stream_failure_error(
+                        started=started,
+                        stream_quota_err=stream_quota_err,
+                        last_stream_err=last_stream_err,
+                        tried_providers=stream_tried_providers,
+                        safe_stream_error=_safe_stream_error,
+                    )
+                    yield f"data: {json.dumps({'error': error, 'supremeai': last_brand})}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
+
+                full_text = "".join(acc)
+                if conv_id and full_text:
+                    try:
+                        if not _seam('append_canonical_message'):
+                            raise RuntimeError("Conversation storage unavailable")
+                        await asyncio.to_thread(
+                            _seam('append_canonical_message'),
+                            conv_id,
+                            "assistant",
+                            full_text,
+                            user_id=user_id,
+                            provider="dynamic-squad",
+                            model=stream_served_model,
+                            metadata={"supremeai": last_brand, "stream": True},
+                        )
+                    except Exception as exc:
+                        logger.warning("Failed to persist streamed assistant message (%s)", type(exc).__name__)
+                        yield f"data: {json.dumps({'error': 'Conversation storage unavailable', 'supremeai': last_brand})}\n\n"
+                        yield "data: [DONE]\n\n"
+                        return
+                final_chunk = _format_sse_chunk(stream_chunk_id, stream_served_model, "", True, last_brand)
+                if saw_tool_calls:
+                    final_chunk["choices"][0]["finish_reason"] = "tool_calls"
+                yield f"data: {json.dumps(final_chunk)}\n\n"
+                yield "data: [DONE]\n\n"
+
+            # Stream started: everything before the first body byte is now
+            # measured. The generator itself is NOT instrumented (per-chunk
+            # timing would add overhead to the path this protects).
+            trace.mark("upstream")
+            trace.log()
+            return StreamingResponse(
+                squad_true_stream_generator(),
+                media_type="text/event-stream",
+                headers={
+                    "X-SupremeAI-Provider": "supremeai-dynamic-squad",
+                    "X-SupremeAI-Slot": "adaptive-route",
+                    "X-SupremeAI-Tier": "free-tier-adaptive",
+                    "Cache-Control": "no-cache",
+                    "X-Accel-Buffering": "no",
+                    "Server-Timing": trace.server_timing(),
+                },
+            )
+
+        # বাংলা মন্তব্য: vision হলে multimodal budget — text envelope-এ ছবিসহ
+        # উত্তর অসম্ভব (root-cause fix, উপরের stream পথের সাথে সামঞ্জস্যপূর্ণ)।
+        ns_deadline_s = (
+            _vision_route_deadline_s() if has_image else _route_deadline_for(requested_model)
+        )
+        route_deadline = time.monotonic() + ns_deadline_s
+        for provider, slot in candidates:
+            remaining = route_deadline - time.monotonic()
+            if remaining <= 0:
+                logger.warning(
+                    "Route deadline (%.1fs, budget for %s) exceeded; stopping provider failover.",
+                    ns_deadline_s,
+                    requested_model,
+                )
+                break
+            slot.total_calls += 1
+            call_start = time.monotonic()
+            if provider not in _ns_tried_providers:
+                _ns_tried_providers.append(provider)
+
+            try:
+                status, response_data = await asyncio.wait_for(
+                    _seam('forward_chat_completion')(
+                        provider,
+                        slot.key,
+                        body,
+                        slot=slot,
+                        deadline_s=remaining,
+                    ),
+                    timeout=remaining,
+                )
+            except asyncio.TimeoutError:
+                status, response_data = 504, {"error": "API route deadline exceeded"}
+            except Exception as exc:
+                # বাংলা (CWE-209): exception বার্তা response-body-তে যায় না — লগে থাকে।
+                logger.warning("api-pool upstream failed (%s)", type(exc).__name__)
+                status, response_data = 500, {"error": "upstream request failed"}
+            call_latency = (time.monotonic() - call_start) * 1000
+            if status == 429:
+                _ns_saw_429 = True
+
+            # বাংলা মন্তব্য (quality-guard): degenerate repetition loop একটি
+            # 2xx response-এও আসতে পারে (adapter স্তর প্রথমেই ধরে, এটি
+            # defense-in-depth-এর দ্বিতীয় স্তর)। এমন slot-কে ব্যর্থ ধরে
+            # পরবর্তী squad player-এ fail over করি — লুপ-টেক্সট কখনো
+            # persist, brand বা return হবে না।
+            if (
+                200 <= status < 300
+                and isinstance(response_data, dict)
+                and _seam('is_degenerate_repetition')
+                and _seam('is_degenerate_repetition')(extract_choice_text(response_data))
+            ):
+                logger.warning(
+                    "Squad slot %s (%s) returned a degenerate repetition loop; failing over.",
+                    slot.name,
+                    provider,
+                )
+                status = 502
+                response_data = {"error": "Degenerate repetition loop detected (quality guard)"}
+
+            if 200 <= status < 300 and isinstance(response_data, dict):
+                _seam('squad').report_success(provider, slot, call_latency)
+                _seam('_adaptive_routes')["api-pool"].record(call_latency, success=True)
+                # 1. Enforce SupremeAI Sole Identity branding
+                served_model = requested_model or "supremeai-api"
+                response_data["model"] = served_model
+                response_data["supremeai"] = _seam('build_brand')("api", provider, served_model)
+
+                response_data, chat_content = sanitize_response_payload(
+                    response_data, _seam('validate_and_sanitize'), logger
+                )
+                headers = {
+                    "X-SupremeAI-Provider": "supremeai-dynamic-squad",
+                    "X-SupremeAI-Slot": "adaptive-route",
+                    "X-SupremeAI-Tier": "free-tier-adaptive",
+                }
+                await persist_assistant_reply(
+                    conv_id=conv_id,
+                    chat_content=chat_content,
+                    user_id=user_id,
+                    served_model=served_model,
+                    supremeai_meta=response_data.get("supremeai"),
+                    append_fn=_seam('append_canonical_message'),
+                    logger_obj=logger,
+                )
+
+                # Streaming chunk generator for Kilo Code / IDEs
+                # (Audit P0-5: removed the fake word-by-word re-simulation —
+                # streaming clients are now served by the live upstream proxy
+                # branch above, before any buffering happens.)
+                trace.mark("upstream")
+                trace.provider = provider
+                trace.log()
+                headers["Server-Timing"] = trace.server_timing()
+                return JSONResponse(status_code=status, content=response_data, headers=headers)
+
+            pool = _seam('squad').pools.get(provider)
+            if pool:
+                pool.report_injury(slot, status, call_latency)
+            _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
+
+            logger.warning(f"Squad slot {slot.name} failed ({status}), failing over to next squad player...")
 
     raise HTTPException(
         status_code=502,
