@@ -20,10 +20,9 @@ import os
 import sys
 import types
 
-import pytest
-
 import core.config
 import core.degraded_mode as degraded_mode
+import pytest
 from core.degraded_mode import sqlite_fallback_allowed
 from core.tools.code.fuzz_sandbox import SecurityError, run_sandbox_ast_check
 
@@ -39,6 +38,7 @@ from core.self_evolution.auto_skill_creator import (
     AutoSkillCreator,
     PersistenceUnavailableError,
 )
+
 from skills.installer import ALLOWED_SKILL_DEPENDENCIES, SkillInstaller
 from skills.installer import SecurityError as InstallerSecurityError
 from skills.registry import SkillRegistry
