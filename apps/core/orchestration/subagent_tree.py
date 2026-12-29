@@ -22,9 +22,7 @@ FEATURE_FLAG = "SUPREMEAI_SUBAGENTS_ENABLED"
 def _feature_enabled() -> bool:
     return _os.environ.get(FEATURE_FLAG, "").lower() in ("1", "true", "yes")
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Optional
 
 from core.session_events.event_log import AppendOnlySessionLog
 
