@@ -6,12 +6,11 @@ try:
     from bs4 import BeautifulSoup
 except ImportError:
     BeautifulSoup = None
-from pydantic import BaseModel
-
 from core.human_behavior import HumanBehaviorSimulators
 from core.monitoring.logging_config import logger
 from core.playwright_manager import get_global_browser
 from core.security import is_safe_url
+from pydantic import BaseModel
 
 try:
     from playwright.async_api import async_playwright
