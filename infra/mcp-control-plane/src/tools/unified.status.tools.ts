@@ -8,6 +8,7 @@ import { globalDependencyGraph } from "../health/dependency.js";
 import { listClients } from "../policy/client-registry.js";
 import { globalKillSwitch } from "../remediation/killswitch.js";
 import { redactSensitiveData } from "../diagnostics/redaction.js";
+import { resolveSlotStates } from "../registry/slot.resolver.js";
 
 /**
  * S0.4 / Unified Observability Hub: `status(scope, targetId?)`
@@ -105,6 +106,56 @@ export async function registerUnifiedStatusTool(server: McpServer): Promise<void
               text: `Status query error: ${(err as Error).message}`,
             },
           ],
+        };
+      }
+    }
+  );
+
+  server.tool(
+    "tower_slot_status",
+    "Read-only Blue-Green slot status for all 8 Render services (3 Blue-Green pairs + 2 standalone), resolved dynamically from Cloudflare KV ACTIVE_*_BACKEND pointers.",
+    {
+      forceRefresh: z
+        .boolean()
+        .default(false)
+        .describe("Bypass 60s KV cache and query Cloudflare KV live."),
+    },
+    async ({ forceRefresh }) => {
+      try {
+        const ctx = RequestContextStore.getStore();
+        const role = ctx?.role ?? "guest";
+        const accounts = getAccountsForRole(role).filter((a: ProviderAccount) => a.provider === "render");
+        const resolved = await resolveSlotStates({ forceRefresh });
+        const services = accounts.map((a) => ({
+          id: a.id,
+          displayName: a.displayName,
+          slotGroup: a.slotGroup ?? "standalone",
+          slotColor: a.slotColor ?? "standalone",
+          slotState: resolved.states[a.id] ?? "unknown",
+          url: a.url ?? "",
+          serviceId: a.serviceId ?? "",
+          health: globalHealthCache.getSnapshot(a.id)?.status ?? "unknown",
+        }));
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                redactSensitiveData({
+                  resolvedAt: resolved.resolvedAt,
+                  pairs: resolved.pairs,
+                  services,
+                }),
+                null,
+                2,
+              ),
+            },
+          ],
+        };
+      } catch (err) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: `tower_slot_status error: ${(err as Error).message}` }],
         };
       }
     }
