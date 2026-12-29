@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
 from core.capability_gateway import (
     CUSTOMER_SUPPORT_CAPABILITY,
     HEALTH_CAPABILITY,
