@@ -18,7 +18,7 @@ on:
       max_prs:
         description: "সর্বোচ্চ কয়টি PR mine করা হবে"
         required: false
-        default: "300"
+        default: "600"
         type: string
 
 permissions:
@@ -50,7 +50,7 @@ jobs:
         run: |
           python3 ops/ci/mine_pr_review_dataset.py \
             --repo "$GITHUB_REPOSITORY" \
-            --max-prs "${{ inputs.max_prs || '300' }}" \
+            --max-prs "${{ inputs.max_prs || '600' }}" \
             --out pr_review_dataset.jsonl \
             --summary pr_review_dataset.summary.json \
             --failures-out failure_traces.jsonl
