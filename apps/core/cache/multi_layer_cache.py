@@ -14,11 +14,10 @@ import time
 from typing import Any
 
 from cachetools import TTLCache
-from core.monitoring.metrics_collector import metrics_collector, record_cache_access
-
 from core.llm.token_budget import estimate_tokens
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
+from core.monitoring.metrics_collector import metrics_collector, record_cache_access
 from core.swarm_pubsub import swarm_streamer
 
 # Covered by the existing admin Redis cache purge (cache:*).
@@ -46,7 +45,6 @@ def _redis_key(key: _CacheKey) -> str:
 def _get_redis_client():
     """Lazily configure Redis; local reads remain available without it."""
     import redis.asyncio as aioredis
-
     from core.config import settings
 
     if not settings.redis_url:
