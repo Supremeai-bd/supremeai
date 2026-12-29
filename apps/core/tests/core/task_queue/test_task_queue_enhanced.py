@@ -16,7 +16,6 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-
 from core.monitoring.logging_config import logger
 from core.task_queue.task_queue_enhanced import (
     EnhancedTaskQueue,
