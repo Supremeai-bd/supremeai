@@ -15,7 +15,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from gateway.service import key_type_policy as ktp
 
 
@@ -276,7 +275,11 @@ def test_mint_tool_type_preset_fills_scopes_and_budget():
     root = _Path(__file__).resolve().parents[3]
     if str(root) not in _sys.path:
         _sys.path.insert(0, str(root))
-    from ops.ci.generate_gateway_keys import build_keys, policy_block, resolve_type_preset
+    from ops.ci.generate_gateway_keys import (
+        build_keys,
+        policy_block,
+        resolve_type_preset,
+    )
 
     scopes, max_req, window = resolve_type_preset(
         "task-audit-lowtoken", scopes_override=None, max_requests=None, window_seconds=None
