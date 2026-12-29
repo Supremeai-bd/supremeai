@@ -1,7 +1,5 @@
 
 import pytest
-from cryptography.fernet import Fernet
-from fastapi.testclient import TestClient
 
 # FIX (2026-11-24): these were imported as ``api.*`` (core/ is on pytest's
 # pythonpath). That imports the package a second time under a different module
@@ -10,6 +8,8 @@ from fastapi.testclient import TestClient
 # canonical name.
 from core.api.deps import get_current_user_token
 from core.api.routes.browser import router
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture()
