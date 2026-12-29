@@ -363,6 +363,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -401,11 +402,11 @@
   },
   "graph": {
     "modules": 2231,
-    "edges": 5930,
+    "edges": 5928,
     "edge_kinds": {
       "dispatch": 388,
       "dynamic": 60,
-      "import": 4568,
+      "import": 4566,
       "shell": 18,
       "string": 892,
       "type_checking": 4
@@ -24292,7 +24293,6 @@
         "apps.core.contracts.policy",
         "apps.core.contracts.security_policy",
         "apps.core.contracts.sqlite_store",
-        "apps.core.deployment.production_deploy",
         "apps.core.evolution.performance_monitor",
         "apps.core.external_agents.control.policy_engine",
         "apps.core.governance.policy_types",
@@ -37801,7 +37801,6 @@
         "apps.core.database.tenant_db",
         "apps.core.db",
         "apps.core.degraded_mode",
-        "apps.core.deployment.production_deploy",
         "apps.core.docs.examples.retry_integration_example",
         "apps.core.engine.cost_optimizer",
         "apps.core.engine.debate_engine",
