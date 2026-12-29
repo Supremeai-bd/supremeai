@@ -136,16 +136,20 @@ async function createMcpServer(memoryAdapter?: MemorySubAdapter): Promise<McpSer
       }
 
       // 2) Per-(identity, tool) rate limit (#686 item 4).
-      const toolRate = consumeToolRateLimit(sanitizedName);
-      if (!toolRate.allowed) {
-        return actionSafeGate({
-          isError: true,
-          content: [{
-            type: "text",
-            text: `Rate limit exceeded for tool '${sanitizedName}' (max ${env.runtime.toolRateLimitMax} per ${env.runtime.toolRateLimitWindowMs}ms per identity). Retry in ~${Math.ceil(toolRate.retryAfterMs / 1000)}s.`,
-          }],
-          metadata: { rateLimited: true, tool: sanitizedName, retryAfterMs: toolRate.retryAfterMs },
-        });
+      // Pure in-memory read-only discovery tools (tower_catalog, tower_describe) are exempt so
+      // agents can enumerate/describe all ~220 tools without tripping per-tool caps.
+      if (sanitizedName !== "tower_catalog" && sanitizedName !== "tower_describe") {
+        const toolRate = consumeToolRateLimit(sanitizedName);
+        if (!toolRate.allowed) {
+          return actionSafeGate({
+            isError: true,
+            content: [{
+              type: "text",
+              text: `Rate limit exceeded for tool '${sanitizedName}' (max ${env.runtime.toolRateLimitMax} per ${env.runtime.toolRateLimitWindowMs}ms per identity). Retry in ~${Math.ceil(toolRate.retryAfterMs / 1000)}s.`,
+            }],
+            metadata: { rateLimited: true, tool: sanitizedName, retryAfterMs: toolRate.retryAfterMs },
+          });
+        }
       }
 
       // 3) Input payload validation + strict size cap (#686 item 1).
