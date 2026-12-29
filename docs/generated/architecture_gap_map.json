@@ -363,6 +363,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -390,6 +391,7 @@
       "apps.core.logging_config",
       "apps.core.models",
       "apps.core.pyerrorfix.detectors.imports",
+      "apps.core.security",
       "apps.core.services.brain.semantic_encoder",
       "apps.core.tools",
       "apps.core.tools.health_checker",
@@ -401,11 +403,11 @@
   },
   "graph": {
     "modules": 2231,
-    "edges": 5921,
+    "edges": 5920,
     "edge_kinds": {
       "dispatch": 388,
       "dynamic": 60,
-      "import": 4559,
+      "import": 4558,
       "shell": 18,
       "string": 892,
       "type_checking": 4
@@ -479,31 +481,8 @@
   },
   "cycles": {
     "count": 14,
-    "modules": 111,
+    "modules": 109,
     "components": [
-      {
-        "size": 18,
-        "members": [
-          "apps.core.api.dependencies",
-          "apps.core.api.deps",
-          "apps.core.factory",
-          "apps.core.integration_layer",
-          "apps.core.llm.llm_gateway",
-          "apps.core.llm.llm_gateway.completion",
-          "apps.core.llm.llm_gateway.gateway",
-          "apps.core.runtime.task_executor",
-          "apps.core.runtime.task_runtime",
-          "apps.core.security",
-          "apps.core.security.authentication.rbac",
-          "apps.core.self_evolution.fitness_engine",
-          "apps.core.services.dynamic_planner",
-          "apps.core.services.intent_deciphering",
-          "apps.core.services.living_engine",
-          "apps.core.services.memory_service",
-          "apps.core.services.self_correction",
-          "apps.core.skill_manager"
-        ]
-      },
       {
         "size": 18,
         "members": [
@@ -525,6 +504,27 @@
           "apps.core.routing.capability_discovery",
           "apps.core.routing.capability_gateway",
           "apps.core.startup.services"
+        ]
+      },
+      {
+        "size": 16,
+        "members": [
+          "apps.core.api.dependencies",
+          "apps.core.api.deps",
+          "apps.core.factory",
+          "apps.core.integration_layer",
+          "apps.core.llm.llm_gateway",
+          "apps.core.llm.llm_gateway.completion",
+          "apps.core.llm.llm_gateway.gateway",
+          "apps.core.runtime.task_executor",
+          "apps.core.runtime.task_runtime",
+          "apps.core.self_evolution.fitness_engine",
+          "apps.core.services.dynamic_planner",
+          "apps.core.services.intent_deciphering",
+          "apps.core.services.living_engine",
+          "apps.core.services.memory_service",
+          "apps.core.services.self_correction",
+          "apps.core.skill_manager"
         ]
       },
       {
@@ -793,8 +793,8 @@
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1897,
-      "opaque_subtree": 317
+      "import": 1895,
+      "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
       "apps.gateway.service.app": 1747,
@@ -46374,6 +46374,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.security",
         "apps.core.security.security_pipeline"
       ],
       "kind": "import"
@@ -46408,7 +46409,8 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.app_builder"
+        "apps.core.app_builder",
+        "apps.core.security"
       ],
       "kind": "import"
     },
@@ -46443,6 +46445,7 @@
       "via": [
         "apps.core",
         "apps.core.api_key_vault",
+        "apps.core.security",
         "apps.gateway.service.compat.admin_platform"
       ],
       "kind": "import"
@@ -46481,6 +46484,7 @@
         "apps.core.autonoguard_engine",
         "apps.core.immune_system",
         "apps.core.orchestration.swarm_agent_roles",
+        "apps.core.security",
         "apps.core.self_evolution.self_evolution_agent"
       ],
       "kind": "import"
@@ -46514,7 +46518,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.core"
+        "apps.core",
+        "apps.core.security"
       ],
       "kind": "opaque_subtree"
     },
@@ -46547,7 +46552,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.core"
+        "apps.core",
+        "apps.core.security"
       ],
       "kind": "opaque_subtree"
     },
@@ -46582,6 +46588,7 @@
       "via": [
         "apps.core",
         "apps.core.analyze_coverage",
+        "apps.core.security",
         "apps.core.security.tool_gateway"
       ],
       "kind": "import"
@@ -46616,6 +46623,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.security",
         "apps.core.security.authentication.auth_middleware",
         "apps.core.security.authentication.rbac"
       ],
@@ -46652,6 +46660,7 @@
       "via": [
         "apps.core",
         "apps.core.app_builder",
+        "apps.core.security",
         "apps.core.tools.api_gateway"
       ],
       "kind": "import"
@@ -46740,7 +46749,8 @@
       "via": [
         "apps.core",
         "apps.core.analyze_coverage",
-        "apps.core.app_builder"
+        "apps.core.app_builder",
+        "apps.core.security"
       ],
       "kind": "import"
     },
@@ -46774,6 +46784,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.security",
         "apps.core.services.tool_forge",
         "apps.core.skill_manager",
         "apps.core.tools.code.safe_executor",
@@ -46812,7 +46823,8 @@
       "via": [
         "apps.core",
         "apps.core.memory.pii_sanitizer",
-        "apps.core.plugins.mcp_security"
+        "apps.core.plugins.mcp_security",
+        "apps.core.security"
       ],
       "kind": "import"
     },
@@ -46846,6 +46858,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.security",
         "apps.core.services.hitl.hitl_ledger"
       ],
       "kind": "import"
@@ -46882,7 +46895,7 @@
         "apps.core",
         "apps.core.security"
       ],
-      "kind": "import"
+      "kind": "opaque_subtree"
     },
     "apps.core.security.env_vault": {
       "entrypoints": [
@@ -46913,7 +46926,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.core"
+        "apps.core",
+        "apps.core.security"
       ],
       "kind": "opaque_subtree"
     },
@@ -46950,6 +46964,7 @@
         "apps.core.evolution.benchmark_runner",
         "apps.core.evolution.change_proposal",
         "apps.core.orchestration.cognitive_pipeline_dispatcher",
+        "apps.core.security",
         "apps.core.self_evolution.auto_skill_creator"
       ],
       "kind": "import"
@@ -46984,6 +46999,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.security",
         "apps.core.security.secret_vault",
         "ops.ci.generate_env_example"
       ],
@@ -47018,7 +47034,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.core"
+        "apps.core",
+        "apps.core.security"
       ],
       "kind": "opaque_subtree"
     },
@@ -47053,6 +47070,7 @@
       "via": [
         "apps.core",
         "apps.core.analyze_coverage",
+        "apps.core.security",
         "apps.core.security.injections.sql_prevention"
       ],
       "kind": "import"
@@ -47089,7 +47107,7 @@
         "apps.core",
         "apps.core.security"
       ],
-      "kind": "import"
+      "kind": "opaque_subtree"
     },
     "apps.core.security.intelligence.guardian_ai": {
       "entrypoints": [
@@ -47121,6 +47139,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.security",
         "apps.core.tools.code.auto_pr_pipeline"
       ],
       "kind": "import"
@@ -47157,6 +47176,7 @@
         "apps.core",
         "apps.core.ip_blocklist_manager",
         "apps.core.rules_mutator",
+        "apps.core.security",
         "apps.core.security.protection.honeypot"
       ],
       "kind": "import"
@@ -47194,6 +47214,7 @@
         "apps.core.analyze_coverage",
         "apps.core.api.routes.browser._health",
         "apps.core.app_builder",
+        "apps.core.security",
         "apps.core.security.security_pipeline"
       ],
       "kind": "import"
@@ -47229,6 +47250,7 @@
       "via": [
         "apps.browser.runtime.content_screen",
         "apps.core",
+        "apps.core.security",
         "apps.gateway.service.epistemic_router",
         "apps.gateway.service.moderation"
       ],
@@ -47264,7 +47286,8 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.app_builder"
+        "apps.core.app_builder",
+        "apps.core.security"
       ],
       "kind": "import"
     },
@@ -47297,7 +47320,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.core"
+        "apps.core",
+        "apps.core.security"
       ],
       "kind": "opaque_subtree"
     },
@@ -47334,6 +47358,7 @@
         "apps.core.api.routes.browser._automation",
         "apps.core.api.routes.browser._crown_jewel",
         "apps.core.api.routes.browser._render_proxy",
+        "apps.core.security",
         "apps.core.tools.browser.session_manager"
       ],
       "kind": "import"
@@ -47403,7 +47428,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.core"
+        "apps.core",
+        "apps.core.security"
       ],
       "kind": "opaque_subtree"
     },
@@ -47438,6 +47464,7 @@
       "via": [
         "apps.core",
         "apps.core.microvm_sandbox",
+        "apps.core.security",
         "apps.core.self_evolution.auto_skill_creator"
       ],
       "kind": "import"
@@ -47475,6 +47502,7 @@
         "apps.core.microvm_sandbox",
         "apps.core.sandbox.docker_sandbox",
         "apps.core.sandbox.file_isolation_gate",
+        "apps.core.security",
         "apps.core.services.tool_forge",
         "apps.core.tools.agent_tools"
       ],
@@ -47509,7 +47537,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.core"
+        "apps.core",
+        "apps.core.security"
       ],
       "kind": "opaque_subtree"
     },
@@ -47545,6 +47574,7 @@
         "apps.core",
         "apps.core.analyze_coverage",
         "apps.core.config",
+        "apps.core.security",
         "ops.ci.check_critical_invariants",
         "ops.ci.readiness_contract"
       ],
@@ -47583,6 +47613,7 @@
         "apps.core.api.routes.browser",
         "apps.core.api.routes.onboarding",
         "apps.core.api.routes.pool",
+        "apps.core.security",
         "apps.core.security.security_vault",
         "apps.core.tools.browser.playwright_browser_agent",
         "apps.core.tools.social.email_agent",
@@ -47619,7 +47650,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.core"
+        "apps.core",
+        "apps.core.security"
       ],
       "kind": "opaque_subtree"
     },
@@ -47655,6 +47687,7 @@
         "apps.core",
         "apps.core.api.routes.agent_action",
         "apps.core.api.routes.integrations",
+        "apps.core.security",
         "apps.core.tools.devops.github_agent",
         "apps.core.tools.devops.gitlab_agent"
       ],
@@ -47693,7 +47726,8 @@
         "apps.core.api.routes.agent_action",
         "apps.core.mcp_runtime.mcp_client",
         "apps.core.orchestration.cognitive_pipeline_dispatcher",
-        "apps.core.orchestration.conversation_orchestrator"
+        "apps.core.orchestration.conversation_orchestrator",
+        "apps.core.security"
       ],
       "kind": "import"
     },
@@ -47727,6 +47761,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.security",
         "apps.core.services.video_to_code_pipeline",
         "apps.core.tools.code.auto_test_generator",
         "apps.core.tools.code.diagram_to_architecture",
@@ -47767,6 +47802,7 @@
       "via": [
         "apps.browser.web_scraper",
         "apps.core",
+        "apps.core.security",
         "apps.core.services.integration_discovery",
         "apps.core.tools.agent_tools",
         "apps.core.tools.browser.web_scraper"
@@ -47802,7 +47838,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.core"
+        "apps.core",
+        "apps.core.security"
       ],
       "kind": "opaque_subtree"
     },
@@ -47836,6 +47873,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.security",
         "apps.core.security.env_vault"
       ],
       "kind": "import"
@@ -47874,7 +47912,8 @@
         "apps.core.api.routes.approval_manager",
         "apps.core.api.routes.ci_dashboard_api",
         "apps.core.api.routes.realtime_dashboard",
-        "apps.core.api.routes.service_topology"
+        "apps.core.api.routes.service_topology",
+        "apps.core.security"
       ],
       "kind": "import"
     },
