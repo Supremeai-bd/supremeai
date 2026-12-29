@@ -24,7 +24,7 @@ Environment:
     REDIS_URL                 — Redis URL for distributed locking (optional)
     SLACK_WEBHOOK_URL         — Alert channel (optional)
     DISCORD_WEBHOOK_URL       — Alert channel (optional)
-    PRICING_TIERS_PATH        — Path to pricing_tiers.json (default: backend/config/pricing_tiers.json)
+    PRICING_TIERS_PATH        — Path to pricing_tiers.json (default: apps/core/config/pricing_tiers.json, SSOT-resolved — #3074)
 """
 
 import sys
@@ -97,10 +97,12 @@ def quota_thresholds(pricing_tiers: dict[str, Any]) -> tuple[float, float]:
         warn = float(raw.get("warn_pct", 80))
         suspend = float(raw.get("suspend_pct", 100))
     except (TypeError, ValueError):
-        logger.warning("quota thresholds invalid (%r) — using defaults 80/100", raw)
+        # বাংলা মন্তব্য: loguru str.format ব্যবহার করে — %-স্টাইল আর্গুমেন্ট
+        # লগে আসল মান ছাপত না (#3074); ফাইলের বাকি লগের মতো f-string।
+        logger.warning(f"quota thresholds invalid ({raw!r}) — using defaults 80/100")
         return 80.0, 100.0
     if not (0 < warn < suspend <= 100):
-        logger.warning("quota thresholds out of order (warn=%s suspend=%s) — using defaults 80/100", warn, suspend)
+        logger.warning(f"quota thresholds out of order (warn={warn} suspend={suspend}) — using defaults 80/100")
         return 80.0, 100.0
     return warn, suspend
 
@@ -130,12 +132,17 @@ class QuotaEnforcer:
         self._redis_lock: Any = None
 
     def _load_pricing_tiers(self) -> dict[str, Any]:
+        # বাংলা মন্তব্য (Rule 16 — Single Shared Capability, #3074): লোড+ভ্যালিডেশন
+        # এখন একমাত্র SSOT loader-ই করে — নিজস্ব open/json.load কপি হার্ড-কাট
+        # (#2907-ধারা)। CLI --pricing-path override SSOT-এর ঐচ্ছিক path প্যারাম
+        # দিয়ে বহাল; ব্যর্থতায় আগের মতোই graceful {} — thresholds fallback চালু।
         if not self.pricing_path.exists():
             logger.warning(f"Pricing tiers file not found: {self.pricing_path}")
             return {}
         try:
-            with open(self.pricing_path, encoding="utf-8") as f:
-                return json.load(f)
+            from apps.core.services.billing.pricing_tiers_ssot import load_pricing_tiers
+
+            return load_pricing_tiers(self.pricing_path)
         except Exception as e:
             logger.error(f"Failed to load pricing tiers: {e}")
             return {}
