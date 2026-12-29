@@ -53,9 +53,8 @@ class TestDatabaseUrlResolution:
         assert db._get_database_url() == "postgresql+asyncpg://u:p@host:5432/t"
 
     def test_missing_url_raises_runtime_error_no_sqlite_fallback(self, monkeypatch):
-        import pytest
-
         import core.db as db
+        import pytest
 
         monkeypatch.delenv("DATABASE_URL", raising=False)
         monkeypatch.setattr(
@@ -96,9 +95,8 @@ class TestLazyEngineResolution:
 class TestDatabaseHealthCheck:
     def test_check_database_true_with_working_async_engine(self, monkeypatch):
         """The critical readiness check must pass against a live async engine."""
-        from sqlalchemy.ext.asyncio import create_async_engine
-
         import core.app_builder as ab
+        from sqlalchemy.ext.asyncio import create_async_engine
 
         probe_engine = create_async_engine("sqlite+aiosqlite://")
 
