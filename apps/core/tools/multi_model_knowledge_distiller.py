@@ -20,6 +20,7 @@ BACKEND_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "ba
 sys.path.insert(0, BACKEND_ROOT)
 
 from core.config import settings
+
 from monitoring.logging import get_logger
 from services.memory_service import CascadeMemoryService
 
@@ -188,7 +189,7 @@ class MultiModelDistiller:
                 if resp.status_code == 200:
                     data = resp.json()
                     return data.get("result", {}).get("response", "")
-        except Exception as e:  # noqa: BLE001 — provider fallback chain, never raises
+        except Exception as e:
             logger.warning(f"Cloudflare AI generation fallback: {e}")
         return ""
 
@@ -218,7 +219,7 @@ class MultiModelDistiller:
                 if resp.status_code == 200:
                     data = resp.json()
                     return data["candidates"][0]["content"]["parts"][0]["text"]
-        except Exception as e:  # noqa: BLE001 — provider fallback chain, never raises
+        except Exception as e:
             logger.warning(f"Gemini generation fallback: {e}")
         return ""
 
@@ -259,7 +260,7 @@ class MultiModelDistiller:
                 if resp.status_code == 200:
                     data = resp.json()
                     return data["choices"][0]["message"]["content"]
-        except Exception as e:  # noqa: BLE001 — provider fallback chain, never raises
+        except Exception as e:
             logger.warning(f"{provider_label} generation fallback: {e}")
         return ""
 
@@ -327,7 +328,7 @@ class MultiModelDistiller:
             res = await router.async_route_and_generate(prompt, task_type="general")
             if res and res.get("success") and res.get("text"):
                 return res["text"].strip()
-        except Exception as e:  # noqa: BLE001 — provider fallback chain, never raises
+        except Exception as e:
             logger.debug(f"ModelRouter generation fallback: {e}")
         return ""
 
@@ -430,7 +431,7 @@ TAGS: {", ".join(topic["tags"])}
                 print(
                     f"  -> Successfully injected into ai_memory (Length: {len(content)} chars)"
                 )
-            except Exception as e:  # noqa: BLE001 — per-topic isolation, batch must continue
+            except Exception as e:
                 print(f"  -> Ingestion error for {topic['topic_id']}: {e}")
                 records.append(
                     {
