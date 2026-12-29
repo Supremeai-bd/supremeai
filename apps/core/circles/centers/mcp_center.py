@@ -87,7 +87,7 @@ class MCPCenter(CircleCenter):
             return "tool is required for mcp.invoke"
         return None
 
-    def resolve_adapter(self, envelope: ExecutionEnvelope):  # noqa: ANN201
+    def resolve_adapter(self, envelope: ExecutionEnvelope):
         if envelope.capability == "mcp.server.status":
             return _load_servers
         return None  # subprocess adapters are built per call
