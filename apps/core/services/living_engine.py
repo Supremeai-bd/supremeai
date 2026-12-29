@@ -20,10 +20,10 @@ from typing import Any
 
 from core.advanced_reasoning import AdvancedReasoningEngine, ReasoningChain
 from core.engine.self_reflection import SelfReflectionLoop
-from core.evolution_module import EvolutionModule, EvolutionResult
-from core.monitoring.logging_config import logger
 from core.evolution.auto_evolution_controller import AutoEvolutionController
+from core.evolution_module import EvolutionModule, EvolutionResult
 from core.learning.pattern_recognizer import PatternMatch, PatternRecognizer
+from core.monitoring.logging_config import logger
 from core.services.dynamic_planner import DynamicPlanningEngine, TaskDAG, TaskNode
 from core.services.intent_deciphering import IntentAnalysis, IntentDecipheringService
 from core.services.memory_service import CascadeMemoryService
