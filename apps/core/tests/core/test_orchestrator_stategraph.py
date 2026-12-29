@@ -22,12 +22,13 @@ def _bootstrap():
 
 _bootstrap()
 
-from brain.langgraph_agent import SupremeOrchestrator  # noqa: E402
-from core.runs.stategraph import (  # noqa: E402
+from core.runs.stategraph import (
     CompiledGraph,
     StateGraph,
     StateGraphError,
 )
+
+from brain.langgraph_agent import SupremeOrchestrator
 
 
 def _router_returning(*results):
