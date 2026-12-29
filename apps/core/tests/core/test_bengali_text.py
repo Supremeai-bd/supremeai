@@ -10,7 +10,6 @@ from __future__ import annotations
 import unicodedata
 
 import pytest
-
 from core.i18n import bengali_text
 from core.i18n.bengali_text import (
     DEFAULT_BENGALI_CHARS_PER_TOKEN,
