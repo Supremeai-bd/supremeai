@@ -135,8 +135,7 @@ def _isolate_health_check_registry_module():
 # artifact থাকলে suite স্বাভাবিকভাবেই collect+run হয়, না থাকলে সুনির্দিষ্ট
 # কারণসহ collect হয় না (fake-red নয়; প্রতিটি গেটের শর্ত নিচে ডকুমেন্টেড)।
 # ---------------------------------------------------------------------------
-import shutil as _shutil  # noqa: E402
-from pathlib import Path as _Path  # noqa: E402
+from pathlib import Path as _Path
 
 _REPO_ROOT = _Path(__file__).resolve().parents[2]
 
