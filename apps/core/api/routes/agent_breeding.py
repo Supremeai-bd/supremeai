@@ -21,14 +21,14 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from core.monitoring.logging_config import logger
+from core.self_evolution.agent_breeder import AgentBreeder, BreederConfig
+from core.self_evolution.performance_oracle import OracleConfig, PerformanceOracle
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.routes.admin_auth import require_admin_token
-from core.monitoring.logging_config import logger
-from core.self_evolution.agent_breeder import AgentBreeder, BreederConfig
-from core.self_evolution.performance_oracle import OracleConfig, PerformanceOracle
 from database.session import get_db_session
 from models.meta_ai import AgentGenome, BreedingPool, MetricName
 
