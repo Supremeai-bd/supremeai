@@ -95,6 +95,7 @@ async def persist_assistant_reply(
     logger_obj: object,
 ) -> None:
     import asyncio
+
     from fastapi import HTTPException
 
     if not conv_id or not chat_content:
