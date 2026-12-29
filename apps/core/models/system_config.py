@@ -12,11 +12,10 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from core.models.base import Base
 from sqlalchemy import JSON, DateTime, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
-
-from core.models.base import Base
 
 
 class SystemConfig(Base):
