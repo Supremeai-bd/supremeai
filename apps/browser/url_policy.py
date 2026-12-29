@@ -159,7 +159,7 @@ def ip_is_blocked(ip: str) -> bool:
     try:
         addr = ip_address(str(ip))
     except (ValueError, TypeError) as exc:
-        logger.debug("url_policy: ip literal parse failed, fail-closed (blocked)")
+        logger.debug("url_policy: ip literal parse failed (%s), fail-closed (blocked)", exc)
         return True
     if isinstance(addr, IPv6Address):
         if addr.ipv4_mapped is not None:
@@ -216,7 +216,7 @@ def host_literal_is_blocked(host: str) -> bool:
     try:
         ip_address(cleaned)
     except ValueError as exc:
-        logger.debug("url_policy: host literal unparseable, deferring to resolver")
+        logger.debug("url_policy: host literal unparseable (%s), deferring to resolver", exc)
         return False  # a real hostname; resolution decides
     return ip_is_blocked(cleaned)
 
@@ -236,7 +236,7 @@ def parse_url(raw_url: str) -> tuple[str, str, int | None] | None:
     try:
         parsed = urlparse(str(raw_url))
     except (ValueError, AttributeError) as exc:
-        logger.debug("url_policy: url parse failed")
+        logger.debug("url_policy: url parse failed (%s)", exc)
         return None
     if not scheme_is_allowed(parsed.scheme):
         return None

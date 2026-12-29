@@ -33,7 +33,7 @@ def _override_identity(app, sub: str) -> None:
     }
 
 
-@pytest_asyncio.fixture(scope="module", autouse=True)
+@pytest_asyncio.fixture(autouse=True)
 async def ensure_projects_table():
     """Create ONLY the projects table — in the APP's actual engine.
 
@@ -45,6 +45,9 @@ async def ensure_projects_table():
 
     স্কোপড create_all প্যাটার্ন (tests/runs/test_run_models.py): full-metadata
     create_all execution_logs → agent_sessions unresolved FK-এর কারণে fail করে।
+
+    বাংলা: function-scope (module নয়) — pytest-asyncio-র module-async-fixture ×
+    function-async-fixture (_clear_dependency_overrides) ScopeMismatch ভাঙত।
     """
     from database import session as db_session
 

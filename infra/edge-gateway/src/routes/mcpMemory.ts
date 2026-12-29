@@ -145,7 +145,11 @@ async function embedTexts(
         body: JSON.stringify({ text: texts }),
       }
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // বাংলা: fail-soft চুক্তি বহাল — তবে নীরব নয়; upstream স্ট্যাটাস দৃশ্যমান করি।
+      console.warn(`[edge-gateway] mcpMemory embedTexts: Workers AI returned ${res.status}`);
+      return null;
+    }
     const data = (await res.json().catch(() => null)) as
       | { result?: { data?: number[][] } }
       | null;
@@ -153,7 +157,10 @@ async function embedTexts(
     if (!Array.isArray(vectors) || vectors.length !== texts.length) return null;
     if (!vectors.every((v) => Array.isArray(v) && v.length === EMBEDDING_DIM)) return null;
     return vectors.map((v) => v.map((n) => Number(n)));
-  } catch {
+  } catch (err) {
+    // বাংলা: embedding ব্যর্থ হলে save/FTS চলতে থাকে (fail-soft), কিন্তু
+    // কারণটা নীরবে গিলে ফেলা হয় না — vector-missing ডিবাগ করতে এটা দরকার।
+    console.warn('[edge-gateway] mcpMemory embedTexts failed (continuing without vectors):', err);
     return null;
   }
 }

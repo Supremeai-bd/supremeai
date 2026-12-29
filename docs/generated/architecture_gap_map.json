@@ -350,6 +350,7 @@
       "apps.gateway.tests.SAT.",
       "apps.gateway.tests._ROOT.",
       "apps.gateway.tests._ROOT_TESTS.",
+      "apps.gateway.tests._fixtures.",
       "apps.gateway.tests.p.",
       "apps.gateway.tests.routes.SAT.",
       "backend.",
@@ -363,6 +364,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -402,13 +404,13 @@
   },
   "graph": {
     "modules": 2231,
-    "edges": 5921,
+    "edges": 5922,
     "edge_kinds": {
       "dispatch": 388,
-      "dynamic": 60,
-      "import": 4559,
+      "dynamic": 61,
+      "import": 4558,
       "shell": 18,
-      "string": 892,
+      "string": 893,
       "type_checking": 4
     }
   },

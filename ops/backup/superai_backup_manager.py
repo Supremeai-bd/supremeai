@@ -1,6 +1,5 @@
 # --- Merged from superai_backup_manager.py ---
 
-#!/usr/bin/env python3
 """
 ================================================================================
 SuperAI Backup Manager - Automated Backup & Restore System

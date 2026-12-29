@@ -5,9 +5,9 @@ from pathlib import Path
 from core.monitoring.logging_config import logger
 
 # বাংলা মন্তব্য: টেস্ট ও রিলায়েবিলিটি গেটের জন্য environment overrides fallback নির্ধারণ করা হলো
-# বাংলা মন্তব্য: domain package-এ সরে আসায় ফাইলটি এক স্তর গভীর; parents[2] দিয়ে
-# আগের মতোই repo root ধরা হচ্ছে, নইলে data/ ভুলভাবে core/data-তে যেত।
-BASE_DIR = os.getenv("SUPREMEAI_BASE_DIR") or str(Path(__file__).resolve().parents[2])
+# বাংলা মন্তব্য: monorepo ট্রানজিশনে ফাইলটি এখন apps/core/knowledge/ এ — parents[2]
+# নীরবে apps/ হয়ে গিয়েছিল (data/ ভুলভাবে apps/data-তে যেত); parents[3]-ই repo root।
+BASE_DIR = os.getenv("SUPREMEAI_BASE_DIR") or str(Path(__file__).resolve().parents[3])
 DATA_DIR = os.getenv("SUPREMEAI_DATA_DIR") or os.path.join(BASE_DIR, "data")
 MEMORY_FILE_PATH = os.getenv("SUPREMEAI_MEMORY_FILE_PATH") or os.path.join(
     DATA_DIR, "memory_vault.json"

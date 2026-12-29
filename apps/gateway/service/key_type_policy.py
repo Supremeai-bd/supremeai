@@ -228,9 +228,14 @@ def enforce_model_permission(request: Any, body: dict) -> None:
         catalog = load_catalog()
         entry = catalog.get(key_type)
     except ValueError as exc:
+        # বাংলা (CWE-209 guard #1840): আসল exception শুধু লগে — response body-তে
+        # ফিক্সড literal (exception টেক্সট লিক করলে guard লাল করে)।
+        logger.warning(
+            "key_type_policy: catalog load failed (%s)", type(exc).__name__
+        )
         raise HTTPException(
             status_code=503,
-            detail=f"Key-type catalog unavailable; typed key {key_type!r} cannot be authorized ({exc})",
+            detail=f"Key-type catalog unavailable; typed key {key_type!r} cannot be authorized",
         ) from None
     if entry is None:
         raise HTTPException(

@@ -150,7 +150,7 @@ export function registerColabTools(server: McpServer): void {
     "Invoke a tool on Google Colab Hosted MCP server (e.g. create_runtime, run_code, delete_runtime) using Infisical OAuth credentials.",
     {
       tool: z.string().min(1).max(128).describe("Colab MCP tool name (discover via colab_list_tools)"),
-      arguments: z.record(z.unknown()).optional().default({}).describe("Tool arguments object"),
+      arguments: z.record(z.string(), z.unknown()).optional().default({}).describe("Tool arguments object"),
     },
     { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     async ({ tool, arguments: toolArgs }) => {

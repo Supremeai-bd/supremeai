@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ROUTING_DIR = REPO_ROOT / "core" / "routing"
+ROUTING_DIR = REPO_ROOT / "apps" / "core" / "routing"
 
 BATCH_2_EXPORTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("intent_router", ("IntentRouter", "PromptAction", "ACTION_PATTERNS")),

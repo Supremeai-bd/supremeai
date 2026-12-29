@@ -265,10 +265,17 @@ export async function readHeartbeatRecord(slot: string): Promise<HeartbeatRecord
     );
     try {
       return JSON.parse(value) as HeartbeatRecord;
-    } catch {
+    } catch (err) {
+      // বাংলা: দূষিত/অসম্পূর্ণ সংরক্ষিত রেকর্ড — চুক্তি বহাল (null), তবে নীরব নয়।
+      console.warn(`[agent-heartbeat] corrupt heartbeat record for slot ${slot}; treating as missing:`, err);
       return null;
     }
-  } catch {
+  } catch (err) {
+    // বাংলা: "কোনো অ্যাকাউন্টে রেকর্ড নেই" স্বাভাবিক অজ্ঞতা — নীরব null।
+    // বাকি ব্যর্থতা (Redis ডাউন/auth/নেটওয়ার্ক) সত্যিকারের ত্রুটি — দৃশ্যমান করি।
+    const msg = (err as Error)?.message ?? String(err);
+    if (msg.includes("no heartbeat record")) return null;
+    console.warn(`[agent-heartbeat] heartbeat read failed for slot ${slot} (treating as missing):`, err);
     return null;
   }
 }
