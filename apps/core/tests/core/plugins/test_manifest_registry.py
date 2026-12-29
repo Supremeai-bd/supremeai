@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
 from core.plugins.manifest_registry import PluginManifestRegistry
 
 
