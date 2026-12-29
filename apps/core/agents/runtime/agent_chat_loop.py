@@ -172,7 +172,7 @@ class AgentChatLoop:
             if not memory_enabled():
                 return
             absorb_text(tenant, task, source="chat")
-        except Exception as exc:  # noqa: BLE001 — প্যাসিভ হুক: ব্যর্থতা চ্যাটে ছড়াবে না
+        except Exception as exc:
             logger.debug(f"[agent_chat_loop] memory absorb skipped: {type(exc).__name__}: {exc}")
 
     async def _execute(
@@ -230,7 +230,7 @@ class AgentChatLoop:
             mention = extract_mention(task)
             if mention is not None:
                 surface_hint_value, task = mention
-        except Exception as exc:  # noqa: BLE001 — mention hint কখনো লুপ ভাঙবে না
+        except Exception as exc:
             logger.debug(f"[agent_chat_loop] mention routing skipped: {type(exc).__name__}: {exc}")
 
         view = tenant_tool_view(tenant)
@@ -505,7 +505,7 @@ class AgentChatLoop:
             text = str((res or {}).get("text") or "").strip()
             if text:
                 summary = text[:COMPACTION_SUMMARY_CHAR_CAP]
-        except Exception as exc:  # noqa: BLE001 — compaction কখনো synthesis আটকায় না
+        except Exception as exc:
             logger.warning(
                 f"[agent_chat_loop] compaction summary failed: {type(exc).__name__}: {exc}"
             )
