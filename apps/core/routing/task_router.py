@@ -101,7 +101,7 @@ class TaskRouter(TaskRouterQueryMixin):
             return
         try:
             await self._redis.hset(REDIS_HASH_KEY, record.task_id, record.model_dump_json())
-        except Exception as exc:  # noqa: BLE001 — Redis is best-effort
+        except Exception as exc:
             logger.warning("task_router: redis persist failed (in-memory intact): %s", exc)
 
     async def _redis_delete(self, task_id: str) -> None:
@@ -109,7 +109,7 @@ class TaskRouter(TaskRouterQueryMixin):
             return
         try:
             await self._redis.hdel(REDIS_HASH_KEY, task_id)
-        except Exception as exc:  # noqa: BLE001 — Redis is best-effort
+        except Exception as exc:
             logger.warning("task_router: redis delete failed (in-memory intact): %s", exc)
 
     # ── public API ───────────────────────────────────────────────────────────
