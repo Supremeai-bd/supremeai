@@ -1,9 +1,9 @@
-from fastapi import APIRouter
-from pydantic import BaseModel
-
 from core.config import settings
 from core.database.control_plane_client import effective_config
 from core.services.system_modes import is_maintenance_like
+from fastapi import APIRouter
+from pydantic import BaseModel
+
 from utils.branding import MODEL_DISPLAY, PROVIDER_DISPLAY
 
 router = APIRouter(
