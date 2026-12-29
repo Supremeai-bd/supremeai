@@ -112,7 +112,7 @@ def render_html(recipe: SceneRecipe) -> str:
 
 
 def _playwright_png(html_doc: str, width: int, height: int, scale: float) -> bytes:
-    from playwright.sync_api import sync_playwright  # noqa: PLC0415 - optional backend
+    from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--no-sandbox"])
