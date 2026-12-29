@@ -8,15 +8,14 @@
 from __future__ import annotations
 
 import pytest
-
 from core.llm.provider_registry import (
     Capability,
     CredentialDescriptor,
+    ModelCapabilityProviderRegistry,
     ModelDescriptor,
     NoCompatibleProviderError,
     ProviderDescriptor,
     ProviderHealth,
-    ModelCapabilityProviderRegistry,
 )
 
 
