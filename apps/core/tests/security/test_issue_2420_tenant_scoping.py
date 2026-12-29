@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
 from core.api.dependencies import get_current_user_token
 
 
