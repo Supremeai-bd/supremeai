@@ -51,7 +51,7 @@ def _rest_base_and_key() -> tuple[str, str] | None:
         key = unwrap_secret(getattr(settings, "supabase_service_key", "")) or unwrap_secret(
             getattr(settings, "supabase_key", "")
         )
-    except Exception:  # noqa: BLE001 — very-early-boot safety; settings is heavy
+    except Exception:
         _logger.debug("_rest_base_and_key: exception suppressed", exc_info=True)
         return None
     if not base or not key:
@@ -76,7 +76,7 @@ def _probe_table(base: str, key: str, table: str) -> str:
         if exc.code == 404:
             return "missing"
         return "unknown"
-    except Exception:  # noqa: BLE001 — network hiccup → unknown, never crash
+    except Exception:
         _logger.debug("_probe_table: exception suppressed", exc_info=True)
         return "unknown"
 
