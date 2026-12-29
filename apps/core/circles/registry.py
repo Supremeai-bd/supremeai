@@ -9,10 +9,10 @@ from .contracts import (
     CapabilityRequest,
     CircleManifest,
     CircleName,
+    CirclePolicyDecision,
     EventEnvelope,
     ExecutionResult,
     ExecutionStatus,
-    CirclePolicyDecision,
     VerificationResult,
 )
 from .event_journal import circle_event_journal
