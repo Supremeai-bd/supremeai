@@ -10,6 +10,7 @@ Enforces:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -55,17 +56,27 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Schema contract guard")
     parser.add_argument("--check", action="store_true", help="Perform schema check")
     parser.add_argument("--rls", action="store_true", help="Validate row level security policies")
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = parser.parse_args()
+    dest = sys.stderr if args.json else sys.stdout
+    def _emit(payload: dict) -> None:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+    rls_missing: list[str] = []
 
     gate_path = find_file("db_schema_gate.py")
     if not gate_path:
-        print("[FAIL] schema_contract: db_schema_gate.py not found")
+        print("[FAIL] schema_contract: db_schema_gate.py not found", file=dest)
+        _emit({"ok": False, "reason": "db_schema_gate.py not found",
+               "required_tables": [], "missing_tables": []})
         return 1
 
     content = gate_path.read_text(encoding="utf-8", errors="replace")
     match = re.search(r"REQUIRED_TABLES:\s*tuple\[str,\s*\.\.\.\]\s*=\s*\((.*?)\)", content, re.DOTALL)
     if not match:
-        print("[FAIL] schema_contract: could not parse REQUIRED_TABLES in db_schema_gate.py")
+        print("[FAIL] schema_contract: could not parse REQUIRED_TABLES in db_schema_gate.py", file=dest)
+        _emit({"ok": False, "reason": "could not parse REQUIRED_TABLES",
+               "required_tables": [], "missing_tables": []})
         return 1
 
     raw_tuple = match.group(1)
@@ -89,23 +100,27 @@ def main() -> int:
             missing_tables.append(tbl)
 
     if missing_tables:
-        print(f"[FAIL] schema_contract: {len(missing_tables)} required table(s) missing from migrations:")
+        print(f"[FAIL] schema_contract: {len(missing_tables)} required table(s) missing from migrations:", file=dest)
         for t in missing_tables:
-            print(f"  - {t}")
+            print(f"  - {t}", file=dest)
+        _emit({"ok": False, "required_tables": required_tables,
+               "missing_tables": missing_tables, "rls_missing": rls_missing})
         return 1
 
     if args.rls:
-        missing_rls = []
+        rls_missing = []
         for tbl in required_tables:
             rls_pattern = rf"ALTER\s+TABLE\s+([a-zA-Z0-9_]+\.)?{tbl}\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY"
             if not re.search(rls_pattern, all_migration_text, re.IGNORECASE):
                 missing_rls.append(tbl)
-        if missing_rls:
-            print(f"[WARN] schema_contract: {len(missing_rls)} table(s) without explicit ENABLE ROW LEVEL SECURITY in migrations (discretionary):")
-            for t in missing_rls[:5]:
-                print(f"  - {t}")
+        if rls_missing:
+            print(f"[WARN] schema_contract: {len(rls_missing)} table(s) without explicit ENABLE ROW LEVEL SECURITY in migrations (discretionary):", file=dest)
+            for t in rls_missing[:5]:
+                print(f"  - {t}", file=dest)
 
-    print(f"[PASS] schema_contract: PASS ({len(required_tables)} required tables verified)")
+    print(f"[PASS] schema_contract: PASS ({len(required_tables)} required tables verified)", file=dest)
+    _emit({"ok": True, "required_tables": required_tables,
+           "missing_tables": [], "rls_missing": rls_missing})
     return 0
 
 
