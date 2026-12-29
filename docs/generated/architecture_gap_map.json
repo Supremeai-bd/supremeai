@@ -363,6 +363,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.ops._REPO_ROOT.",
       "ops.ops._p.",
@@ -400,11 +401,11 @@
   },
   "graph": {
     "modules": 2224,
-    "edges": 5880,
+    "edges": 5881,
     "edge_kinds": {
       "dispatch": 375,
       "dynamic": 60,
-      "import": 4561,
+      "import": 4562,
       "shell": 18,
       "string": 862,
       "type_checking": 4
@@ -68665,7 +68666,8 @@
         "@.github/workflows/ops-maintenance.yml"
       ],
       "via": [
-        "@.github/workflows/ops-maintenance.yml"
+        "@.github/workflows/ops-maintenance.yml",
+        "ops.backup.restore_verify"
       ],
       "kind": "import"
     },
