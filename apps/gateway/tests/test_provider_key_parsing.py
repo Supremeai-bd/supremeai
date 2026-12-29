@@ -3,7 +3,6 @@
 import os
 
 import pytest
-
 from gateway.service.free_route_policy import WEB_SLOT_PROVIDERS
 from gateway.service.pool import FederationSquad, ProviderKeyPool
 

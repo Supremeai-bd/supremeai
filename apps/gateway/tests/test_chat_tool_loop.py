@@ -14,7 +14,6 @@ import sys
 
 import pytest
 from fastapi.testclient import TestClient
-
 from gateway.service.chat_tool_loop import (
     MAX_TOOL_CALLS_PER_TURN,
     MAX_TOOL_ITERATIONS,

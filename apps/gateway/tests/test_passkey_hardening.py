@@ -16,7 +16,6 @@ import httpx
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from fastapi.testclient import TestClient
-
 from gateway.service import passkey_store
 from gateway.service.app import app
 from gateway.service.keygen import generate_key, verify_key

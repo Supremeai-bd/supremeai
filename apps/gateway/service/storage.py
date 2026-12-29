@@ -26,20 +26,31 @@ logger = logging.getLogger("supremeai.gateway.storage")
 import tempfile
 
 try:
-    from .user_store_security import _assert_production_storage_path, _is_production_storage_env
+    from .user_store_security import (
+        _assert_production_storage_path,
+        _is_production_storage_env,
+    )
 except ImportError:  # pragma: no cover - flat deploy layout
     try:
-        from gateway.service.user_store_security import _assert_production_storage_path, _is_production_storage_env
+        from gateway.service.user_store_security import (
+            _assert_production_storage_path,
+            _is_production_storage_env,
+        )
     except ImportError:
-        from user_store_security import _assert_production_storage_path, _is_production_storage_env
+        from user_store_security import (
+            _assert_production_storage_path,
+        )
 
 try:
-    from .password_hashing import hash_password as _scrypt_hash, needs_rehash, verify_password
+    from .password_hashing import hash_password as _scrypt_hash
+    from .password_hashing import needs_rehash, verify_password
 except ImportError:  # pragma: no cover - flat deploy layout
     try:
-        from gateway.service.password_hashing import hash_password as _scrypt_hash, needs_rehash, verify_password
+        from gateway.service.password_hashing import hash_password as _scrypt_hash
+        from gateway.service.password_hashing import needs_rehash, verify_password
     except ImportError:
-        from service.password_hashing import hash_password as _scrypt_hash, needs_rehash, verify_password
+        from service.password_hashing import hash_password as _scrypt_hash
+        from service.password_hashing import needs_rehash, verify_password
 
 _DATA_DIR = os.getenv("SUPREMEAI_DATA_DIR", "").strip() or os.path.join(tempfile.gettempdir(), "supremeai_data")
 

@@ -10,7 +10,6 @@ import asyncio
 import os
 
 import pytest
-
 from gateway import provider_chain
 from gateway.config import Endpoint
 from gateway.service.adaptive_routing import is_shared_pool_key_env

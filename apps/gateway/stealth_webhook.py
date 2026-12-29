@@ -110,9 +110,17 @@ async def _forward_pooled(
         import httpx
 
         try:
-            from gateway.service.relay_health import is_relay_down, note_relay_failure, note_relay_success
+            from gateway.service.relay_health import (
+                is_relay_down,
+                note_relay_failure,
+                note_relay_success,
+            )
         except ImportError:  # flat namespace (gateway/ on sys.path)
-            from service.relay_health import is_relay_down, note_relay_failure, note_relay_success  # type: ignore[no-redef]
+            from service.relay_health import (  # type: ignore[no-redef]
+                is_relay_down,
+                note_relay_failure,
+                note_relay_success,
+            )
 
         # বাংলা: সাম্প্রতে 404/5xx/timeout দেখা রিলে — শূন্য RTT-তে সৎ
         # transport failure (কলার তখন সরাসরি পরের উৎসে fail over করে)।

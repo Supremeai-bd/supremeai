@@ -1,5 +1,4 @@
 from fastapi.testclient import TestClient
-
 from gateway.main import create_app
 from gateway.tests.test_streaming_gateway import base_config
 

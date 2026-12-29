@@ -5,7 +5,6 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
-
 from gateway.service import app as edge
 from gateway.service import context_compiler, memory_store
 

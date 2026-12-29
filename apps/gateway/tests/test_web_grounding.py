@@ -6,8 +6,7 @@
 """
 from __future__ import annotations
 
-from gateway.service import context_compiler
-from gateway.service import web_grounding
+from gateway.service import context_compiler, web_grounding
 
 
 # --------------------------------------------------------------------------- #

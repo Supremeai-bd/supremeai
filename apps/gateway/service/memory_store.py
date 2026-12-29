@@ -32,12 +32,21 @@ except ImportError:
 logger = logging.getLogger("supremeai.memory_store")
 
 try:
-    from .user_store_security import _assert_production_storage_path, _is_production_storage_env
+    from .user_store_security import (
+        _assert_production_storage_path,
+        _is_production_storage_env,
+    )
 except ImportError:  # pragma: no cover - flat deploy layout
     try:
-        from gateway.service.user_store_security import _assert_production_storage_path, _is_production_storage_env
+        from gateway.service.user_store_security import (
+            _assert_production_storage_path,
+            _is_production_storage_env,
+        )
     except ImportError:
-        from user_store_security import _assert_production_storage_path, _is_production_storage_env  # type: ignore[no-redef]
+        from user_store_security import (  # type: ignore[no-redef]
+            _assert_production_storage_path,
+            _is_production_storage_env,
+        )
 
 
 def _resolve_db_path() -> str:

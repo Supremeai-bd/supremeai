@@ -11,8 +11,8 @@ from typing import Any
 from urllib.parse import quote
 
 from . import storage as _local
-from .sync_hub import _sb_request, _supabase_env
 from .auth_identity import is_registered_user_id
+from .sync_hub import _sb_request, _supabase_env
 
 logger = logging.getLogger('supremeai.preference_store')
 _LOCALE = re.compile(r'[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}')

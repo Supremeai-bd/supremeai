@@ -8,21 +8,18 @@ pre-emit gate + mid-stream watchdog, and the stealth relay's buffered reply.
 """
 
 import json
-from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-
 from gateway.service import app as edge
 from gateway.service.app import _spark_prefers_gemini as _lane
-from gateway.service.free_route_policy import HMAC_KEY_ENV, POLICY_ENV, credential_identity
 from gateway.tests.test_docker_gateway_chat import (
     _CHAT,
     _HEADERS,
     _ProviderStream,
     _sse,
-    gateway,  # noqa: F401 — shared offline ASGI fixture (http-boundary monkeypatching)
+    gateway,
 )
 
 # বাংলা মন্তব্য: ইউজার রিপোর্ট করা ব্যর্থতার আকৃতি — শিরোনাম ঠিক, তারপর লুপ।

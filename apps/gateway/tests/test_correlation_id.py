@@ -25,7 +25,6 @@ import pytest
 fastapi = pytest.importorskip("fastapi")
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from gateway.middleware.correlation_id import (
     CorrelationIdMiddleware,
     current_correlation_id,

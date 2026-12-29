@@ -7,9 +7,8 @@ status codes, এবং response model contract।
 
 from __future__ import annotations
 
-from fastapi import FastAPI
-
 from core.app import app as _APP
+from fastapi import FastAPI
 
 
 def _app_paths(app: FastAPI) -> list[str]:
