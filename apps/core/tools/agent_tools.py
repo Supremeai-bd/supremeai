@@ -10,13 +10,12 @@ import json
 import os
 import re
 import uuid
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
 
 import httpx
-
 from core.config import settings
 from core.monitoring.logging_config import logger
 from core.tower_tool_response import parse_tower_response
@@ -450,7 +449,7 @@ async def mcp_tower_invoke(tool: str, arguments: dict | None = None, confirm: bo
         await authorize_tower_invoke(CURRENT_TOOL_OWNER.get() or "", tool)
     except TowerAuthzDenied as exc:
         return f"Refused: {exc}"
-    except Exception as exc:  # noqa: BLE001 - authz store down => refuse, never forward
+    except Exception as exc:
         logger.warning("[TOWER-AUTHZ] authorization unavailable (%s)", type(exc).__name__)
         return "Refused: Tower authorization is unavailable; the call was not forwarded."
     try:
