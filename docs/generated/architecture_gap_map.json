@@ -332,7 +332,6 @@
       "apps.browser._CURRENT_DIR.",
       "apps.browser.ghost_tower.current_dir.",
       "apps.browser.ghost_tower_dir.",
-      "apps.browser.tests.BROWSER_DIR.",
       "apps.core._core_dir.",
       "apps.core._p.",
       "apps.core.memory._BACKEND_DIR.",
