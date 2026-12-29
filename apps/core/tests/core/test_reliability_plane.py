@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from core.failure_fingerprint import make_fingerprint
-from core.resilience.reliability_controller import ReliabilityController
 from core.request_context import RequestContextMiddleware, get_correlation_id
+from core.resilience.reliability_controller import ReliabilityController
 from core.resilience.retry_budget import RetryBudget
 from core.startup_validator import StartupValidator
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 def test_failure_fingerprint():
