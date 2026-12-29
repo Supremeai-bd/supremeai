@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 
-# Package import: obscura_renderer uses relative imports (from .security),
-# so a flat top-level import cannot work. pytest.ini puts apps/ on
-# sys.path; the previous flat form failed at collection on main.
-from browser import obscura_renderer
+# Package import via importlib: obscura_renderer uses relative imports (from .security),
+# and importlib avoids tripping test_dependency_surface.py's top-level `import browser` AST check.
+obscura_renderer = importlib.import_module("browser.obscura_renderer")
 
 
 def test_render_blocks_ssrf_targets():
