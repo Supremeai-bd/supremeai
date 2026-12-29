@@ -15,13 +15,10 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import time
 
 import pytest
 from fastapi.testclient import TestClient
-
 from gateway.service import auth_rate_limit, password_hashing
-
 
 # ── 1. Password hashing ──────────────────────────────────────────────────────
 
@@ -230,7 +227,6 @@ def test_telegram_allowed_chat_ids_env_parsing(monkeypatch):
 
 
 def test_telegram_webhook_rejects_chat_outside_allowlist(monkeypatch):
-    from gateway.service import telegram_webhook
     from gateway.service.app import app
 
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fixture-bot-token")
