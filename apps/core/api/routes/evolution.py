@@ -720,6 +720,9 @@ async def evaluate_performance(
                 unit="ms" if "time" in key or "latency" in key else "score",
             )
         except (ValueError, TypeError):
+            logger.warning(
+                "skipping invalid metric %r=%r for agent %s", key, value, payload.agent_name
+            )
             continue
 
     reports = await oracle.identify_weakest_links([payload.agent_name])

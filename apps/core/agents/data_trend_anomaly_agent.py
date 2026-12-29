@@ -415,6 +415,9 @@ class DataTrendAnomalyAgent:
                         elif isinstance(ts, str):
                             timestamps.append(datetime.fromisoformat(ts.replace("Z", "+00:00")))
                     except (ValueError, TypeError):
+                        logger.debug(
+                            "skipping unparseable trend point (val=%r ts=%r)", val, ts
+                        )
                         continue
 
             # Sort by timestamp

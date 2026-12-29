@@ -98,6 +98,9 @@ async def get_live_traffic(admin: dict = Depends(get_current_admin)) -> dict[str
                         errors += 1
                     durations.append(item.get("duration", 0.0))
                 except json.JSONDecodeError:
+                    logger.debug(
+                        "skipping undecodable traffic record: %s", item_str[:120]
+                    )
                     continue
             window_30min[29 - offset] = minute_count
 
