@@ -29,7 +29,6 @@ from core.mcp_runtime.mcp_client import control_tower
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
 
-
 #: বাংলা: heartbeat ticker প্রতি renewal-এ lease এগিয়ে দেয়; lease_expires_at
 #: পেরিয়ে গিয়েও heartbeat stale থাকলে monitor runaway task reap (cancel) করে।
 #: ২০২৬-১২-২৯ audit Cat16 P2 — আগে supervisor-এ lease pattern-ই ছিল না।
