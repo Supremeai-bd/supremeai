@@ -3,11 +3,10 @@ from __future__ import annotations
 import os
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from core.app import app as base_app
 from core.monitoring.logging_config import logger
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture()
