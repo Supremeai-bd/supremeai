@@ -11,7 +11,6 @@ Gap closure:
 """
 
 import pytest
-
 from core.orchestration.conversation_orchestrator import (
     Capability,
     ConversationCommand,
