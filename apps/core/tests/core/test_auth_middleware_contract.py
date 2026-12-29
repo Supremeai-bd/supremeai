@@ -21,10 +21,9 @@ tier) — it is now critical-tiered together with these branch tests.
 import time
 import uuid
 
+import core.security.authentication.auth_middleware as auth_mw
 import jwt
 import pytest
-
-import core.security.authentication.auth_middleware as auth_mw
 from core.config import settings
 from core.security import JWT_AUDIENCE, JWT_ISSUER
 from core.security.authentication.auth_middleware import (
