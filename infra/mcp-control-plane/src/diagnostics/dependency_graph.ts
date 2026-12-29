@@ -67,6 +67,7 @@ export const SERVICE_TOPOLOGY_MAP: Record<string, ServiceDependency[]> = {
     { id: "render", name: "Render Cloud API Provider", type: "external_provider", critical: true },
     { id: "github", name: "GitHub API & Actions Provider", type: "external_provider", critical: true },
     { id: "supabase", name: "Supabase PostgREST & Database", type: "database", critical: false },
+    { id: "redis", name: "Redis Cache & Heartbeat", type: "cache", critical: false },
   ],
   frontend: [
     { id: "api", name: "Public API Gateway", type: "internal_service", critical: true },
