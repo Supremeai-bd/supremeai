@@ -12,9 +12,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
-
 import core.microvm_sandbox as mv
+import pytest
 from core.microvm_sandbox import (
     MicroVMSandbox,
     _ast_validate_code,
