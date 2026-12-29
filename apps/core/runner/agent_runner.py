@@ -101,7 +101,6 @@ from core.runner.contract import (
     validate_envelope,
 )
 
-
 # ---------------------------------------------------------------------------
 # The runner
 # ---------------------------------------------------------------------------
@@ -241,7 +240,7 @@ class AgentRunner:
 
     def _git(self, *args: str) -> str | None:
         try:
-            proc = subprocess.run(  # noqa: S603
+            proc = subprocess.run(
                 ["git", *args],
                 cwd=str(self.repo_root),
                 capture_output=True,
@@ -380,7 +379,7 @@ class AgentRunner:
 
     def _default_test_command(self) -> list[str]:
         try:
-            import pytest  # noqa: F401
+            import pytest
 
             return [sys.executable, "-m", "pytest", "tests/test_agent_runner.py", "-q"]
         except ImportError:
