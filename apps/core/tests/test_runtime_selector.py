@@ -1,11 +1,11 @@
 from types import SimpleNamespace
 
 import pytest
+from core.ecosystem.citizen import CitizenManifest, CitizenRegistry
+from core.ecosystem.runtime_selector import PlacementError, select_placement
 
 from adaptive_engine.capability_registry import CapabilityLifecycleState
 from adaptive_engine.resource_registry import ProviderKind, ResourceState
-from core.ecosystem.citizen import CitizenManifest, CitizenRegistry
-from core.ecosystem.runtime_selector import PlacementError, select_placement
 
 
 class FakeCapabilityRegistry:
