@@ -22,18 +22,17 @@ def _bootstrap():
 
 _bootstrap()
 
-import pytest  # noqa: E402
-
-from core.agents.framework.autonomous_task_orchestrator import (  # noqa: E402
+import pytest
+from core.agents.framework.autonomous_task_orchestrator import (
     AutonomousTaskOrchestrator,
 )
-from core.persistence import pooled_pg  # noqa: E402
-from core.runs.graph_checkpointer import (  # noqa: E402
+from core.persistence import pooled_pg
+from core.runs.graph_checkpointer import (
     InMemoryGraphCheckpointer,
     SupabaseGraphCheckpointer,
     build_graph_checkpointer,
 )
-from core.runs.stategraph import END, StateGraph, StateGraphError  # noqa: E402
+from core.runs.stategraph import END, StateGraph, StateGraphError
 
 
 class _FakePooledPg:
