@@ -6,7 +6,6 @@ from api.routes.workspaces_route import (
     bind_target_repository,
     list_target_repositories,
 )
-
 from core.target_registry import PermissionScope, TargetPlatformType
 
 _VALID_OTP = "123456"
