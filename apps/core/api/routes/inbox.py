@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from core.services.inbox.registry import channels_with_storage, summarize
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.routes.conversations import (
@@ -24,7 +25,6 @@ from api.routes.conversations import (
     _get_vector_store,
     verify_token_dependency,
 )
-from core.services.inbox.registry import channels_with_storage, summarize
 
 router = APIRouter(prefix="/inbox", tags=["Universal Inbox"])
 
