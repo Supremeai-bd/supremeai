@@ -10,12 +10,12 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from core.learning.decision_store import get_decision, query_decisions
+from core.utils.environment import supabase_url as canonical_supabase_url
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api.dependencies import get_current_admin
-from core.learning.decision_store import get_decision, query_decisions
-from core.utils.environment import supabase_url as canonical_supabase_url
 
 router = APIRouter(prefix="/api/admin/decisions", tags=["Admin Learning"])
 
@@ -98,6 +98,7 @@ async def relay_knowledge(
     import os
     import re
     import urllib.request
+
     from fastapi import HTTPException
 
     if payload.kind not in {"decision_record", "knowledge_share"}:
