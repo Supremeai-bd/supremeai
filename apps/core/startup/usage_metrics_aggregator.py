@@ -71,7 +71,7 @@ async def collect_usage_snapshot(
                     raw = await client.get(key)
                     if raw:
                         total_cost += float(raw)
-        except Exception as exc:  # noqa: BLE001 — aggregation never crashes the loop
+        except Exception as exc:
             logger.warning(f"[usage-metrics] cost_guard read skipped: {exc}")
 
     current = {
@@ -112,7 +112,7 @@ async def run_aggregation_cycle(
         if redis is None:
             try:
                 from core.cache.redis_manager import redis_manager as redis
-            except Exception:  # noqa: BLE001 — redis optional
+            except Exception:
                 redis = None
         if last_totals is None:
             last_totals = _LAST_TOTALS
@@ -127,7 +127,7 @@ async def run_aggregation_cycle(
             f"cost=${snapshot['total_cost']} error_rate={snapshot['error_rate']}"
         )
         return snapshot
-    except Exception as exc:  # noqa: BLE001 — a failed cycle must not kill the loop
+    except Exception as exc:
         logger.warning(f"[usage-metrics] aggregation cycle failed: {exc}")
         return None
 
