@@ -46,9 +46,8 @@ def _get_client() -> Any:
     try:
         import os
 
-        from supabase import create_client
-
         from core.config import settings
+        from supabase import create_client
 
         url = settings.supabase_url
         key = (
