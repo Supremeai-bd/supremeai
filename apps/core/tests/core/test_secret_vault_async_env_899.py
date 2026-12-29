@@ -25,7 +25,6 @@ import inspect
 import re
 
 import pytest
-
 from core.security.secret_vault import ProductionSecretVault, reset_secret_vault
 
 
