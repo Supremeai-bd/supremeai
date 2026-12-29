@@ -44,6 +44,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from core.api.dependencies import get_current_admin as _require_current_admin
 from core.monitoring.logging_config import logger
 from core.presence_registry import (
     DEFAULT_STALE_AFTER_SECONDS,
@@ -58,8 +59,6 @@ from core.presence_registry import (
 from core.routing.task_router import ClaimedTask, TaskRouter, get_task_router
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-
-from core.api.dependencies import get_current_admin as _require_current_admin
 
 router = APIRouter(
     prefix="/api/v1/nodes",
@@ -164,7 +163,7 @@ async def post_node_heartbeat(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc
-    except Exception as exc:  # noqa: BLE001 — surface any unexpected registry error
+    except Exception as exc:
         logger.error("mesh.post_node_heartbeat: registry failure: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -191,7 +190,7 @@ async def post_node_heartbeat(
             )
             return result
         claimed: list[ClaimedTask] = []
-        while len(claimed) < task_router._max_active_per_node:  # noqa: SLF001 — same package contract
+        while len(claimed) < task_router._max_active_per_node:
             got = await task_router.claim_task(
                 node_id=payload.node_id,
                 role=payload.role,
@@ -209,7 +208,7 @@ async def post_node_heartbeat(
                 len(claimed),
                 payload.node_id,
             )
-    except Exception as exc:  # noqa: BLE001 — dispatch failure never breaks presence
+    except Exception as exc:
         logger.warning(
             "mesh.post_node_heartbeat: task auto-dispatch failed (presence intact): %s",
             exc,
