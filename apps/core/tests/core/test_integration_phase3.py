@@ -4,7 +4,6 @@ import types
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from core.llm.llm_gateway import llm_gateway
 
 
