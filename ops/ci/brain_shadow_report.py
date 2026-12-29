@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import urllib.request
 from typing import Any
 
@@ -77,8 +78,17 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--limit", type=int, default=1000)
+    ap.add_argument("--json", action="store_true",
+                    help="uniform agent contract (output is always JSON; error-ও JSON)")
     args = ap.parse_args(argv)
-    summary = summarize(fetch_shadow_rows(args.limit))
+    try:
+        summary = summarize(fetch_shadow_rows(args.limit))
+    except SystemExit as exc:
+        if not args.json:
+            raise
+        print(f"brain_shadow_report: {exc}", file=sys.stderr)
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))
+        return 1
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 
