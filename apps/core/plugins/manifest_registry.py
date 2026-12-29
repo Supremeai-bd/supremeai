@@ -1,9 +1,9 @@
 import logging
 
+from core.plugins.seed_manifests import OFFICIAL_PLUGINS
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.plugins.seed_manifests import OFFICIAL_PLUGINS
 from models.plugin_manifest import PluginManifest
 
 logger = logging.getLogger(__name__)
