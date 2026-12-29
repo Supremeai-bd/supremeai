@@ -16,9 +16,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
-
 from core.security.authentication.rbac import get_current_user_token as verify_token_dependency
 from core.services.devices.registry import (
     DeviceRegistryError,
@@ -28,6 +25,8 @@ from core.services.devices.registry import (
     record_sync,
     register_device,
 )
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/devices", tags=["Device Sessions (APK bridge)"])
 
