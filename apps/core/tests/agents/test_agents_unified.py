@@ -4,11 +4,10 @@
 # পিউর/ডিটারমিনিস্টিক মেথডগুলো (সিকিউরিটি স্ক্যান, ভালনারেবিলিটি ম্যাচিং,
 # অ্যানোমালি ডিটেকশন, স্কিল-আইডি ভ্যালিডেশন) কভার করে।
 
-from unittest.mock import MagicMock
 
-import core.agents as agents  # noqa: E402
-from core.agents.performance_guardian import GuardianAnomalyDetector as AnomalyDetector  # noqa: E402
-from core.agents.vulnerability_prophet import (  # noqa: E402
+import core.agents as agents
+from core.agents.performance_guardian import GuardianAnomalyDetector as AnomalyDetector
+from core.agents.vulnerability_prophet import (
     VulnerabilityPatternMatcher,
 )
 
