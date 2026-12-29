@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
 from core.orchestration.trio_pipeline import TrioPipeline
 
 
