@@ -7,16 +7,16 @@ engine_deltas — টেস্ট monkeypatch করে) রানটাইম�
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from typing import Any, AsyncIterator, Optional, Tuple
-import logging
 
 logger = logging.getLogger(__name__)
 
 try:
-    from browser.surface_controls import cache_ttl_for, score_response_quality  # noqa: F401
+    from browser.surface_controls import cache_ttl_for, score_response_quality
 except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
-    from surface_controls import cache_ttl_for, score_response_quality  # type: ignore[no-redef]  # noqa: F401
+    from surface_controls import cache_ttl_for, score_response_quality  # type: ignore[no-redef]
 
 
 def _relay():
@@ -50,7 +50,7 @@ class EngineStream:
             await self._queue.put(("done", None))
         except asyncio.CancelledError:
             raise
-        except Exception as exc:  # noqa: BLE001 - reported as an SSE error frame
+        except Exception as exc:
             logger.debug("relay_surface_flow: pump task failed, emitting error frame")
             await self._queue.put(("error", exc))
 
@@ -62,7 +62,7 @@ class EngineStream:
             self._task.cancel()
         try:
             await self._task
-        except (asyncio.CancelledError, Exception) as close_exc:  # noqa: B014 - CancelledError is BaseException
+        except (asyncio.CancelledError, Exception) as close_exc:
             import logging
             logging.getLogger(__name__).debug("Stream task close (%s)", type(close_exc).__name__)
 
