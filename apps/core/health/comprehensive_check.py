@@ -16,18 +16,13 @@ Zero-Hardcode: সবকিছু environment-driven। এগ্রিগেট
 
 import asyncio
 import time
-from enum import StrEnum
 from typing import Any
 
 import httpx
 
-from core.monitoring.logging_config import logger
-from core.secret_utils import unwrap_secret
-
 # Fixed import path - using relative import
 from core.cache.redis_manager import redis_manager
 from core.config import settings
-
 
 # ── Canonical vocabulary (Issues #1096, #1102) ───────────────────────
 # This module previously declared its own HealthStatus. The value set was
@@ -35,7 +30,11 @@ from core.config import settings
 # which is what makes two probes unable to disagree about one service
 # (the false-green in #1032 came from reading two different vocabularies).
 # Health status enumeration.
-from core.contracts.canonical_status import HealthStatus  # noqa: F401
+from core.contracts.canonical_status import HealthStatus
+from core.monitoring.logging_config import logger
+from core.secret_utils import unwrap_secret
+
+
 class HealthCheckResult:
     """Structure for health check results."""
 
