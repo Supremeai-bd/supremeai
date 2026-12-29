@@ -961,7 +961,7 @@ async def save_memory(
                     session_id=session_id,
                     embedding=embedding if isinstance(embedding, list) else None,
                 )
-            except Exception as ssot_exc:  # noqa: BLE001 — dual-write is best-effort
+            except Exception as ssot_exc:
                 logger.warning(f"SSOT dual-write skipped: {ssot_exc}")
 
         if supabase:
