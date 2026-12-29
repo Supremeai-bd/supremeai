@@ -17,11 +17,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-
 from core.kernel.audit_chain import MCPAuditChainStore, args_fingerprint, compute_entry_hash
 from core.models.base import Base
 from core.models.mcp_audit_event import MCPAuditEvent
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 TENANT = "tenant-audit-test"
 
