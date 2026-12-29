@@ -16,7 +16,6 @@ from typing import (
 )
 
 import aiohttp
-
 from core.monitoring.logging_config import logger
 from core.zero_cost_architecture.zero_cost_config import ZeroCostConfig, get_zero_cost_config
 
