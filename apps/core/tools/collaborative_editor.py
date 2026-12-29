@@ -3,12 +3,11 @@ import json
 import os
 
 import redis.asyncio as redis
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-
 from core.config import settings
 from core.errors.error_bus import with_error_bus
 from core.messaging.event_bus import ErrorContext
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 router = APIRouter(prefix="/collaborate", tags=["collaborative-editor"])
 
