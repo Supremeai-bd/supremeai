@@ -1,7 +1,6 @@
+from core.security.authentication.rbac import get_current_user_token
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-
-from core.security.authentication.rbac import get_current_user_token
 
 router = APIRouter(
     prefix="/api/codeflow", tags=["codeflow"], dependencies=[Depends(get_current_user_token)]
@@ -54,7 +53,7 @@ async def analyze(req: CodeFlowRequest) -> CodeFlowResponse:
             nodes.append(CodeFlowNode(id=upstream, label=upstream, kind="file"))
             edges.append(CodeFlowEdge(source=upstream, target=req.path, type="imports"))
         return CodeFlowResponse(path=req.path, nodes=nodes, edges=edges)
-    except Exception as exc:  # noqa: BLE001 — ইঞ্জিন ব্যর্থতায় ভান নয়, সৎ খালি গ্রাফ
+    except Exception as exc:
         from core.monitoring.logging_config import logger
 
         logger.warning(f"[codeflow] graph analysis unavailable for {req.path}: {exc}")
