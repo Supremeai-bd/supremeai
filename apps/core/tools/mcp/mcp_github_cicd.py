@@ -14,11 +14,10 @@ import time
 from enum import StrEnum
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
-
 from core.config import settings
 from core.mcp_runtime.mcp_audit import audit_tool_call
 from core.tools.mcp import FastMCP
+from pydantic import BaseModel, ConfigDict, Field
 
 # শেয়ার্ড ইউটিলিটি — ডুপ্লিকেট কোড দূর করতে কেন্দ্রীয় মডিউল থেকে ইম্পোর্ট
 from utils.environment import is_admin_authorized, is_autofix_authorized
@@ -762,7 +761,7 @@ async def github_create_branch(params: CreateBranchInput) -> str:
     except httpx.HTTPStatusError as e:
         _audit_write("github_create_branch", "ERROR", error=str(e.response.status_code))
         return handle_api_error(e, e.response.status_code)
-    except Exception as e:  # noqa: BLE001 — MCP tool boundary
+    except Exception as e:
         _audit_write("github_create_branch", "ERROR", error=str(e))
         return handle_api_error(e)
 
@@ -851,7 +850,7 @@ async def github_push_commit(params: PushCommitInput) -> str:
     except httpx.HTTPStatusError as e:
         _audit_write("github_push_commit", "ERROR", error=str(e.response.status_code))
         return handle_api_error(e, e.response.status_code)
-    except Exception as e:  # noqa: BLE001 — MCP tool boundary
+    except Exception as e:
         _audit_write("github_push_commit", "ERROR", error=str(e))
         return handle_api_error(e)
 
@@ -913,7 +912,7 @@ async def github_create_issue(params: CreateIssueInput) -> str:
     except httpx.HTTPStatusError as e:
         _audit_write("github_create_issue", "ERROR", error=str(e.response.status_code))
         return handle_api_error(e, e.response.status_code)
-    except Exception as e:  # noqa: BLE001 — MCP tool boundary
+    except Exception as e:
         _audit_write("github_create_issue", "ERROR", error=str(e))
         return handle_api_error(e)
 
@@ -971,7 +970,7 @@ async def github_add_issue_comment(params: IssueCommentInput) -> str:
     except httpx.HTTPStatusError as e:
         _audit_write("github_add_issue_comment", "ERROR", error=str(e.response.status_code))
         return handle_api_error(e, e.response.status_code)
-    except Exception as e:  # noqa: BLE001 — MCP tool boundary
+    except Exception as e:
         _audit_write("github_add_issue_comment", "ERROR", error=str(e))
         return handle_api_error(e)
 
@@ -1049,7 +1048,7 @@ async def github_merge_pull_request(params: MergePRInput) -> str:
     except httpx.HTTPStatusError as e:
         _audit_write("github_merge_pull_request", "ERROR", error=str(e.response.status_code))
         return handle_api_error(e, e.response.status_code)
-    except Exception as e:  # noqa: BLE001 — MCP tool boundary
+    except Exception as e:
         _audit_write("github_merge_pull_request", "ERROR", error=str(e))
         return handle_api_error(e)
 
@@ -1281,7 +1280,7 @@ async def github_commit_files(params: CommitFilesInput) -> str:
     except httpx.HTTPStatusError as e:
         _audit_write("github_commit_files", "ERROR", error=str(e.response.status_code))
         return handle_api_error(e, e.response.status_code)
-    except Exception as e:  # noqa: BLE001 — MCP tool boundary
+    except Exception as e:
         _audit_write("github_commit_files", "ERROR", error=str(e))
         return handle_api_error(e)
 
@@ -1342,7 +1341,7 @@ async def github_pr_comment(params: PRCommentInput) -> str:
     except httpx.HTTPStatusError as e:
         _audit_write("github_pr_comment", "ERROR", error=str(e.response.status_code))
         return handle_api_error(e, e.response.status_code)
-    except Exception as e:  # noqa: BLE001 — MCP tool boundary
+    except Exception as e:
         _audit_write("github_pr_comment", "ERROR", error=str(e))
         return handle_api_error(e)
 
@@ -1423,7 +1422,7 @@ async def github_close_issue(params: CloseIssueInput) -> str:
     except httpx.HTTPStatusError as e:
         _audit_write("github_close_issue", "ERROR", error=str(e.response.status_code))
         return handle_api_error(e, e.response.status_code)
-    except Exception as e:  # noqa: BLE001 — MCP tool boundary
+    except Exception as e:
         _audit_write("github_close_issue", "ERROR", error=str(e))
         return handle_api_error(e)
 
@@ -1485,7 +1484,7 @@ async def github_add_labels(params: AddLabelsInput) -> str:
     except httpx.HTTPStatusError as e:
         _audit_write("github_add_labels", "ERROR", error=str(e.response.status_code))
         return handle_api_error(e, e.response.status_code)
-    except Exception as e:  # noqa: BLE001 — MCP tool boundary
+    except Exception as e:
         _audit_write("github_add_labels", "ERROR", error=str(e))
         return handle_api_error(e)
 
