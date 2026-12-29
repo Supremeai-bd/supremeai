@@ -26,14 +26,13 @@ from __future__ import annotations
 import unittest
 
 from api.routes.mesh import router as mesh_router
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from core.presence_registry import (
     PresenceRegistry,
     get_presence_registry,
     reset_presence_registry_for_tests,
 )
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 def _make_app(registry: PresenceRegistry) -> tuple[FastAPI, TestClient]:

@@ -8,7 +8,6 @@ from unittest.mock import patch
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from gateway.service import config_layer_routes as clr
 
 

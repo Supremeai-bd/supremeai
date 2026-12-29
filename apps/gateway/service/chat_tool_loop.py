@@ -244,7 +244,7 @@ async def _execute_tool_call_with_receipt(
         }, _receipt("failed", f"timed out after {TOOL_TIMEOUT_S:.0f}s")
     except ToolExecutionError as exc:
         return {"error": str(exc)}, _receipt("failed", str(exc))
-    except Exception as exc:  # noqa: BLE001 - টুল কখনো লুপ ভাঙবে না
+    except Exception as exc:
         logger.warning("[TOOL-LOOP] %s failed (%s)", name, type(exc).__name__)
         return {"error": f"'{name}' failed: {type(exc).__name__}"}, _receipt("failed", type(exc).__name__)
     text = json.dumps(result, ensure_ascii=False)

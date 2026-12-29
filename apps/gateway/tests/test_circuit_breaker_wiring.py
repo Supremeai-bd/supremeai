@@ -18,7 +18,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from gateway.circuit_breaker import CircuitBreaker, CircuitState
 from gateway.config import Endpoint, parse_routing_policy
 from gateway.main import create_app

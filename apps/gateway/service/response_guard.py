@@ -144,7 +144,7 @@ def is_degenerate_repetition(text: Any, *, tail_chars: int | None = None) -> boo
             if repeats >= 3 and repeats * k / len(window) >= DEGENERATE_SHINGLE_COVER:
                 return True
         return False
-    except Exception:  # noqa: BLE001 - the guard must never fail a chat
+    except Exception:
         return False
 
 

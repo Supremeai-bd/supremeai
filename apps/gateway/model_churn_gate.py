@@ -334,7 +334,7 @@ def _registry_at(ref: str, root: Path = REPO_ROOT) -> dict:
         raise ValueError(f"git show {ref}:{REGISTRY_PATH.as_posix()} failed: {proc.stderr.strip()}")
     data = json.loads(proc.stdout)
     if not isinstance(data, dict):
-        raise ValueError("registry root must be an object")  # noqa: TRY004 - caller maps ValueError to a config error
+        raise ValueError("registry root must be an object")
     return data
 
 

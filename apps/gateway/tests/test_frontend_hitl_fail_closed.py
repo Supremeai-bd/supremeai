@@ -1,8 +1,8 @@
 """Local-only regression tests for the compatibility control-plane HITL path."""
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 import pytest
 import service.frontend_compat as fc
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from service.release_info import COMMIT_ENV_KEYS
 
 

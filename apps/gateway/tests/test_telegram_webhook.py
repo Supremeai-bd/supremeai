@@ -4,9 +4,8 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi.testclient import TestClient
-
-from gateway.service.app import app
 from gateway.service import telegram_webhook
+from gateway.service.app import app
 from gateway.service.pool import FederationSquad, KeySlot
 
 HOOK = "/webhook/telegram"

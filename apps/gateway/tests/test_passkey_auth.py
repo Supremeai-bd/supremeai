@@ -9,7 +9,6 @@ import uuid
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
-
 from gateway.service.app import app
 from gateway.service.keygen import generate_key
 from gateway.service.storage import (

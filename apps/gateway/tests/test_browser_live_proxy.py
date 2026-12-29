@@ -8,7 +8,6 @@ import httpx
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-
 from gateway.service.compat import workspace
 
 

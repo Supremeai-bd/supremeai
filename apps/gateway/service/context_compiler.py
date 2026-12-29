@@ -6,12 +6,12 @@ import logging
 import os
 import re
 import urllib.request
-
-from gateway.service.web_grounding import format_web_results
-from gateway.service.url_open import format_url_content
-from gateway.service.supabase_settings import supabase_service_key, supabase_url
 from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
+
+from gateway.service.supabase_settings import supabase_service_key, supabase_url
+from gateway.service.url_open import format_url_content
+from gateway.service.web_grounding import format_web_results
 
 logger = logging.getLogger("supremeai.context_compiler")
 
@@ -395,7 +395,6 @@ def compile_chat_context(*args, **kwargs) -> List[Dict[str, Any]]:
             # brain_adapter.py সরাসরি লোড করি (সেটিতে কোনো relative import নেই);
             # prod-পাথে (gateway.service.*) উপরের import-ই চলে, fallback লাগে না।
             import importlib.util as _ilu
-
             from pathlib import Path as _Path
 
             _spec = _ilu.spec_from_file_location(

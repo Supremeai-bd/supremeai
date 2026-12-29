@@ -332,7 +332,6 @@ class TestPlatformAdminIsolationWiring:
         """
         import api.dependencies as _deps
         from api.routes.tenant_admin import router
-
         from core.config import settings
 
         monkeypatch.setattr(settings, "allow_test_auth_bypass", False, raising=False)

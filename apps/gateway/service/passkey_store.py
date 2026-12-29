@@ -24,7 +24,6 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
 import httpx
-
 from gateway.service.supabase_settings import supabase_service_key, supabase_url
 
 try:

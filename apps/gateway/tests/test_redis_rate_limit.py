@@ -18,7 +18,6 @@ for p in (str(_GATEWAY_DIR), str(_GATEWAY_DIR.parent)):
         sys.path.insert(0, p)
 
 import pytest
-
 from gateway.service.redis_rate_limit import RedisSlidingWindowLimiter
 
 

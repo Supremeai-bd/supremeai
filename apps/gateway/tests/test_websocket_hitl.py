@@ -23,11 +23,10 @@ from types import SimpleNamespace
 import api.routes.websocket_hitl as wh
 import jwt
 import pytest
-from fastapi import WebSocketDisconnect
-
 from core.config import settings
 from core.messaging.event_bus import ErrorEvent, error_event_bus
 from core.security import JWT_AUDIENCE, JWT_ISSUER
+from fastapi import WebSocketDisconnect
 
 ALG = "HS256"
 

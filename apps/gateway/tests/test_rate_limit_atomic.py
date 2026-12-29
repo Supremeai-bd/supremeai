@@ -30,7 +30,6 @@ for p in (str(_GATEWAY_DIR), str(_GATEWAY_DIR.parent)):
         sys.path.insert(0, p)
 
 import pytest
-
 from gateway.rate_limit import (
     _SLIDING_WINDOW_LUA,
     RedisSlidingWindowLimiter,

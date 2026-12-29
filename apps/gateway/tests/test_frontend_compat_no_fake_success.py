@@ -11,7 +11,6 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from gateway.service import frontend_compat as fc
 
 FORMER_FAKES = [

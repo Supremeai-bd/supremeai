@@ -36,7 +36,7 @@ def _attach_answer_metadata(response: Any, body: Any) -> Any:
         else:
             try:
                 payload = json.loads(bytes(response.body))
-            except Exception:  # noqa: BLE001 — non-JSON response shapes pass through
+            except Exception:
                 return response
             if not isinstance(payload, dict):
                 return response
@@ -54,7 +54,7 @@ def _attach_answer_metadata(response: Any, body: Any) -> Any:
         return JSONResponse(
             status_code=response.status_code, content=payload, headers=headers
         )
-    except Exception:  # noqa: BLE001 — metadata must never break chat
+    except Exception:
         return response
 
 

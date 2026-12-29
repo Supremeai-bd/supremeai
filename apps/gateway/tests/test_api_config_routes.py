@@ -14,10 +14,9 @@ from api.routes.config_routes import (
     router,
     update_config_by_key,
 )
-from fastapi import HTTPException, Response
-
 from core.services.config_errors import ConfigBackendUnavailable
 from core.services.config_service import ConfigService
+from fastapi import HTTPException, Response
 
 
 @pytest.fixture(autouse=True)

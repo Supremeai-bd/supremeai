@@ -69,7 +69,10 @@ class RoutingDecision:
     def to_canonical(self):
         # বাংলা মন্তব্য (#1100 ফেজ ১): gateway-arbiter সিদ্ধান্ত ক্যানোনিক্যালে —
         # domain-অবজেক্ট (KeySlot) scalar-প্রতিনিধিত্বে; মূল ক্লাসে lossless থাকে।
-        from core.contracts.routing_decision import CanonicalRoutingDecision, normalize_strategy
+        from core.contracts.routing_decision import (
+            CanonicalRoutingDecision,
+            normalize_strategy,
+        )
 
         return CanonicalRoutingDecision(
             strategy=normalize_strategy(self.route_type),

@@ -3,7 +3,6 @@
 
 import pytest
 
-
 # বাংলা মন্তব্য: ChatInterface.tsx ও e2e/ ডিরেক্টরি satellite supremeai-studio
 # frontend repo-র artifact (পুরোনো sibling-checkout layout) — এই monorepo-তে
 # নেই, CI-ও স্টুডিও checkout করে না। artifact উপস্থিত না থাকলে সৎ skip।

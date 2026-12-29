@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
-
 from gateway.service.free_route_policy import ApprovedRoute
 from gateway.service.pool import FederationSquad, KeySlot
 from gateway.service.providers import adapters

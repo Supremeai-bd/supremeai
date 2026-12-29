@@ -1,10 +1,9 @@
 """Private user stores must not turn corruption or outages into success."""
 import hashlib
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-import pytest
-
 from gateway.service import frontend_compat as fc
 from gateway.service import storage
 
