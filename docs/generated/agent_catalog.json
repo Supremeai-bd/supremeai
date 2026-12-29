@@ -2,10 +2,10 @@
   "counts": {
     "manual_missing_on_disk": 0,
     "manual_tools": 76,
-    "ops_cli": 329,
+    "ops_cli": 330,
     "tower_tools": 211
   },
-  "generatedAt": "2026-12-29T00:34:16Z",
+  "generatedAt": "2026-12-29T00:58:32Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -3632,6 +3632,18 @@
       "manual": null,
       "path": "ops/ci/service_entrypoint_census.py",
       "purpose": "Service Entrypoint Census Guard (SSOT vs Reality).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/service_inventory_owner_guard.py",
+      "purpose": "service_inventory_owner_guard.py — service inventory completeness gate (roadmap I1).",
       "supports_json": false
     },
     {

@@ -1,0 +1,284 @@
+{
+  "generated_at": "2026-12-29T00:43:34Z",
+  "generated_by": "ops/db/generate_migration_inventory.py (parser reused from apps/core/scripts/check_single_alembic_head.py)",
+  "heads": [
+    "mcp_reg_0002"
+  ],
+  "integrity_errors": [],
+  "migrations": [
+    {
+      "down_revision": [
+        "op_truth_0001",
+        "d4052dec1a01"
+      ],
+      "file": "apps/core/alembic_migrations/versions/124fcdff99bf_merge_op_truth_0001_and_d4052dec1a01_.py",
+      "revision": "124fcdff99bf"
+    },
+    {
+      "down_revision": [],
+      "file": "apps/core/alembic_migrations/versions/2026_08_15_145220_add_system_alerts.py",
+      "revision": "2026_08_15_145220"
+    },
+    {
+      "down_revision": [
+        "h3i4j5k6l7m8"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_06_120000_add_render_account_state.py",
+      "revision": "2026_09_06_120000"
+    },
+    {
+      "down_revision": [
+        "2026_09_06_120000"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_12_090000_add_supremeai_connections.py",
+      "revision": "2026_09_12_090000"
+    },
+    {
+      "down_revision": [
+        "2026_09_12_090000"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_12_190000_add_user_execution_mode.py",
+      "revision": "2026_09_12_190000"
+    },
+    {
+      "down_revision": [
+        "2026_09_12_190000"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_13_090000_add_crawler_persistence.py",
+      "revision": "2026_09_13_090000"
+    },
+    {
+      "down_revision": [
+        "2026_09_13_090000"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_13_100000_add_ai_memory_table.py",
+      "revision": "2026_09_13_100000"
+    },
+    {
+      "down_revision": [
+        "6250e2a31d38"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_14_120000_add_mission_orchestration_tables.py",
+      "revision": "2026_09_14_120000"
+    },
+    {
+      "down_revision": [
+        "2026_09_14_120000"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_15_120000_create_canonical_run_tables.py",
+      "revision": "2026_09_15_120000"
+    },
+    {
+      "down_revision": [
+        "2026_09_15_120000"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_15_130000_add_context_metadata_to_chat_attachments.py",
+      "revision": "2026_09_15_130000"
+    },
+    {
+      "down_revision": [
+        "cb8d8501f289"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2f7b3c5f620e_add_missing_indexes.py",
+      "revision": "2f7b3c5f620e"
+    },
+    {
+      "down_revision": [
+        "a1b2c3d4e5f6"
+      ],
+      "file": "apps/core/alembic_migrations/versions/358bcbe79a4a_add_idempotency.py",
+      "revision": "358bcbe79a4a"
+    },
+    {
+      "down_revision": [
+        "mcp_gw_0001",
+        "a7b8c9d0e1f2",
+        "k5l6m7n8o9p0"
+      ],
+      "file": "apps/core/alembic_migrations/versions/6250e2a31d38_m0_merge_alembic_heads_into_single_.py",
+      "revision": "6250e2a31d38"
+    },
+    {
+      "down_revision": [],
+      "file": "apps/core/alembic_migrations/versions/664fe16e33ca_add_ci_reports_table.py",
+      "revision": "664fe16e33ca"
+    },
+    {
+      "down_revision": [
+        "2f7b3c5f620e"
+      ],
+      "file": "apps/core/alembic_migrations/versions/7c4d9e1f2a3b_add_automation_executions_table.py",
+      "revision": "7c4d9e1f2a3b"
+    },
+    {
+      "down_revision": [
+        "cfe7c95dbee2"
+      ],
+      "file": "apps/core/alembic_migrations/versions/a1b2c3d4e5f6_add_patch_telemetry_table.py",
+      "revision": "a1b2c3d4e5f6"
+    },
+    {
+      "down_revision": [
+        "b30b7a512986",
+        "k1l2m3n4o5p6"
+      ],
+      "file": "apps/core/alembic_migrations/versions/a7b8c9d0e1f2_add_execution_record_bridge.py",
+      "revision": "a7b8c9d0e1f2"
+    },
+    {
+      "down_revision": [],
+      "file": "apps/core/alembic_migrations/versions/b30b7a512986_add_ecosystem_tables.py",
+      "revision": "b30b7a512986"
+    },
+    {
+      "down_revision": [
+        "2026_08_15_145220",
+        "tier_s_001"
+      ],
+      "file": "apps/core/alembic_migrations/versions/cb8d8501f289_merge_heads.py",
+      "revision": "cb8d8501f289"
+    },
+    {
+      "down_revision": [
+        "ed9761fee64f"
+      ],
+      "file": "apps/core/alembic_migrations/versions/cfe7c95dbee2_add_sentinel_morphic_schema.py",
+      "revision": "cfe7c95dbee2"
+    },
+    {
+      "down_revision": [
+        "slot_arch_0001"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_11_14_130000_add_customers_table.py",
+      "revision": "cust_dir_0001"
+    },
+    {
+      "down_revision": [
+        "b30b7a512986"
+      ],
+      "file": "apps/core/alembic_migrations/versions/d4052dec1a01_create_decision_metadata.py",
+      "revision": "d4052dec1a01"
+    },
+    {
+      "down_revision": [
+        "664fe16e33ca"
+      ],
+      "file": "apps/core/alembic_migrations/versions/ed9761fee64f_create_system_config.py",
+      "revision": "ed9761fee64f"
+    },
+    {
+      "down_revision": [
+        "358bcbe79a4a"
+      ],
+      "file": "apps/core/alembic_migrations/versions/f1a2b3c4d5e6_add_api_key_scopes_and_conv_ctx_unique.py",
+      "revision": "f1a2b3c4d5e6"
+    },
+    {
+      "down_revision": [
+        "f1a2b3c4d5e6"
+      ],
+      "file": "apps/core/alembic_migrations/versions/g2b3c4d5e6f7_reconcile_task_history_and_baseline.py",
+      "revision": "g2b3c4d5e6f7"
+    },
+    {
+      "down_revision": [
+        "g2b3c4d5e6f7",
+        "7c4d9e1f2a3b"
+      ],
+      "file": "apps/core/alembic_migrations/versions/h3i4j5k6l7m8_merge_heads.py",
+      "revision": "h3i4j5k6l7m8"
+    },
+    {
+      "down_revision": [
+        "h3i4j5k6l7m8"
+      ],
+      "file": "apps/core/alembic_migrations/versions/j9k0l1m2n3o4_add_missing_live_model_tables.py",
+      "revision": "j9k0l1m2n3o4"
+    },
+    {
+      "down_revision": [
+        "j9k0l1m2n3o4"
+      ],
+      "file": "apps/core/alembic_migrations/versions/k1l2m3n4o5p6_fix_downgrade_upgrade_table_swap.py",
+      "revision": "k1l2m3n4o5p6"
+    },
+    {
+      "down_revision": [
+        "j9k0l1m2n3o4"
+      ],
+      "file": "apps/core/alembic_migrations/versions/k5l6m7n8o9p0_drop_dead_performance_metrics.py",
+      "revision": "k5l6m7n8o9p0"
+    },
+    {
+      "down_revision": [
+        "2026_09_13_100000"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_14_010000_create_mcp_gateway_tables.py",
+      "revision": "mcp_gw_0001"
+    },
+    {
+      "down_revision": [
+        "cust_dir_0001"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_12_07_120000_reconcile_mcp_clients_registry.py",
+      "revision": "mcp_reg_0002"
+    },
+    {
+      "down_revision": [
+        "u8v9w0x1y2z3"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_27_193000_merge_learning_reports.py",
+      "revision": "merge_learn_0001"
+    },
+    {
+      "down_revision": [
+        "merge_learn_0001"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_28_194500_database_operational_truth.py",
+      "revision": "op_truth_0001"
+    },
+    {
+      "down_revision": [
+        "124fcdff99bf"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_10_13_160000_add_client_slots_verified_slots.py",
+      "revision": "slot_arch_0001"
+    },
+    {
+      "down_revision": [
+        "task_records_0001"
+      ],
+      "file": "apps/core/alembic_migrations/versions/t7u8v9w0x1y2_recreate_performance_metrics.py",
+      "revision": "t7u8v9w0x1y2"
+    },
+    {
+      "down_revision": [
+        "2026_09_15_130000"
+      ],
+      "file": "apps/core/alembic_migrations/versions/2026_09_15_020000_create_task_records.py",
+      "revision": "task_records_0001"
+    },
+    {
+      "down_revision": [
+        "ed9761fee64f"
+      ],
+      "file": "apps/core/alembic_migrations/versions/tier_s_features.py",
+      "revision": "tier_s_001"
+    },
+    {
+      "down_revision": [
+        "t7u8v9w0x1y2"
+      ],
+      "file": "apps/core/alembic_migrations/versions/u8v9w0x1y2z3_create_mcp_audit_events.py",
+      "revision": "u8v9w0x1y2z3"
+    }
+  ],
+  "python_migration_count": 38,
+  "schema_version": "1.0",
+  "source_commit": "37802991446bcb5cd30b8a5f38ac44b9046c09c3",
+  "sql_files": [
+    "001_initial_schema.sql"
+  ],
+  "sql_migration_count": 1,
+  "unreadable_files": []
+}
