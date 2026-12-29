@@ -9,9 +9,8 @@ material ever leaks (structural checks only).
 
 import pytest
 from api.routes.admin_dashboard import require_admin_token
-from fastapi.testclient import TestClient
-
 from core.app import app
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
