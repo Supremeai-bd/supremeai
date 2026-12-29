@@ -23,16 +23,15 @@ from unittest.mock import patch
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import StaticPool
-
 from core.automation.execution_recorder import ExecutionRecorder
 from core.automation.models import AutomationEvent, AutomationResult, AutomationStatus
-from core.missions.models import Mission  # noqa: F401 — registers missions table (runs FK target)
+from core.missions.models import Mission
 from core.models.base import Base
 from core.orchestration.conversation_orchestrator import ExecutionRecord
 from core.runs.models import Run, RunEvent
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
 
 
 def _make_engine(tables: list):
@@ -47,7 +46,7 @@ def _make_engine(tables: list):
 @pytest_asyncio.fixture
 async def full_session():
     """Session with BOTH the automation tables and the canonical run tables."""
-    from core.models.automation_execution import (  # noqa: F401
+    from core.models.automation_execution import (
         AutomationExecution,
         AutomationExecutionAttempt,
     )
@@ -75,7 +74,7 @@ async def full_session():
 @pytest_asyncio.fixture
 async def automation_only_session():
     """Session WITHOUT the run-fabric tables (legacy/old DB simulation)."""
-    from core.models.automation_execution import AutomationExecution  # noqa: F401
+    from core.models.automation_execution import AutomationExecution
 
     engine, _ = _make_engine([])
     async with engine.begin() as conn:
