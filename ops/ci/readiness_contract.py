@@ -11,6 +11,7 @@ Enforces:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -24,7 +25,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Readiness contract guard")
     parser.add_argument("--self-test", action="store_true", help="Perform offline self-test")
     parser.add_argument("--check-required-names", action="store_true", help="Check required secret names without values")
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = parser.parse_args()
+    dest = sys.stderr if args.json else sys.stdout
+    def _emit(payload: dict) -> None:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
 
     errors = []
 
@@ -61,12 +67,14 @@ def main() -> int:
                 errors.append("HARD_REQUIRED_SECRETS registry missing from secret_vault.py")
 
     if errors:
-        print("[FAIL] readiness_contract FAILED:")
+        print("[FAIL] readiness_contract FAILED:", file=dest)
         for err in errors:
-            print(f"  - {err}")
+            print(f"  - {err}", file=dest)
+        _emit({"ok": False, "errors": errors})
         return 1
 
-    print("[PASS] readiness_contract: PASS")
+    print("[PASS] readiness_contract: PASS", file=dest)
+    _emit({"ok": True, "errors": []})
     return 0
 
 
