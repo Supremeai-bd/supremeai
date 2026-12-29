@@ -97,7 +97,7 @@ const SEED_RULES: ToolCapabilityRule[] = [
   { patternType:"exact", pattern:"autonomy_kill_switch", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"supabase_update_auth_config", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"github_approve_workflow_run", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
-  { patternType:"exact", pattern:"github_rerun_workflow", access:"agent", riskLevel:"R2", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
+  { patternType:"exact", pattern:"github_rerun_workflow", access:"safe", riskLevel:"R2", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
   // #2295 follow-up: workflow cancel — rerun/approve-এর সমপর্যায়ের mutator
   // (handler-এ assertWorkflowRunMutatorও আছে; secret default মানেই agent-deny)।
   { patternType:"exact", pattern:"github_cancel_workflow_run", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
