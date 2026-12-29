@@ -18,9 +18,8 @@ import json
 import os
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
-
 from core.tools.mcp import FastMCP
+from pydantic import BaseModel, ConfigDict, Field
 
 mcp = FastMCP("telegram_mcp")
 
