@@ -11,7 +11,6 @@ from importlib import import_module
 from unittest.mock import patch
 
 import pytest
-
 from core.middleware.security import RequestValidationMiddleware
 
 # বাংলা: core.cache.__init__ নিজেই 'redis_manager' নামে ইনস্ট্যান্স রি-এক্সপোর্ট
@@ -43,7 +42,7 @@ class _FakeRedis:
         self.window_counts = window_counts or {}
         self.eval_calls: list[tuple] = []
 
-    async def eval(self, script, numkeys, key, window, *args):  # noqa: ARG002
+    async def eval(self, script, numkeys, key, window, *args):
         self.eval_calls.append((key, window))
         return self.window_counts.get(key, 0)
 
