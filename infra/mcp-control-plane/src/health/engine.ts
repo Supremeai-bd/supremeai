@@ -3,6 +3,7 @@ import { globalIncidentEngine, IncidentAlert } from "./incident.js";
 import { globalDependencyGraph } from "./dependency.js";
 import { globalHealthHistoryStore } from "./history.js";
 import { env } from "../lib/env.js";
+import { resolveSlotStates, type SlotState } from "../registry/slot.resolver.js";
 
 const CHECK_TIMEOUT_MS = 15000;
 
@@ -307,10 +308,8 @@ export class HealthEngine {
     const dependencyImpact = Object.fromEntries(
       Object.entries(snapshots).map(([provider, snapshot]) => [provider, snapshot.impactedServices])
     );
-    const core = Object.entries(snapshots).filter(([provider]) => !isOptionalProvider(provider));
-    const overallStatus = core.some(([, snapshot]) => snapshot.status === "down" || snapshot.status === "circuit_open")
-      ? "down" : Object.values(snapshots).some((snapshot) => isImpairedHealthStatus(snapshot.status)) ? "degraded"
-      : core.some(([, snapshot]) => snapshot.status === "unknown") ? "unknown" : "healthy";
+    const slotResolution = await resolveSlotStates().catch(() => ({ states: {} as Record<string, SlotState> }));
+    const overallStatus = computeOverallHealthStatus(snapshots, slotResolution.states);
     // Persist a sweep summary so full-sweep history is durable, not just incidents.
     await globalHealthHistoryStore.append({
       provider: "__sweep__",
@@ -329,6 +328,28 @@ export class HealthEngine {
       dependencyImpact, overallStatus,
     };
   }
+}
+
+export function computeOverallHealthStatus(
+  snapshots: Record<string, { status: string }>,
+  slotStates: Readonly<Record<string, SlotState>> = {},
+): "healthy" | "degraded" | "down" | "unknown" {
+  // বাংলা মন্তব্য: STANDBY স্লট ডাউন/স্লিপ/পুরনো SHA হলেও overallStatus degraded হবে না;
+  // ACTIVE ও STANDALONE স্লটগুলোই কেবল production health-এ গণ্য হবে।
+  const effective = Object.entries(snapshots).filter(
+    ([provider]) => slotStates[provider] !== "standby",
+  );
+  const core = effective.filter(([provider]) => !isOptionalProvider(provider));
+  if (core.some(([, s]) => s.status === "down" || s.status === "circuit_open")) {
+    return "down";
+  }
+  if (effective.some(([provider, s]) => slotStates[provider] !== "unknown" && isImpairedHealthStatus(s.status))) {
+    return "degraded";
+  }
+  if (core.some(([, s]) => s.status === "unknown")) {
+    return "unknown";
+  }
+  return "healthy";
 }
 
 export const globalHealthEngine = new HealthEngine();

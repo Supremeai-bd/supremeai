@@ -3,9 +3,9 @@
     "manual_missing_on_disk": 0,
     "manual_tools": 76,
     "ops_cli": 329,
-    "tower_tools": 210
+    "tower_tools": 211
   },
-  "generatedAt": "2026-12-28T23:51:40Z",
+  "generatedAt": "2026-12-29T00:34:16Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -5724,6 +5724,13 @@
       "name": "tower_invoke",
       "source_file": "tower.catalog.ts",
       "wire_name": "tower_invoke"
+    },
+    {
+      "description": "Read-only Blue-Green slot status for all 8 Render services (3 Blue-Green pairs + 2 standalone), resolved dynamically from Cloudflare KV ACTIVE_*_BACKEND pointers.",
+      "domain": "misc",
+      "name": "tower_slot_status",
+      "source_file": "unified.status.tools.ts",
+      "wire_name": "tower_slot_status"
     },
     {
       "description": "Trigger a background task in Trigger.dev.",
