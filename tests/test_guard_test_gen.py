@@ -109,16 +109,15 @@ def test_slugify_sanitizes():
 # ------------------------------------------------------------------ renders
 
 
-_SAMPLES = [
-    GuardTestGenFinding("T-1", "bad pattern", "forbidden-pattern", path="apps/x.py",
-            pattern=r"eval\(", evidence="e", invariant="no eval"),
-    GuardTestGenFinding("T-2", "star imports", "import-ban", path="apps/core"),
-    GuardTestGenFinding("T-3", "banned module", "import-ban", path="a.py", module="os.path"),
-    GuardTestGenFinding("T-4", "must exist", "required-symbol", path="a.py",
-            symbol="resolve_ingest_url"),
-    GuardTestGenFinding("T-5", "spike", "metric-anomaly", metric="latency", service="brain"),
-    GuardTestGenFinding("T-6", "stub", "custom"),
-]
+_SAMPLE_SPECS = (
+    ("T-1", "bad pattern", "forbidden-pattern", {"path": "apps/x.py", "pattern": r"eval\(", "evidence": "e", "invariant": "no eval"}),
+    ("T-2", "star imports", "import-ban", {"path": "apps/core"}),
+    ("T-3", "banned module", "import-ban", {"path": "a.py", "module": "os.path"}),
+    ("T-4", "must exist", "required-symbol", {"path": "a.py", "symbol": "resolve_ingest_url"}),
+    ("T-5", "spike", "metric-anomaly", {"metric": "latency", "service": "brain"}),
+    ("T-6", "stub", "custom", {}),
+)
+_SAMPLES = [GuardTestGenFinding(fid, title, cat, **kw) for fid, title, cat, kw in _SAMPLE_SPECS]
 
 
 @pytest.mark.parametrize("finding", _SAMPLES, ids=[f.finding_id for f in _SAMPLES])
