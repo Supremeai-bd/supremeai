@@ -3,14 +3,18 @@
 import json
 import os
 
+from core.config import settings
+from core.configuration.config_parsers import parse_origin_list
+from core.middleware.cors_policy import (
+    ADMIN_ORIGIN_DENYLIST,
+    USER_ORIGIN_DENYLIST,
+    resolve_admin_cors_origins,
+    resolve_user_cors_origins,
+)
+from core.monitoring.logging_config import logger
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
-
-from core.config import settings
-from core.configuration.config_parsers import parse_origin_list
-from core.monitoring.logging_config import logger
-from core.middleware.cors_policy import ADMIN_ORIGIN_DENYLIST, USER_ORIGIN_DENYLIST, resolve_admin_cors_origins, resolve_user_cors_origins
 
 
 def _load_origins(env_var: str, default: frozenset[str]) -> frozenset[str]:
