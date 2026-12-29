@@ -4,9 +4,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from fastapi import HTTPException
-
 from core.services import memory_service as ms
+from fastapi import HTTPException
 
 pytestmark = pytest.mark.asyncio
 
@@ -108,6 +107,7 @@ async def test_vector_route_uses_verified_subject_before_contacting_store(monkey
 
 async def test_orchestrated_recall_keeps_requested_session_with_verified_owner(monkeypatch):
     from core.orchestration.conversation_orchestrator import ConversationCommand, _memory_handler
+
     from services import memory_service
 
     recall = AsyncMock(return_value=[OWNED])
