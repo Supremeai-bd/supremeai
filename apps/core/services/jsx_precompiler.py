@@ -15,13 +15,13 @@
 
 from __future__ import annotations
 
-from core.services.jsx_errors import JSXTransformError
 from core.services.jsx_elements import (  # noqa: F401  (back-compat)
     _jsx_starts_here,
     _parse_jsx,
     _scan,
     _try_element_at,
 )
+from core.services.jsx_errors import JSXTransformError
 
 __all__ = ["JSXTransformError", "precompile_jsx"]
 
