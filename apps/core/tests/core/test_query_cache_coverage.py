@@ -4,9 +4,8 @@ import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from redis.exceptions import RedisError
-
 from core.cache.query_cache import QueryCache, get_cache
+from redis.exceptions import RedisError
 
 
 @pytest.fixture
