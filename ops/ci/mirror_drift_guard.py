@@ -180,7 +180,7 @@ def _expect(condition: object, message: str = "self-test check failed") -> None:
         raise AssertionError(message)
 
 
-def self_test() -> int:
+def self_test(as_json: bool = False) -> int:
     """Hermetic fixtures: the two failure modes that made the old guard useless."""
     import tempfile
 
@@ -231,7 +231,10 @@ def self_test() -> int:
             "no shared basename must fail"
         ))
 
-    print("self-test: PASS (7/7)")
+    if as_json:
+        print("self-test: PASS (7/7)", file=sys.stderr)
+    else:
+        print("self-test: PASS (7/7)")
     return 0
 
 
@@ -239,21 +242,33 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--strict", action="store_true", help="exit 1 on any drift")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     ap.add_argument("--registry", default=str(REGISTRY))
     args = ap.parse_args()
 
     if args.self_test:
-        return self_test()
+        rc = self_test(as_json=args.json)
+        if args.json:
+            print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
+        return rc
 
     registry_path = Path(args.registry)
     try:
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        print(f"::error::cannot read mirror registry {registry_path}: {exc}")
+        print(f"::error::cannot read mirror registry {registry_path}: {exc}", file=sys.stderr if args.json else sys.stdout)
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))
         return 2
 
     problems = check_registry(registry)
     pairs = declared_pairs(registry)
+    if args.json:
+        print(json.dumps({"ok": not problems, "strict": args.strict,
+                          "pairs": [{"id": e.get("id"), "source_ssot": e.get("source_ssot"),
+                                     "consumer": e.get("consumer")} for e in pairs],
+                          "problems": problems}, ensure_ascii=False, indent=2))
+        return 1 if (problems and args.strict) else 0
     print(f"declared in-repo mirror pairs: {len(pairs)}")
     for entry in pairs:
         print(f"  - {entry.get('id')}: {entry.get('source_ssot')} -> {entry.get('consumer')}")
