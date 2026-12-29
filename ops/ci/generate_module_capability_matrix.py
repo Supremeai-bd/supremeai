@@ -83,17 +83,26 @@ def build() -> dict:
             "entrypoints": python_entrypoints(path) if path.suffix == ".py" else [],
             "capability_signals": sorted({word for word in ("capability", "register", "dispatch", "execute", "health", "memory", "browser", "mcp", "realtime") if word in source.lower()}),
         })
-    audit_path = ROOT / "docs/audit_reports/module_wiring_audit.json"
+    # বাংলা মন্তব্য: অবলুপ্ত MODULES_LIST.md / module_wiring_audit.json-এর বদলে
+    # লাইভ authoritative architecture_gap_map.json থেকে module inventory সংখ্যা নেওয়া হচ্ছে।
+    gap_map_path = ROOT / "docs/generated/architecture_gap_map.json"
     functional_module_count = None
     functional_status_counts = None
-    if audit_path.exists():
+    if gap_map_path.exists():
         try:
-            audit = json.loads(audit_path.read_text(encoding="utf-8"))
-            functional_module_count = audit.get("total")
-            functional_status_counts = audit.get("counts")
+            gap_map = json.loads(gap_map_path.read_text(encoding="utf-8"))
+            graph = gap_map.get("graph") or {}
+            reach = gap_map.get("reachability") or {}
+            functional_module_count = graph.get("modules")
+            functional_status_counts = {
+                "reachable": reach.get("reachable"),
+                "unreachable": reach.get("unreachable"),
+                "reachable_pct": reach.get("reachable_pct"),
+                "edges": graph.get("edges"),
+            }
         except (OSError, json.JSONDecodeError) as exc:
             print(
-                f"[capability-matrix] audit summary unreadable at {audit_path}: {exc}",
+                f"[capability-matrix] architecture gap map unreadable at {gap_map_path}: {exc}",
                 file=sys.stderr,
             )
 
@@ -102,7 +111,7 @@ def build() -> dict:
         "inventory_type": "source_file_capability",
         "source": "main",
         "source_file_count": len(modules),
-        "functional_module_inventory": "MODULES_LIST.md",
+        "functional_module_inventory": "docs/generated/architecture_gap_map.json",
         "functional_module_count": functional_module_count,
         "functional_status_counts": functional_status_counts,
         "modules": modules,
