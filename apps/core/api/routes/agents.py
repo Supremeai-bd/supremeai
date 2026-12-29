@@ -62,7 +62,7 @@ def _agent_catalog() -> tuple[dict[str, str], ...]:
         try:
             module = importlib.import_module(f"agents.{stem}")
             doc = (module.__doc__ or "").strip()
-        except Exception as exc:  # noqa: BLE001 — a broken module must not hide the catalog entry
+        except Exception as exc:
             doc = ""  # import failure is reported truthfully by /status
             logger.warning(f"[agent-catalog] import check failed for agents.{stem}: {exc}")
         for line in doc.splitlines():
@@ -107,7 +107,7 @@ async def get_agent_status(agent_id: str):
             "last_activity": None,
             "detail": "Capability catalog entry — no per-agent runtime telemetry is recorded; last_activity is intentionally not fabricated.",
         }
-    except Exception as exc:  # noqa: BLE001 — verbatim import failure is the honest status
+    except Exception as exc:
         return {
             "agent_id": agent_id,
             "status": "unavailable",
@@ -130,7 +130,7 @@ async def research_search(payload: ResearchRequest):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ResearchSourceError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("research_search failed")
         raise HTTPException(status_code=500, detail="Internal server error") from exc
     return {
@@ -149,7 +149,7 @@ async def research_summarize(payload: SummarizeRequest):
         return assistant.summarize(payload.paper)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("research_summarize failed")
         raise HTTPException(status_code=500, detail="Internal server error") from exc
 
@@ -162,6 +162,6 @@ async def research_cite(payload: SummarizeRequest):
         return {"citation": assistant.citations(payload.paper, style=payload.style)}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("research_cite failed")
         raise HTTPException(status_code=500, detail="Internal server error") from exc
