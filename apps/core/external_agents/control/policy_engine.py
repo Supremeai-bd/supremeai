@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from external_agents.contracts.task_contract import ExternalAgentWorkOrder
 from external_agents.providers.registry import (
     ChannelPolicy,
-    ExecutionMode,
+    ProviderExecutionMode,
     ExternalAgentProviderRegistry,
 )
 
@@ -43,7 +43,7 @@ __all__ = [
     "browser_channel_allowed_by_config",
 ]
 
-ComplianceCheck = Callable[[ExternalAgentWorkOrder, ExecutionMode], tuple[bool, str]]
+ComplianceCheck = Callable[[ExternalAgentWorkOrder, ProviderExecutionMode], tuple[bool, str]]
 
 
 # This module spelled the verdicts ALLOWED / POLICY_BLOCKED / HITL_REQUIRED.
@@ -53,7 +53,7 @@ from core.contracts.canonical import PolicyDecision  # noqa: F401
 class PolicyVerdict(BaseModel):
     decision: PolicyDecision
     provider: str
-    mode: ExecutionMode
+    mode: ProviderExecutionMode
     reason: str = ""
     details: dict[str, Any] = Field(default_factory=dict)
 
@@ -104,7 +104,7 @@ class PolicyEngine:
     def evaluate(
         self,
         provider: str,
-        mode: ExecutionMode,
+        mode: ProviderExecutionMode,
         task: ExternalAgentWorkOrder | None = None,
     ) -> PolicyVerdict:
         provider_name = provider.value if hasattr(provider, "value") else str(provider)
@@ -145,7 +145,7 @@ class PolicyEngine:
         # 4. capability support (fail-closed on unsupported modes)
         if not cap.supports(mode):
             if (
-                mode is ExecutionMode.BROWSER_CHANNEL
+                mode is ProviderExecutionMode.BROWSER_CHANNEL
                 and cap.browser_channel is ChannelPolicy.DISALLOWED
             ):
                 return blocked(
@@ -157,7 +157,7 @@ class PolicyEngine:
             )
 
         # 5. browser-channel policy gate
-        if mode is ExecutionMode.BROWSER_CHANNEL:
+        if mode is ProviderExecutionMode.BROWSER_CHANNEL:
             if not self.user_config.allow_browser_channel:
                 return blocked("browser channel disabled by user config")
             if cap.browser_channel is ChannelPolicy.POLICY_CHECKED:
