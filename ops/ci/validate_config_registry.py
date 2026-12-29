@@ -9,11 +9,18 @@ secrets exist (that belongs to deployment/vault validation). It checks that:
   * .env.example uses canonical names or documented aliases;
   * legacy aliases are visible as deprecation candidates.
 
+Roadmap S2 (2026-12-29): legacy-alias warnings are now *usage-aware*. Alias
+entries in `.env.example` are classified against `config/legacy_alias_policy.json`:
+  * tracked alias WITH live code references  → ``::notice::`` (explained, not noise);
+  * tracked alias WITHOUT live references    → ``::warning::`` (retire it now);
+  * untracked alias                          → ``::warning::`` (cannot sneak in).
+
 No secret values are printed or loaded.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -36,6 +43,8 @@ ENV_PATTERNS = (
     re.compile(r"import\.meta\.env\.([A-Z][A-Z0-9_]*)"),
 )
 SECRETISH = re.compile(r"(KEY|SECRET|TOKEN|PASSWORD|PRIVATE|CREDENTIAL|AUTH)", re.IGNORECASE)
+# বাংলা (roadmap S2, 2026-12-29): legacy alias গভর্নেন্স লেজার — tracking ledger।
+ALIAS_POLICY = ROOT / "config" / "legacy_alias_policy.json"
 SKIP_DIRS = {
     ".git",
     "node_modules",
@@ -138,6 +147,20 @@ def env_example_names() -> set[str]:
     return names
 
 
+def load_alias_policy() -> dict:
+    """বাংলা: S2 লেজার লোড — না থাকলে খালি dict (পুরনো আচরণ: সবই warning)।
+    ভাঙা JSON হলে fail-closed নয় — structural gate এটার জন্য দাঁড়ায় না; স্পষ্ট
+    নোটিশ দিয়ে খালি লেজার ধরা হয়, যাতে লেজার-ভাঙা কমিট অন্য গার্ডে ধরা পড়ে।"""
+    if not ALIAS_POLICY.exists():
+        return {}
+    try:
+        data = json.loads(ALIAS_POLICY.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"::notice::legacy alias policy unreadable ({exc}) — treating as empty", flush=True)
+        return {}
+    return data.get("aliases") or {}
+
+
 def main() -> int:
     by_name, aliases = load_registry()
     all_names = set(by_name) | set(aliases)
@@ -166,16 +189,52 @@ def main() -> int:
         if key not in documented and not any(alias in documented for alias in aliases_for_key):
             warnings.append(f"canonical key is absent from .env.example: {key}")
 
+    tracked = load_alias_policy()
+    tracked_notices: list[str] = []
+    deprecated_hidden = 0
     for alias, canonical in sorted(aliases.items()):
+        entry = tracked.get(alias)
         if alias in documented:
-            warnings.append(f"legacy alias present in .env.example: {alias} -> {canonical}")
+            if entry and entry.get("status") == "tracked_active_legacy" and alias in used:
+                refs = entry.get("code_files_referencing_snapshot")
+                tracked_notices.append(
+                    f"tracked active legacy alias: {alias} -> {canonical} "
+                    f"(live code references present; snapshot {refs} files; retirement: "
+                    f"{entry.get('retirement_trigger', 'zero live refs')})"
+                )
+            elif entry and alias not in used:
+                warnings.append(
+                    f"tracked legacy alias has NO live code references — retire now: {alias} -> {canonical}"
+                )
+            elif entry:
+                warnings.append(
+                    f"tracked legacy alias status not eligible for tracking "
+                    f"(status={entry.get('status')!r}): {alias} -> {canonical}"
+                )
+            else:
+                warnings.append(
+                    f"legacy alias present in .env.example and UNTRACKED in "
+                    f"config/legacy_alias_policy.json: {alias} -> {canonical}"
+                )
+        elif entry and entry.get("status") == "deprecated_pending_removal":
+            # বাংলা (roadmap S2): controlled deprecation — template থেকে সরানো হয়েছে,
+            # কিন্তু runtime alias resolution (ALIAS_TO_CANONICAL) বজায় আছে, তাই
+            # পুরনো ডিপ্লয়মেন্ট ভাঙে না। প্রতি রানে স্পষ্ট নোটিশ — নীরব নয়।
+            deprecated_hidden += 1
+            tracked_notices.append(
+                f"deprecated alias hidden from .env.example, runtime resolution retained: {alias} -> {canonical}"
+            )
 
     print("=== SupremeAI Canonical Configuration Registry ===")
     print(f"canonical keys: {len(by_name)}")
     print(f"aliases: {len(aliases)}")
     print(f"code env references: {len(used)}")
     print(f"security-sensitive unclassified references: {len(unknown_sensitive)}")
+    print(f"tracked active legacy aliases: {len(tracked_notices) - deprecated_hidden}")
+    print(f"deprecated aliases hidden from template: {deprecated_hidden}")
 
+    for notice in tracked_notices:
+        print(f"::notice::{notice}")
     for warning in warnings:
         print(f"::warning::{warning}")
     for failure in failures:
