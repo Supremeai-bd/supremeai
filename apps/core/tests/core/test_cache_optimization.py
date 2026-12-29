@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
 from core.cache.redis_manager import (
     IdempotencyUnavailableError,
     acquire_idempotency_lock,
