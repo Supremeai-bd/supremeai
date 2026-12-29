@@ -1,11 +1,11 @@
 """Admin-only intelligence insights and maintenance proposals."""
 
-from fastapi import APIRouter, Depends
-
-from api.dependencies import get_current_admin
 from core.intelligence.manual_tasks import manual_tasks
 from core.intelligence.precognitive_risk import precognitive_risk
 from core.intelligence.synaptic_memory import synaptic_memory
+from fastapi import APIRouter, Depends
+
+from api.dependencies import get_current_admin
 
 a_router = APIRouter(
     prefix="/admin-api/intelligence",
