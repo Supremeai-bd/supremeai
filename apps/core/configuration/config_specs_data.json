@@ -7564,5 +7564,69 @@
     "aliases": [],
     "required_when": "MCP Tower devtools.* authProfile='admin' UI audits enabled",
     "description": "Server-side read-only audit JWT injected into allowlisted Studio origins by MCP Tower devtools.* tools when authProfile='admin'."
+  },
+  {
+    "name": "COLAB_OAUTH_CLIENT_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": "MCP Tower Google Colab Hosted MCP integration enabled",
+    "description": "Google OAuth 2.0 client ID used by MCP Tower colab.* tools to refresh Colab API Bearer tokens."
+  },
+  {
+    "name": "COLAB_OAUTH_CLIENT_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": "MCP Tower Google Colab Hosted MCP integration enabled",
+    "description": "Google OAuth 2.0 client secret used by MCP Tower colab.* tools to refresh Colab API Bearer tokens."
+  },
+  {
+    "name": "COLAB_OAUTH_REFRESH_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": "MCP Tower Google Colab Hosted MCP integration enabled",
+    "description": "Google OAuth 2.0 refresh token used by MCP Tower colab.* tools to mint short-lived Bearer tokens for https://colaboratory.googleapis.com/mcp."
+  },
+  {
+    "name": "COLAB_ACCESS_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": "optional static Bearer token override for MCP Tower colab.* tools",
+    "description": "Optional short-lived OAuth Bearer token override for Google Colab Hosted MCP server."
   }
 ]

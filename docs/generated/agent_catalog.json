@@ -3,9 +3,9 @@
     "manual_missing_on_disk": 0,
     "manual_tools": 79,
     "ops_cli": 333,
-    "tower_tools": 212
+    "tower_tools": 215
   },
-  "generatedAt": "2026-12-29T13:29:10Z",
+  "generatedAt": "2026-12-29T16:37:46Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -4561,6 +4561,27 @@
       "name": "codebase_graph_query",
       "source_file": "intelligence.tools.ts",
       "wire_name": "codebase_graph_query"
+    },
+    {
+      "description": "Invoke a tool on Google Colab Hosted MCP server (e.g. create_runtime, run_code, delete_runtime) using Infisical OAuth credentials.",
+      "domain": "misc",
+      "name": "colab_call",
+      "source_file": "colab.tools.ts",
+      "wire_name": "colab_call"
+    },
+    {
+      "description": "List available tools from Google Colab Hosted MCP server (https://colaboratory.googleapis.com/mcp).",
+      "domain": "misc",
+      "name": "colab_list_tools",
+      "source_file": "colab.tools.ts",
+      "wire_name": "colab_list_tools"
+    },
+    {
+      "description": "Check Google Colab Hosted MCP configuration and OAuth readiness (never exposes credentials).",
+      "domain": "misc",
+      "name": "colab_status",
+      "source_file": "colab.tools.ts",
+      "wire_name": "colab_status"
     },
     {
       "description": "Delete a dynamic config entry by (config_type, config_key). Audit logged.",
