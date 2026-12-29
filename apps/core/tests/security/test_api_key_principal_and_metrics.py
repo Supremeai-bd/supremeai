@@ -7,13 +7,12 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from starlette.requests import Request
-from starlette.responses import JSONResponse
-
 from core.observability.metrics_registry import normalize_route_path
 from core.security import generate_api_key, hash_api_key
 from core.security.api_key_middleware import APIKeyAuthMiddleware
 from core.security.authentication.auth_middleware import AuthMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 
 def _build_request(path: str = "/api/v1/protected", headers: dict | None = None) -> Request:
