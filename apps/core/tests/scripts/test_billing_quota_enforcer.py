@@ -22,7 +22,7 @@ if not (_billing_dir / "quota_enforcer.py").is_file():
         allow_module_level=True,
     )
 
-from quota_enforcer import QuotaEnforcer, QuotaStatus  # noqa: E402
+from quota_enforcer import QuotaEnforcer, QuotaStatus
 
 
 @pytest.fixture
