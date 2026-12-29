@@ -8,14 +8,14 @@ of being an internal-only singleton.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
-
-from api.deps import get_current_user_token
 from core.orchestration.cognitive_pipeline_dispatcher import (
     CognitiveIntent,
     get_master_orchestrator,
 )
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from api.deps import get_current_user_token
 
 router = APIRouter(
     prefix="/api/v1/cognitive",
