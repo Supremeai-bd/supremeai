@@ -6,9 +6,6 @@ import time
 from datetime import UTC, datetime
 
 import httpx
-from fastapi import APIRouter, Depends
-
-from api.dependencies import get_current_user_token
 from core.http_client import get_shared_async_client
 from core.service_registry import (
     SERVICE_REGISTRY,
@@ -16,6 +13,9 @@ from core.service_registry import (
     public_registry,
     service_url,
 )
+from fastapi import APIRouter, Depends
+
+from api.dependencies import get_current_user_token
 
 router = APIRouter(prefix="/api/v1/control-plane", tags=["control-plane"])
 
