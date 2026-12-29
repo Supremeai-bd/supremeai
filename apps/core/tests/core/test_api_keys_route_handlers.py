@@ -9,10 +9,9 @@ from __future__ import annotations
 from unittest.mock import AsyncMock
 
 import pytest
+from core.api.routes import api_keys as routes
 from fastapi import HTTPException
 from starlette.requests import Request
-
-from core.api.routes import api_keys as routes
 
 
 def _request(
