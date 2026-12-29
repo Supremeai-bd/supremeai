@@ -313,6 +313,17 @@ jobs:
       cancel-in-progress: false
     name: 🧮 Full-suite known-red ratchet + coverage gate (core + gateway + tests)
     runs-on: ubuntu-24.04
+    # বাংলা মন্তব্য: রিয়েল Redis 7 কন্টেইনার দিয়ে kill-switch ও distributed rate-limiter যাচাই (০ বাড়তি জব)।
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     # বাংলা: coverage instrumentation-এ ~২৫-৪০% সময় বাড়ে — তাই 45 → 60 মিনিট।
     timeout-minutes: 60
     permissions:
@@ -342,6 +353,14 @@ jobs:
       # baseline ceiling ক্রস-চেক (ভারী suite-এর আগে fail-fast, ~৩ সেকেন্ড)।
       - name: Import-time ratchet (Phase 0)
         run: python ops/ci/import_time_ratchet.py
+
+      # বাংলা মন্তব্য: লাইভ Redis 7 কন্টেইনারে kill-switch ও rate-limiter ইন্টিগ্রেশন স্মোক টেস্ট।
+      - name: Real Redis integration smoke (kill-switch + rate-limiter)
+        env:
+          REDIS_URL: redis://127.0.0.1:6379/0
+        run: |
+          python -c "import redis; assert redis.from_url('redis://127.0.0.1:6379/0').ping() is True; print('Redis 7 container PING OK')"
+          pytest -q tests/test_cloud_kill_switch.py apps/gateway/tests/test_redis_rate_limit.py
 
       # বাংলা (2026-12-07, dead-code audit WIRE): একই রানেই core/ coverage মাপা হয় (--cov-append —
       # তিন suite মিলিয়ে একটা union), আলাদা coverage job লাগে না। Config: apps/core/.coveragerc (repo-root path)।
