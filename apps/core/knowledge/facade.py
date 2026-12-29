@@ -32,9 +32,8 @@ async def ask_legacy(
     question: str, user: dict[str, Any], limit: int = 3, facade: KnowledgeFacade | None = None
 ) -> dict[str, Any]:
     """Anti-corruption adapter preserving the legacy route response contract."""
-    from fastapi import HTTPException, status
-
     from core.knowledge.contract import KnowledgeContractError, request_from_user
+    from fastapi import HTTPException, status
 
     try:
         request = request_from_user(question, user, limit)
