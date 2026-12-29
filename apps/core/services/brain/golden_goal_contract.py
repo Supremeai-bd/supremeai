@@ -26,8 +26,9 @@ if __package__ == "core.services.brain":
     )
     from core.services.brain.router import build_route_plan
 else:  # Direct script run from the repo (or the isolated Docker layout).
-    from main import GoalContract, RouteRequest, assess_uncertainty_status
     from router import build_route_plan
+
+    from main import GoalContract, RouteRequest, assess_uncertainty_status
 
 UNCERTAINTY_STATUSES: frozenset[str] = frozenset(
     {"not_assessed", "needs_clarification", "clarified"}
