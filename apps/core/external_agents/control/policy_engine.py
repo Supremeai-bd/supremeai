@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -31,8 +30,8 @@ from pydantic import BaseModel, Field
 from external_agents.contracts.task_contract import ExternalAgentWorkOrder
 from external_agents.providers.registry import (
     ChannelPolicy,
-    ProviderExecutionMode,
     ExternalAgentProviderRegistry,
+    ProviderExecutionMode,
 )
 
 __all__ = [
@@ -49,7 +48,9 @@ ComplianceCheck = Callable[[ExternalAgentWorkOrder, ProviderExecutionMode], tupl
 # This module spelled the verdicts ALLOWED / POLICY_BLOCKED / HITL_REQUIRED.
 # Those names are enum aliases on the canonical enum, so call sites are
 # unchanged while the vocabulary becomes one.
-from core.contracts.canonical import PolicyDecision  # noqa: F401
+from core.contracts.canonical import PolicyDecision
+
+
 class PolicyVerdict(BaseModel):
     decision: PolicyDecision
     provider: str
