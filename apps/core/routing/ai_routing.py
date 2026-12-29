@@ -10,7 +10,6 @@ Fail-closed: unknown task type → the ModelRegistry default provider.
 from __future__ import annotations
 
 import importlib.util
-import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -62,7 +61,7 @@ def _load_json() -> dict[str, dict[str, str]]:
         from pathlib import Path
 
         path = Path(__file__).resolve().parents[1] / "ai_routing.json"
-        from core.configuration.operational_configs import load_json_dict  # noqa: PLC0415
+        from core.configuration.operational_configs import load_json_dict
 
         return load_json_dict(path)
     except (OSError, json.JSONDecodeError):
