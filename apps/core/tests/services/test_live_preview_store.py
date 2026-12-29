@@ -6,10 +6,7 @@
 
 from __future__ import annotations
 
-import time
-
 import pytest
-
 from core.services.live_preview_store import LivePreviewStore
 
 
