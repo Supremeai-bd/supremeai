@@ -11,7 +11,6 @@ if backend_path not in sys.path:
     sys.path.insert(0, backend_path)
 
 import pytest
-
 from core.config import Settings, get_production_env
 
 
