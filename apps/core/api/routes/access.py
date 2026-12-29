@@ -7,10 +7,10 @@
 
 from __future__ import annotations
 
+from core.security.authentication.rbac import get_current_user_token
 from fastapi import APIRouter, Depends
 
 from api.routes.connections import SetModeRequest, SetModeResponse, set_execution_mode
-from core.security.authentication.rbac import get_current_user_token
 
 router = APIRouter(prefix="/api/v1/access", tags=["access"])
 
