@@ -12,10 +12,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, status
-from pydantic import BaseModel, Field
-
-from api.dependencies import get_project_admin
 from core.monitoring.logging_config import logger
 from core.repo_manager import repo_manager
 from core.target_registry import (
@@ -24,6 +20,10 @@ from core.target_registry import (
     TargetPlatformType,
     target_registry,
 )
+from fastapi import APIRouter, Depends, Header, status
+from pydantic import BaseModel, Field
+
+from api.dependencies import get_project_admin
 from tools.social.telegram_security import check_totp_code
 
 router = APIRouter(
