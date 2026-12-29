@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 import pytest
 from core.app import app
 from fastapi.testclient import TestClient
