@@ -9,12 +9,11 @@ import json
 import secrets
 from typing import Any
 
+from core.monitoring.logging_config import logger
+from core.routing.kaggle_orchestrator import KaggleOrchestrator, KaggleTaskType
+from core.utils.environment import supabase_url as canonical_supabase_url
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel
-
-from core.routing.kaggle_orchestrator import KaggleOrchestrator, KaggleTaskType
-from core.monitoring.logging_config import logger
-from core.utils.environment import supabase_url as canonical_supabase_url
 
 # AUDIT FIX (2026-11-13, HIGH — unauthenticated Kaggle surfaces):
 # /jobs/{id}, /stats and /submit had NO auth at all — anyone could read job
