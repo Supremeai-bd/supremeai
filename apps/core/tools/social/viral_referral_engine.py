@@ -7,6 +7,7 @@ from typing import Any
 
 from core.config import settings
 from core.monitoring.logging_config import logger
+
 from database.supabase_client import db
 
 REWARD_TIERS = [
