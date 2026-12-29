@@ -11,7 +11,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
-
 from gateway.service import app as edge
 
 _REDIS_URL = "https://example-redis.upstash.io"

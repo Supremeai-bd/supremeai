@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 
 import pytest
-
 from gateway.service import image_generation
 from gateway.service.pool import configured_provider_key, primary_key_env
 

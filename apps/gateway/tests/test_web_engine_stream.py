@@ -21,12 +21,10 @@ Three properties are pinned here:
 from __future__ import annotations
 
 import json
-
 from contextlib import asynccontextmanager
 
 import httpx
 import pytest
-
 from gateway.service.free_route_policy import ApprovedRoute
 from gateway.service.providers import adapters
 
@@ -43,7 +41,7 @@ def _one_approved_model(monkeypatch):
 
 
 def _client_returning(monkeypatch, *, content=b"", headers=None, json_body=None, status=200):
-    def handler(request):  # noqa: ARG001 - the request body is not under test here
+    def handler(request):
         if json_body is not None:
             return httpx.Response(status, json=json_body)
         return httpx.Response(status, content=content, headers=headers or {})

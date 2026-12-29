@@ -49,10 +49,9 @@ from __future__ import annotations
 import time
 from typing import Any, Dict, List, Tuple
 
+from gateway.middleware.http_header_middleware import HttpHeaderMiddleware
 from starlette.datastructures import MutableHeaders
 from starlette.types import Message, Scope
-
-from gateway.middleware.http_header_middleware import HttpHeaderMiddleware
 
 #: Header name (W3C Server-Timing, https://www.w3.org/TR/server-timing/).
 HEADER = b"server-timing"

@@ -41,13 +41,13 @@ def test_untrusted_source_links_and_markdown_are_not_promoted_to_commands():
 def test_chat_to_core_to_source_is_real_path_with_mock_network(monkeypatch):
     """Gateway→core auth boundary→tenant policy/quota→source; কেবল network mock।"""
     import httpx
-    from fastapi import FastAPI, Request
-    from fastapi.responses import JSONResponse
     from api.deps import get_current_user_token
     from api.routes.deep_research import router
     from core.services import source_discovery as sd
-    from scout.models import CrawlPolicy
+    from fastapi import FastAPI, Request
+    from fastapi.responses import JSONResponse
     from scout import policy as scout_policy
+    from scout.models import CrawlPolicy
 
     core = FastAPI()
     core.include_router(router)

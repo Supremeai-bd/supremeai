@@ -2,9 +2,8 @@ from unittest.mock import patch
 
 import pytest
 from api.dependencies import get_current_admin, get_current_user_token
-from fastapi.testclient import TestClient
-
 from core.app import app
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 ADMIN_HEADERS = {"Authorization": "Bearer test-admin-token"}

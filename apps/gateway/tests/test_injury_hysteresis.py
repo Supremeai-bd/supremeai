@@ -21,10 +21,8 @@ from __future__ import annotations
 import time
 
 import pytest
-
 from gateway.service import pool as pool_module
 from gateway.service.pool import (
-    COOLDOWN_AUTH_ERROR,
     COOLDOWN_RATE_LIMIT,
     COOLDOWN_SERVER_ERROR,
     INJURY_COOLDOWN_CEILING_S,

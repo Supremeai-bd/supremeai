@@ -9,7 +9,6 @@ from unittest.mock import Mock
 import pytest
 from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
-
 from gateway.service import app as edge
 from gateway.service import auth_verification, storage
 from gateway.service.auth_identity import resolve_user_id

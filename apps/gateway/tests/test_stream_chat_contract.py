@@ -10,9 +10,8 @@ from unittest.mock import AsyncMock, MagicMock
 import jwt
 import pytest
 from brain.model_router import ModelRouter
-from fastapi.testclient import TestClient
-
 from core.app import app
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
@@ -20,10 +19,10 @@ client = TestClient(app)
 @pytest.fixture
 def auth_header(monkeypatch):
     """Use a real signed token; isolate external revocation and quota services."""
-    from core.config import settings
-    from core.security import JWT_AUDIENCE, JWT_ISSUER
     import core.security
+    from core.config import settings
     from core.finops import guard
+    from core.security import JWT_AUDIENCE, JWT_ISSUER
 
     monkeypatch.setenv("SUPREMEAI_JWT_SECRET", "local-stream-contract-test-secret-" * 3)
     monkeypatch.setattr(core.security, "is_token_revoked", AsyncMock(return_value=False))
@@ -195,9 +194,9 @@ def test_invalid_bearer_is_rejected(path, no_auth_bypass):
 
 @pytest.mark.parametrize("path", ["/api/chat/stream", "/api/v1/stream/chat"])
 def test_authenticated_stream_does_not_use_legacy_auto_rag(path, auth_header, monkeypatch):
-    from core.memory.auto_rag_injector import auto_rag_injector
-    from core.llm.llm_gateway import llm_gateway
     import core.services as services
+    from core.llm.llm_gateway import llm_gateway
+    from core.memory.auto_rag_injector import auto_rag_injector
 
     recall = AsyncMock(side_effect=AssertionError("unexpected legacy recall"))
     store = AsyncMock(side_effect=AssertionError("unexpected legacy memory write"))

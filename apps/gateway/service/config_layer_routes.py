@@ -40,7 +40,7 @@ def _load_l3_overrides() -> dict[str, Any]:
             for k, v in data.items()
             if str(k) in ALLOWED_DYNAMIC_CONFIG_KEYS and isinstance(v, (str, int, float, bool))
         }
-    except Exception as exc:  # noqa: BLE001 — fail-safe: boot with no overrides
+    except Exception as exc:
         logging.getLogger("supremeai.gateway").warning("L3 overrides load failed (%s); starting empty", exc)
         return {}
 
@@ -61,7 +61,7 @@ def _persist_l3_overrides() -> None:
             except OSError:
                 pass
             raise
-    except Exception as exc:  # noqa: BLE001 — loud log; in-memory override stays live this process
+    except Exception as exc:
         logging.getLogger("supremeai.gateway").error("L3 overrides persist failed (%s)", exc)
 
 

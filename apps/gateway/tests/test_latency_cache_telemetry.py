@@ -1,7 +1,6 @@
 """Tests for Phase 5 multi-tier response cache and Phase 8 latency telemetry."""
 import pytest
 from fastapi.testclient import TestClient
-
 from gateway.service.app import app
 from gateway.service.cache import MultiTierResponseCache
 from gateway.service.pool import FederationSquad

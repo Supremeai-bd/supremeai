@@ -17,7 +17,11 @@ import httpx
 from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 
 from .pool import squad
-from .providers.adapters import PROVIDER_CONFIGS, forward_chat_completion, forward_stealth_webhook
+from .providers.adapters import (
+    PROVIDER_CONFIGS,
+    forward_chat_completion,
+    forward_stealth_webhook,
+)
 
 logger = logging.getLogger("supremeai.telegram_webhook")
 
@@ -60,7 +64,7 @@ async def send_chat_action(chat_id: int | str, action: str = "typing") -> None:
     try:
         client = get_telegram_client()
         await client.post(url, json={"chat_id": chat_id, "action": action})
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.debug("Failed to send typing chat action (%s)", type(exc).__name__)
 
 
@@ -99,7 +103,7 @@ async def send_telegram_message(
                 if res2.status_code != 200:
                     logger.error("Failed to deliver Telegram chunk (HTTP %s)", res2.status_code)
                     success = False
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.error("Telegram network delivery error (%s)", type(exc).__name__)
             success = False
 
@@ -219,7 +223,7 @@ async def telegram_webhook(request: Request, background_tasks: BackgroundTasks):
         return Response(status_code=status.HTTP_401_UNAUTHORIZED)
     try:
         update = await request.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         return Response(status_code=status.HTTP_400_BAD_REQUEST)
 
     if not isinstance(update, dict):

@@ -18,7 +18,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-
 from gateway.config import parse_routing_policy
 from gateway.main import create_app
 from gateway.provider_chain import AttemptResult

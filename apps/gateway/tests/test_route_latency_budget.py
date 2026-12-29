@@ -26,12 +26,9 @@ without depending on machine speed.
 
 from __future__ import annotations
 
-import asyncio
 import time
-from unittest.mock import AsyncMock, Mock
 
 import pytest
-
 from gateway.service import app as edge
 
 

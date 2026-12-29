@@ -237,21 +237,21 @@ if "STEALTH_WEBHOOK_URL" in globals():  # reload: re-exec env-backed slices
     import sys as _sys
     for _sl in ("routing", "streaming", "identity", "tool_loop", "core", "forward"):
         _il.reload(_sys.modules[f"{__name__}.{_sl}"])
-from .core import (  # noqa: F401
+from .core import (
     _execute_chat_completion,
 )
-from .forward import (  # noqa: F401
+from .forward import (
     _core_api_base,
     _fetch_untrusted_web_contexts,
     _forward_agent_request,
 )
-from .identity import (  # noqa: F401
+from .identity import (
     _adaptive_routes,
     _extract_registered_user_id,
     _extract_user_id,
     _optional_int_env,
 )
-from .routing import (  # noqa: F401
+from .routing import (
     _BANGLISH_LANE_KEYWORDS,
     _BENGALI_SCRIPT_RE,
     _DEFAULT_ROUTE_BUDGET_S,
@@ -275,13 +275,13 @@ from .routing import (  # noqa: F401
     _vision_first_token_s,
     _vision_route_deadline_s,
 )
-from .streaming import (  # noqa: F401
+from .streaming import (
     _SAFE_STREAM_ERROR_RES,
     CHAT_STREAM_HEARTBEAT_CEILING_S,
     _aiter_stream_first_token,
     _safe_stream_error,
 )
-from .tool_loop import (  # noqa: F401
+from .tool_loop import (
     _run_server_tool_loop,
     _tool_loop_upstream,
 )

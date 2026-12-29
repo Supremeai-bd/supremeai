@@ -17,7 +17,7 @@ async def _read_json_body(request: Request) -> dict:
     """সব নতুন OpenAI-parity রুটের জন্য একক বডি-যাচাই (400 = malformed)।"""
     try:
         body = await request.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
     if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
     return body
@@ -180,7 +180,7 @@ async def stream_chat_alias(
     """
     try:
         raw_body = await request.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         raw_body = {}
     if not isinstance(raw_body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
 

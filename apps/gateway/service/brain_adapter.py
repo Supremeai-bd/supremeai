@@ -209,7 +209,7 @@ def fetch_advisory_plan(
         )
         resp.raise_for_status()
         body = resp.json()
-    except Exception as exc:  # noqa: BLE001 — fail-open boundary is deliberate
+    except Exception as exc:
         logger.warning("brain advisory skipped (%s)", type(exc).__name__)
         return None
     block = format_advisory_block(body if isinstance(body, dict) else None)
@@ -355,7 +355,7 @@ def record_chat_experience(
             timeout=TIMEOUT_SECONDS,
         )
         resp.raise_for_status()
-    except Exception as exc:  # noqa: BLE001 — fail-open boundary is deliberate
+    except Exception as exc:
         logger.warning("brain experience write skipped (%s)", type(exc).__name__)
         return False
     return True
@@ -401,7 +401,7 @@ def schedule_experience_record(
         if not task_text:
             return
         loop = asyncio.get_running_loop()
-    except Exception:  # noqa: BLE001 — hook must never break the response path
+    except Exception:
         return
     handle = loop.create_task(
         asyncio.to_thread(

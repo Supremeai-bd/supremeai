@@ -13,7 +13,6 @@ import struct
 from unittest.mock import AsyncMock, Mock
 
 from fastapi.testclient import TestClient
-
 from gateway.service import app as edge
 
 _PNG_BYTES = (
