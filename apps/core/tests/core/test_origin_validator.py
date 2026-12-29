@@ -11,7 +11,6 @@ import os
 from unittest.mock import MagicMock
 
 import pytest
-
 from core.security import origin_validator
 from core.security.origin_validator import (
     ADMIN_DEFAULT_TRUSTED_ORIGINS,
