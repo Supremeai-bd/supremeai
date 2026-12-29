@@ -19,8 +19,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from core.contracts.routing_decision import CanonicalRoutingDecision, ROUTING_STRATEGIES
-from core.intelligence.adaptive_model_router import AdaptiveModelRouter, ModelProfile
+from core.contracts.routing_decision import ROUTING_STRATEGIES, CanonicalRoutingDecision
+from core.intelligence.adaptive_model_router import AdaptiveModelRouter
 from core.optimization.economic_optimizer import EconomicRouter, ModelConfig
 
 
