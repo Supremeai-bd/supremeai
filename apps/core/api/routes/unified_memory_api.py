@@ -9,10 +9,10 @@ queried the global ``ai_memory`` table across ALL users. Every endpoint now
 requires a valid JWT and scopes reads/writes to the authenticated user.
 """
 
+from core.knowledge.unified_memory import unified_memory
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.deps import get_current_user_token
-from core.knowledge.unified_memory import unified_memory
 
 router = APIRouter(prefix="/unified-memory", tags=["Unified Memory"])
 
