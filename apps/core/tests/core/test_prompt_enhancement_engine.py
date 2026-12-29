@@ -3,7 +3,6 @@ Unit Tests for PromptEnhancementEngine (প্রম্পট উন্নয়ন
 """
 
 import pytest
-
 from core.prompt_enhancement_engine import (
     EnhancementContext,
     EnhancementMode,
@@ -104,10 +103,9 @@ def test_prompt_enhance_api_endpoint():
     """
     বাংলা মন্তব্য: FastAPI রাউট /v1/prompt/enhance ঠিকমতো কাজ করে কিনা যাচাই।
     """
+    from core.api.routes.web_ai_proxy import router
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-
-    from core.api.routes.web_ai_proxy import router
 
     app = FastAPI()
     app.include_router(router)
