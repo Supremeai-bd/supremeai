@@ -190,7 +190,8 @@ async def dynamic_ai_translate(req: TranslationRequest) -> dict[str, Any]:
 
             r = aioredis.from_url(redis_url, decode_responses=True)
             try:
-                await r.setex(f"jit_trans:{target}:{clean_key}", 604800, translated)
+                # বাংলা মন্তব্য: setex deprecated; SET ... EX (৭ দিন) ব্যবহার করি।
+                await r.set(f"jit_trans:{target}:{clean_key}", translated, ex=604800)
             finally:
                 await r.aclose()
         except Exception as exc:

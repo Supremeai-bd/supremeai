@@ -44,7 +44,8 @@ async def log_security_event(
         try:
             payload = json.dumps(event, default=str)
             pipe = redis_manager.client.pipeline()
-            pipe.setex(f"{AUDIT_PREFIX}{event_id}", 86400 * 30, payload)  # 30 days retention
+            # বাংলা মন্তব্য: setex deprecated; pipeline-তেও SET ... EX ব্যবহার করি (৩০ দিন রেটেনশন)।
+            pipe.set(f"{AUDIT_PREFIX}{event_id}", payload, ex=86400 * 30)  # 30 days retention
             pipe.lpush(AUDIT_LIST_PREFIX, payload)
             pipe.ltrim(AUDIT_LIST_PREFIX, 0, MAX_RECENT_EVENTS - 1)
             import inspect

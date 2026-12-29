@@ -303,7 +303,8 @@ class IntelligentCache:
         try:
             if self._redis_client:
                 serialized = json.dumps(data)
-                self._redis_client.setex(key, actual_ttl, serialized)
+                # বাংলা মন্তব্য: redis-py 8-এ setex deprecated; SET ... EX একই আচরণ।
+                self._redis_client.set(key, serialized, ex=actual_ttl)
                 logger.debug(f"Cache SET: {key[:32]}... (TTL={actual_ttl}s)")
                 return True
         except Exception as e:
