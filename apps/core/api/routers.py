@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-from fastapi import Depends, FastAPI
 
 from core.api import register_router
 from core.api.deps import get_current_user_token
 from core.api.router_drop_registry import record_router_drops
 from core.config import settings
 from core.monitoring.logging_config import logger
+from fastapi import Depends, FastAPI
 
 router_drops: dict | None = None
 
