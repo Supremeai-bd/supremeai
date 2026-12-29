@@ -1,8 +1,8 @@
 """CI/CD report ingestion + log endpoints (GET /admin-api/ci-logs, POST /admin-api/ci-report)."""
 
+from core.monitoring.logging_config import logger
 from fastapi import HTTPException, Request
 
-from core.monitoring.logging_config import logger
 from models.ci_report import CIReportPayload, create_ci_report
 
 from ._router import router
