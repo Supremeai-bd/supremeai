@@ -18,7 +18,6 @@ from collections.abc import AsyncGenerator, Sequence
 from typing import Any
 
 import pytest
-
 from core.llm.interfaces import InferenceExecutionMode, ModelProvider
 
 
