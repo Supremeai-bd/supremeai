@@ -1,5 +1,4 @@
 import pytest
-
 from core.task_contract import TaskEnvelope, TaskState, canonical_payload
 
 
