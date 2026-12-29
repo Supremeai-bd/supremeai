@@ -363,7 +363,6 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
-      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.ops._REPO_ROOT.",
       "ops.ops._p.",
@@ -401,11 +400,11 @@
   },
   "graph": {
     "modules": 2226,
-    "edges": 5900,
+    "edges": 5896,
     "edge_kinds": {
       "dispatch": 386,
       "dynamic": 60,
-      "import": 4562,
+      "import": 4558,
       "shell": 18,
       "string": 870,
       "type_checking": 4
@@ -22972,8 +22971,7 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.competitive_kit",
-        "apps.core.competitive_kit.demo"
+        "apps.core.competitive_kit"
       ],
       "kind": "import"
     },
@@ -37757,7 +37755,6 @@
         "apps.core.database.session",
         "apps.core.database.storage_client",
         "apps.core.database.supabase_client",
-        "apps.core.database.supabase_learning_store",
         "apps.core.database.supabase_metrics_store",
         "apps.core.database.supabase_ops_store",
         "apps.core.database.supabase_query_helpers",
@@ -52730,7 +52727,6 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.services.tailwind_decls",
         "apps.core.services.tailwind_lite",
         "apps.core.services.tailwind_values"
       ],
@@ -62399,7 +62395,6 @@
         "apps.core.api.routes.kaggle",
         "apps.core.brain.model_router",
         "apps.core.engine.self_reflection",
-        "apps.core.mcp_runtime.mcp_allowlist",
         "apps.core.performance_enhancer",
         "apps.core.resilience.auto_remediation",
         "apps.core.services.vision_service",
