@@ -4,12 +4,11 @@ import secrets
 import time
 
 import jwt
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-
 from core.api.routes.auth import create_access_token
 from core.config import settings
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 _sso_instance = None
 _sso_error = None
