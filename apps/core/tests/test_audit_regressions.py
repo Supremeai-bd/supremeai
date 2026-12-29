@@ -13,9 +13,8 @@ from unittest.mock import AsyncMock
 import jwt
 import pytest
 import yaml
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
-
 from core.app_builder import router_health_check
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -46,8 +45,9 @@ def test_factory_boots_from_repo_root_without_pytest_path_injection():
 
 
 def _registry(monkeypatch, *, critical=False, role="monolith"):
-    import api
     from core.api import routers
+
+    import api
 
     monkeypatch.setattr(api, "_registration_report", [])
     monkeypatch.setattr(
@@ -128,9 +128,8 @@ def test_role_filtered_registry_entries_are_not_missing(monkeypatch):
 
 
 def test_router_mount_is_idempotent_per_app_and_prefix(monkeypatch):
-    from apps.gateway.tests.api._route_introspection import app_effective_routes, route_path
-
     import api
+    from apps.gateway.tests.api._route_introspection import app_effective_routes, route_path
 
     router = APIRouter()
 
@@ -152,9 +151,10 @@ def test_router_mount_is_idempotent_per_app_and_prefix(monkeypatch):
 
 @pytest.fixture
 def jwt_contract(monkeypatch):
-    from api.routes import auth
     from core import security
     from core.security.authentication import auth_middleware
+
+    from api.routes import auth
 
     secret = "-".join(["audit", "regression", "fixture", "signing", "key", "not", "prod"])
     monkeypatch.setattr(security, "_get_jwt_secret", lambda: secret)
