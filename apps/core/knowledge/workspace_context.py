@@ -19,7 +19,7 @@ FEATURE_FLAG = "SUPREMEAI_WORKSPACE_CONTEXT_ENABLED"
 def _feature_enabled() -> bool:
     return _os.environ.get(FEATURE_FLAG, "").lower() in ("1", "true", "yes")
 
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from core.knowledge.context_compaction import STAGE_BUDGETS, estimate_tokens, fit_context
