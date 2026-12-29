@@ -13,9 +13,8 @@ Tests:
 
 import pytest
 from api.server import app
-from httpx import ASGITransport, AsyncClient
-
 from core.integration_layer import get_integrator
+from httpx import ASGITransport, AsyncClient
 
 
 @pytest.fixture(autouse=True)
