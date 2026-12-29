@@ -363,6 +363,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.ops._REPO_ROOT.",
       "ops.ops._p.",
@@ -400,9 +401,9 @@
   },
   "graph": {
     "modules": 2226,
-    "edges": 5899,
+    "edges": 5900,
     "edge_kinds": {
-      "dispatch": 385,
+      "dispatch": 386,
       "dynamic": 60,
       "import": 4562,
       "shell": 18,
@@ -63610,6 +63611,7 @@
         "apps.gateway.service.app"
       ],
       "via": [
+        "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
         "apps.gateway.admin_auth",
         "apps.gateway.circuit_breaker",
