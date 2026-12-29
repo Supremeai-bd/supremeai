@@ -20,13 +20,13 @@ that contract REAL by exposing actual routing state and control:
 
 import uuid
 
+from core.monitoring.http_request_context import get_correlation_id
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from api.dependencies import get_current_admin
 from api.routes.admin import god_layer  # shared God-layer instance (single SQLite handle)
-from core.monitoring.logging_config import logger
-from core.monitoring.http_request_context import get_correlation_id
 
 router = APIRouter(prefix="/api/admin/llm", tags=["Admin LLM Gateway"])
 
@@ -207,7 +207,7 @@ async def get_finops(admin_user: dict = Depends(get_current_admin)):
     settings = await guard.load_settings(force=True)
     try:
         usage = await guard.usage_snapshot()
-    except Exception as exc:  # noqa: BLE001 — usage is informative; limits still shown
+    except Exception as exc:
         logger.warning(f"finops usage snapshot failed: {type(exc).__name__}")
         usage = {"available": False, "globalTokens": 0, "topUsers": []}
     return {"settings": settings, "source": guard._cache.get("source", "default"), "usage": usage}
