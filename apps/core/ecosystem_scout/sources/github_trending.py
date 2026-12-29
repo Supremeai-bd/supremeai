@@ -165,8 +165,8 @@ def _fetch_real_trending(language: str, since: str, limit: int) -> list[ScoutFin
     token = (os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN") or "").strip()
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(f"{SEARCH_URL}?{params}", headers=headers)  # noqa: S310
-    with urllib.request.urlopen(request, timeout=15) as resp:  # noqa: S310  # nosec B310 - fixed https URL
+    request = urllib.request.Request(f"{SEARCH_URL}?{params}", headers=headers)
+    with urllib.request.urlopen(request, timeout=15) as resp:  # nosec B310 - fixed https URL
         data = json.loads(resp.read().decode("utf-8"))
     return parse_search_response(data, limit)
 
