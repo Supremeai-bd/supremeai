@@ -53,6 +53,7 @@ apps/browser/tests/test_smoke.py
 apps/browser/tests/test_webbotauth_probe.py
 tests/ci/test_ai_memory_write_guard.py
 tests/ci/test_anomaly_detector_names.py
+tests/ci/test_dead_production_deploy_removed.py
 tests/ci/test_enum_sweep_complete.py
 tests/ci/test_lifecycle_ssot.py
 tests/ci/test_nightly_audit_wiring.py

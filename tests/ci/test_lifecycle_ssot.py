@@ -155,7 +155,8 @@ def test_is_settled_is_fail_closed():
     # the old module re-exports it (identity pinned in test_zero_cost_split_facade.py).
     ("apps/core/zero_cost_architecture/zero_cost_queue.py", "TaskStatus"),
     ("apps/core/adaptive_engine/deployment_tracker.py", "DeploymentStatus"),
-    ("apps/core/deployment/production_deploy.py", "DeploymentStatus"),
+    # Finding 10: production_deploy.py মুছে ফেলা হয়েছে (#2708) — র্যাচেট-রো বাদ;
+    # পুনরুত্থান-গার্ড tests/ci/test_dead_production_deploy_removed.py-তে।
 ])
 def test_migrated_sites_reexport(rel, name):
     assert not _declares(rel, name), f"{rel} declares {name} again"
