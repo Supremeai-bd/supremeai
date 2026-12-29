@@ -13,15 +13,15 @@ from __future__ import annotations
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
-
-from api.deps import get_current_admin  # ROOT-CAUSE FIX (#2730): admin gate
 from core.monitoring.logging_config import logger
 from core.web_ai_session_bridge import (
     WebAISessionError,
     global_session_pool,
 )
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from api.deps import get_current_admin  # ROOT-CAUSE FIX (#2730): admin gate
 
 # ROOT-CAUSE FIX (#2730): entire /v1/* surface now requires admin auth.
 # Previously: zero auth deps — any free-tier JWT holder could inject upstream
