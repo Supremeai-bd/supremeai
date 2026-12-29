@@ -10,10 +10,10 @@ Guarantees:
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import socket
 from urllib.parse import urlparse
-import logging
 
 logger = logging.getLogger(__name__)
 
