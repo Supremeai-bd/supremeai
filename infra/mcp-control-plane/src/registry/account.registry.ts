@@ -2,6 +2,7 @@ import { env } from "../lib/env.js";
 import { getActiveRedisAccount } from "../lib/redis_chain.js";
 import { ProviderName } from "./provider.registry.js";
 import { Capability } from "./capability.registry.js";
+import type { SlotColor, SlotGroup } from "./slot.map.js";
 import { roleRank, type UserRole } from "../policy/auth.context.js";
 
 export interface ProviderAccount {
@@ -27,6 +28,10 @@ export interface ProviderAccount {
   available: boolean;
   /** Exclude suspended/ephemeral accounts from routine system.health probes. */
   healthCheck?: boolean;
+  /** Blue-Green slot group for Render services (api | worker | mcp | standalone). */
+  slotGroup?: SlotGroup;
+  /** Blue-Green slot color for Render services (blue | green | standalone). */
+  slotColor?: SlotColor;
 }
 
 function isAvailable(envRef: string): boolean {
@@ -141,6 +146,8 @@ export function buildAccountRegistry(): ProviderAccount[] {
       provider: "render",
       displayName: "Render API Green (supremeai-api-green)",
       role: "core-api-green",
+      slotGroup: "api",
+      slotColor: "green",
       environment: "production",
       capabilities: ["health", "logs", "deploy", "restart", "env_vars"],
       apiKeyRef: "RENDER_API_KEY_1",
@@ -155,6 +162,8 @@ export function buildAccountRegistry(): ProviderAccount[] {
       provider: "render",
       displayName: "Render Worker Blue (supremeai-worker-blue)",
       role: "async-worker-blue",
+      slotGroup: "worker",
+      slotColor: "blue",
       environment: "production",
       capabilities: ["health", "logs", "deploy", "restart", "env_vars"],
       apiKeyRef: "RENDER_API_KEY_2",
@@ -169,6 +178,8 @@ export function buildAccountRegistry(): ProviderAccount[] {
       provider: "render",
       displayName: "Render Worker Green (supremeai-worker-green)",
       role: "async-worker-green",
+      slotGroup: "worker",
+      slotColor: "green",
       environment: "production",
       capabilities: ["health", "logs", "deploy", "restart", "env_vars"],
       apiKeyRef: "RENDER_API_KEY_3",
@@ -183,6 +194,8 @@ export function buildAccountRegistry(): ProviderAccount[] {
       provider: "render",
       displayName: "Render MCP Blue (supremeai-mcp-blue)",
       role: "mcp-control-blue",
+      slotGroup: "mcp",
+      slotColor: "blue",
       environment: "production",
       capabilities: ["health", "logs", "deploy", "restart", "env_vars"],
       apiKeyRef: "RENDER_API_PAYKARI",
@@ -197,6 +210,8 @@ export function buildAccountRegistry(): ProviderAccount[] {
       provider: "render",
       displayName: "Render API Blue (supremeai-api-blue)",
       role: "gateway-api-blue",
+      slotGroup: "api",
+      slotColor: "blue",
       environment: "production",
       capabilities: ["health", "logs", "deploy", "restart", "env_vars"],
       apiKeyRef: "RENDER_API_KEY_5",
@@ -211,6 +226,8 @@ export function buildAccountRegistry(): ProviderAccount[] {
       provider: "render",
       displayName: "Render Brain (supremeai-brain)",
       role: "micro-ai-brain",
+      slotGroup: "standalone",
+      slotColor: "standalone",
       environment: "production",
       capabilities: ["health", "logs", "deploy", "restart", "env_vars"],
       apiKeyRef: "RENDER_API_KEY_6",
@@ -225,6 +242,8 @@ export function buildAccountRegistry(): ProviderAccount[] {
       provider: "render",
       displayName: "Render MCP Green (supremeai-mcp-green)",
       role: "mcp-control-green",
+      slotGroup: "mcp",
+      slotColor: "green",
       environment: "production",
       capabilities: ["health", "logs", "deploy", "restart", "env_vars"],
       apiKeyRef: "RENDER_API_KEY_4",
@@ -239,6 +258,8 @@ export function buildAccountRegistry(): ProviderAccount[] {
       provider: "render",
       displayName: "Render Browser (supremeai-browser-live)",
       role: "live-browser-node",
+      slotGroup: "standalone",
+      slotColor: "standalone",
       environment: "production",
       capabilities: ["health", "logs", "deploy", "restart", "env_vars"],
       apiKeyRef: "RENDER_API_KEY_7",
