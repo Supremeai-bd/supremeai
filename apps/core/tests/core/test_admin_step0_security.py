@@ -11,6 +11,7 @@ import os
 
 import jwt
 import pytest
+from core.config import settings
 from fastapi import HTTPException
 
 import api.routes.admin_dashboard as dash
@@ -18,7 +19,6 @@ from api.routes.admin_dashboard import endpoints_backups as backups
 from api.routes.admin_dashboard import endpoints_config as cfg
 from api.routes.admin_dashboard import endpoints_impersonate as imp
 from api.routes.admin_dashboard._models import ImpersonateRequest
-from core.config import settings
 
 
 @pytest.fixture
