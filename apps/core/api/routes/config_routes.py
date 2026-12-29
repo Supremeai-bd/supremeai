@@ -1,11 +1,5 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
-
-# বাংলা: একটি কেন্দ্রীয় require_admin_token import করা হচ্ছে।
-# আগে এই module-এ duplicate local function ছিল —
-# তার ফলে test এ dependency_overrides কাজ করত না।
-from api.routes.admin_dashboard import require_admin_token
 from core.configuration.deployment_fallback_defaults import BACKEND_URL_DEFAULT
 from core.monitoring.logging_config import logger
 from core.services.config_errors import (
@@ -15,6 +9,12 @@ from core.services.config_errors import (
     UnknownConfigKey,
 )
 from core.services.config_service import ConfigService
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
+
+# বাংলা: একটি কেন্দ্রীয় require_admin_token import করা হচ্ছে।
+# আগে এই module-এ duplicate local function ছিল —
+# তার ফলে test এ dependency_overrides কাজ করত না।
+from api.routes.admin_dashboard import require_admin_token
 
 
 class _ConfigDBClientWrapper:
