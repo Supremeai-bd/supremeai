@@ -36,7 +36,7 @@ class ArtifactCenter(CircleCenter):
             return "path is required for artifact.url"
         return None
 
-    def resolve_adapter(self, envelope: ExecutionEnvelope):  # noqa: ANN201
+    def resolve_adapter(self, envelope: ExecutionEnvelope):
         from storage.asset_manager import AssetManager
 
         return AssetManager()
