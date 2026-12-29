@@ -167,7 +167,7 @@ app = FastAPI(
 # The floor comes from core.middleware.cors_policy when available; if deployed
 # in an isolated container context where `core` is not packaged, a defensive fallback is used.
 try:
-    from core.middleware.cors_policy import (  # noqa: E402
+    from core.middleware.cors_policy import (
         DEFAULT_USER_ALLOWED_ORIGINS as _BRAIN_ORIGIN_FLOOR,
     )
 except (ImportError, ModuleNotFoundError):
