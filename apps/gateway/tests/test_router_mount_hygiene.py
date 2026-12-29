@@ -24,7 +24,6 @@ from __future__ import annotations
 from collections import Counter
 
 from fastapi.routing import APIRoute
-
 from gateway.tests.api._route_introspection import (
     app_effective_routes,
     route_endpoint,
@@ -125,7 +124,7 @@ def test_registry_paths_all_reachable_on_app() -> None:
 
         try:
             module = importlib.import_module(path)
-        except Exception:  # noqa: BLE001 — optional routers may be absent in
+        except Exception:
             continue  # minimal service roles (scraper/worker); not a mount bug
         router = getattr(module, "router", None)
         if router is None:
