@@ -17,7 +17,7 @@ from core.orchestration.conversation_orchestrator import (
     ConversationCommand,
     ConversationOrchestrator,
 )
-from core.security.tool_gateway import PolicyDecision
+from core.security.tool_gateway import ToolPolicyDecision
 
 
 class FakePolicy:
@@ -34,7 +34,7 @@ class FakePolicy:
 
     async def evaluate(self, tool_name, ctx, risk=None, action=None):
         self.evaluated.append({"tool": tool_name, "ctx": dict(ctx), "risk": risk, "action": action})
-        return PolicyDecision(
+        return ToolPolicyDecision(
             allowed=self.allowed,
             tool_name=tool_name,
             user_id=ctx.get("sub"),
