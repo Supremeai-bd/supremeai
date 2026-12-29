@@ -1,7 +1,8 @@
 from typing import Any
 
-from brain.model_router import ModelRouter
 from core.monitoring.logging_config import logger
+
+from brain.model_router import ModelRouter
 
 ROLE_PROMPTS: dict[str, str] = {
     "code-reviewer": (
