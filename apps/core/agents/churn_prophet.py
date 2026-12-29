@@ -4,7 +4,7 @@ Preserves legacy imports and test patching targets for 'backend.agents.churn_pro
 """
 
 try:
-    from .user_retention_risk_agent import (  # noqa: F401
+    from .user_retention_risk_agent import (
         CHURN_WEIGHTS,
         RETENTION_TEMPLATES,
         BehavioralScorer,
@@ -19,7 +19,7 @@ try:
         get_user_retention_risk_agent,
     )
 except ImportError:
-    from agents.user_retention_risk_agent import (  # noqa: F401
+    from agents.user_retention_risk_agent import (
         CHURN_WEIGHTS,
         RETENTION_TEMPLATES,
         BehavioralScorer,
