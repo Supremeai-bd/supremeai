@@ -24,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 from api.dependencies import get_current_user_token
 from database.session import get_db_session
 from models.wallet import TransactionLedgerEntry, UserWallet
-from services.billing import billing_plans
+from services.billing import billing_plans, tier_metadata_writer
 from services.storage.gcp_firestore import get_firestore_client
 
 router = APIRouter(prefix="/api/billing", tags=["Billing & Credit Wallet"])
@@ -342,6 +342,12 @@ async def create_checkout_session(
             cancel_url=cancel_url,
             client_reference_id=user_id,
             metadata={"price_id": payload.price_id, "user_id": user_id},
+            # বাংলা মন্তব্য (#3015): subscription_data.metadata Stripe subscription-এ কপি হয় —
+            # ভবিষ্যতের customer.subscription.updated/deleted reverse-write এখান থেকে
+            # user_id/price_id রিজলভ করবে (সেশন metadata কেবল session ইভেন্টে থাকে)।
+            subscription_data={
+                "metadata": {"price_id": payload.price_id, "user_id": user_id},
+            },
         )
         session_id = getattr(stripe_session, "id", None)
         checkout_url = getattr(stripe_session, "url", None)
@@ -545,6 +551,20 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
 
             try:
                 await run_in_threadpool(persist_entitlement)
+                # বাংলা মন্তব্য (#3015): entitlement-এর সাথে auth app_metadata.tier-ও লেখা
+                # বাধ্যতামূলক — reader (edge admin dashboard) এই মানই পড়ে; ব্যর্থ হলে
+                # একই 503-retry চুক্তি (নীরব fallback নয়)।
+                tier = tier_metadata_writer.tier_from_price_id(price_id)
+                if tier is None:
+                    logger.error(
+                        "Subscription persisted but tier unresolved for price %s — "
+                        "app_metadata.tier not written",
+                        price_id,
+                    )
+                else:
+                    await tier_metadata_writer.write_user_tier(
+                        user_id, tier, source="stripe-checkout"
+                    )
             except Exception:
                 # বাংলা: provider-এর durable retry চালু রাখতে non2xx; storage detail নয়।
                 logger.error("Subscription persistence failed; webhook delivery must retry")
@@ -564,6 +584,43 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
             except Exception:
                 # বাংলা: durable entitlement সফল হলে optional telemetry retry বাধাবে না।
                 logger.debug("PostHog subscription capture unavailable")
+
+        elif event["type"] in (
+            "customer.subscription.updated", "customer.subscription.deleted"
+        ):
+            # বাংলা মন্তব্য (#3015): cancellation/downgrade reverse-write —
+            # subscription_data.metadata থেকে user_id, items price থেকে নতুন tier।
+            data = event.get("data")
+            subscription = data.get("object") if isinstance(data, dict) else None
+            if not isinstance(subscription, dict):
+                raise HTTPException(status_code=400, detail="Invalid subscription event")
+            event_user_id = tier_metadata_writer.subscription_user_id(subscription)
+            tier_rule = tier_metadata_writer.tier_for_subscription_event(subscription)
+            if event_user_id is None:
+                # বাংলা: পুরনো subscription-এ metadata না থাকতে পারে — skip+log;
+                # non2xx দিলে Stripe চিরকাল retry করত কোনো অগ্রগতি ছাড়াই।
+                logger.warning(
+                    "Subscription event %s missing resolvable user_id — tier reverse-write skipped",
+                    event["type"],
+                )
+            elif tier_rule is None:
+                logger.info(
+                    "Subscription event %s: no tier change rule matched — skip",
+                    event["type"],
+                )
+            else:
+                tier, reason = tier_rule
+                try:
+                    await tier_metadata_writer.write_user_tier(
+                        event_user_id, tier, source=f"stripe-{reason}"
+                    )
+                except Exception:
+                    # বাংলা: reverse-write ব্যর্থ হলেও durable retry চালু রাখতে non2xx।
+                    logger.error("Tier reverse-write failed; webhook delivery must retry")
+                    raise HTTPException(
+                        status_code=503,
+                        detail="Tier persistence unavailable; retry delivery",
+                    ) from None
 
     except HTTPException:
         # বাংলা মন্তব্য: validation/404-এর intentional HTTP contract broad catch ঢাকবে না।
