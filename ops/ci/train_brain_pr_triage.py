@@ -34,7 +34,10 @@ FEATURES = [
 # MERGE বলছিল (dominant author prior + class prior মিলে collapse); author_stats
 # artifact-এ থাকে (ভবিষ্যৎ rules/calibration-এর জন্য), NB likelihood-এ নয়।
 TEMPERATURE_GRID = (0.5, 0.75, 1.0, 1.5, 2.0, 3.0)
-GATE = {"agreement": 0.85, "close_recall": 0.90, "secret_recall": 0.90, "abstain_max": 0.30}
+GATE = {"agreement": 0.85, "close_recall": 0.90, "secret_recall": 0.90, "abstain_max": 0.30,
+        # বাংলা (v12): n_eval ছোট হলে agreement অর্থহীন (run#8: n=8, REVIEW=2) —
+        # gate পাসের জন্য পর্যাপ্ত eval আকারও শর্ত (per-class ≥2 সহ)।
+        "min_eval": 20, "min_per_class": 2}
 VAR_SMOOTHING = 1e-6
 
 
@@ -48,20 +51,37 @@ def load_rows(path: str) -> list[dict[str, Any]]:
     return rows
 
 
+def model_constituents(row: dict[str, Any]) -> list[str]:
+    """Panel row-এর teacher তালিকা: ``model`` comma-joined হলে constituent-গুলো।"""
+    return [s.strip() for s in str(row.get("model") or "").split(",") if s.strip()]
+
+
+def has_degenerate_constituent(row: dict[str, Any], degenerate: set[str]) -> bool:
+    return any(c in degenerate for c in model_constituents(row))
+
+
 def filter_degenerate_teachers(rows: list[dict[str, Any]], min_rows: int = 5) -> tuple[list[dict[str, Any]], list[str]]:
     """যে teacher model ≥min_rows-এ শুধু ১টি লেবেল (যেমন 100% REVIEW) দেয়, তা বাদ।
 
     বাংলা (v6): cohere/command-r-08-2024 ৪২/৪২ সারিই REVIEW দিয়েছে (0 MERGE/CHANGES) —
     কোনো discriminative signal নেই। হার্ডকোড মডেল-নাম নয়, জিরো-এনট্রপি teacher
     স্বয়ংক্রিয়ভাবে চিহ্নিত করে বাদ দেওয়া হয় এবং report-এ স্বচ্ছভাবে দেখানো হয়।
+
+    বাংলা (v11, run#8 lesson): detection শুধু single-teacher (pure) row দিয়ে —
+    panel row-এ constituent হিসেবে উপস্থিতি গণনা করলে gemini-ও ভুলভাবে degenerate
+    হয়ে যেত। Exclusion constituent-aware: সব constituent degenerate হলে row বাদ;
+    mixed panel row (যেমন "cohere/…, gemini/…") filter-এ থাকে (eval honesty-র
+    জন্য), কিন্তু train থেকে আলাদাভাবে বাদ যায় (unattributable label —
+    main()-এ degenerate_panel_train_excluded)।
     """
     by_model: dict[str, set[str]] = {}
     counts: dict[str, int] = {}
     for r in rows:
-        m = str(r.get("model") or "").strip()
+        consts = model_constituents(r)
         lbl = str(r.get("label") or "").upper()
-        if not m or not lbl:
+        if len(consts) != 1 or not lbl:
             continue
+        m = consts[0]
         counts[m] = counts.get(m, 0) + 1
         by_model.setdefault(m, set()).add(lbl)
     degenerate = sorted(m for m, lbls in by_model.items()
@@ -69,7 +89,9 @@ def filter_degenerate_teachers(rows: list[dict[str, Any]], min_rows: int = 5) ->
     if not degenerate:
         return rows, []
     deg_set = set(degenerate)
-    return [r for r in rows if str(r.get("model") or "").strip() not in deg_set], degenerate
+    return [r for r in rows
+            if not (model_constituents(r)
+                    and all(c in deg_set for c in model_constituents(r)))], degenerate
 
 
 def split_rows(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -254,6 +276,11 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
         "rules_clear_n": rules_clear_total,
         "per_class_recall": {c: (round(v["hit"] / v["total"], 4) if v["total"] else None)
                              for c, v in sorted(per_class.items())},
+        # বাংলা (v12): raw counts — CV fold-pooling ও gate sufficient-data check-এর জন্য।
+        "agree_n": agree,
+        "clear_hit_n": clear_hit,
+        "abstain_n": abstain,
+        "per_class_n": {c: v["total"] for c, v in sorted(per_class.items())},
         "by_teacher_model": {
             m: {"n": v["n"], "agree": v["agree"],
                 "agreement": round(v["agree"] / v["n"], 4) if v["n"] else None,
@@ -273,6 +300,7 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
 
 
 def gate_report(metrics: dict[str, Any]) -> dict[str, Any]:
+    per_class_n = metrics.get("per_class_n") or {}
     checks = {
         "agreement": metrics["agreement"] >= GATE["agreement"],
         "abstain": metrics["abstain_rate"] <= GATE["abstain_max"],
@@ -280,6 +308,9 @@ def gate_report(metrics: dict[str, Any]) -> dict[str, Any]:
                          or metrics["close_recall"] >= GATE["close_recall"]),
         "secret_recall": (metrics["secret_recall"] is None
                           or metrics["secret_recall"] >= GATE["secret_recall"]),
+        # বাংলা (v12): ছোট eval-এ উচ্চ agreement কাকতালীয় হতে পারে (run#8 n=8)।
+        "sufficient_data": (metrics.get("n_eval", 0) >= GATE["min_eval"]
+                            and all(n >= GATE["min_per_class"] for n in per_class_n.values())),
     }
     return {"gate": GATE, "checks": checks, "passed": all(checks.values())}
 
@@ -343,6 +374,156 @@ def synthetic_rows(per_class: int, seed: int = 42) -> list[dict[str, Any]]:
     return rows
 
 
+def bootstrap_synth_rows(real_rows: list[dict[str, Any]], per_class: int, seed: int = 42) -> list[dict[str, Any]]:
+    """Real-row bootstrap+jitter synthetic — hand-template-এর বদলে (v12)।
+
+    বাংলা (run#8 deep-research): stratified CV-তে hand-template synthetic REVIEW
+    recall 0.61→0.17 ধ্বংস করছিল (template REVIEW prototype বাস্তব বণ্টনের সাথে
+    মেলে না); real-row bootstrap-এ REVIEW recall 0.72, clear-precision 0.93+।
+    Class-এ real row ≥3 হলে ওই class-এর আসল row থেকে bootstrap; নইলে template
+    fallback (CLOSE/secret শিক্ষার জন্য)। Risk features (secret/revert/ci)
+    source থেকে হুবহু — jitter শুধু count/ratio-তে, যাতে risk semantics না ভাঙে।
+    Deterministic (seed 42); প্রতিটি row-এ synth_origin marker।
+    """
+    import random
+
+    rng = random.Random(seed)
+    by_class: dict[str, list[dict[str, Any]]] = {}
+    for r in real_rows:
+        by_class.setdefault(str(r.get("label") or "").upper(), []).append(r)
+    templates: dict[str, list[dict[str, Any]]] = {}
+    for t in synthetic_rows(per_class, seed):
+        templates.setdefault(str(t["label"]).upper(), []).append(t)
+    count_feats = ("n_files", "additions", "deletions", "admin_path_count", "title_len")
+    ratio_feats = ("test_ratio", "frac_src", "frac_ops_ci", "frac_docs")
+    out: list[dict[str, Any]] = []
+    idx = 0
+    for cls in ("MERGE", "REVIEW", "CHANGES", "CLOSE"):
+        pool = by_class.get(cls) or []
+        if len(pool) < 3:
+            for t in templates.get(cls, [])[:per_class]:
+                out.append({**t, "synth_origin": "template"})
+                idx += 1
+            continue
+        for k in range(per_class):
+            src = pool[rng.randrange(len(pool))]
+            feats = dict(src.get("features") or {})
+            for key in count_feats:
+                if isinstance(feats.get(key), (int, float)):
+                    jittered = feats[key] * math.exp(rng.gauss(0, 0.18))
+                    feats[key] = max(1 if key == "n_files" else 0, round(jittered))
+            feats["churn"] = int(feats.get("additions") or 0) + int(feats.get("deletions") or 0)
+            for key in ratio_feats:
+                if isinstance(feats.get(key), (int, float)):
+                    feats[key] = round(min(1.0, max(0.0, feats[key] + rng.gauss(0, 0.08))), 3)
+            out.append({**src, "features": feats, "source": "synthetic", "synth_origin": "bootstrap",
+                        "split": "train", "pr_number": 10 ** 9 + idx})
+            idx += 1
+    return out
+
+
+def _stratified_folds(rows: list[dict[str, Any]], k: int = 5, seed: int = 42):
+    import random
+
+    rng = random.Random(seed)
+    by_class: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        by_class.setdefault(str(r.get("label") or "").upper(), []).append(r)
+    folds: list[list[dict[str, Any]]] = [[] for _ in range(k)]
+    for rs in by_class.values():
+        shuffled = list(rs)
+        rng.shuffle(shuffled)
+        for i, r in enumerate(shuffled):
+            folds[i % k].append(r)
+    return [([r for j, f in enumerate(folds) if j != i for r in f], folds[i]) for i in range(k)]
+
+
+def _expanding_folds(rows: list[dict[str, Any]]):
+    ordered = sorted(rows, key=lambda r: (r.get("created_at") or "", r.get("pr_number") or 0))
+    n = len(ordered)
+    if n < 20:
+        return []
+    start, block = int(n * 0.6), max(5, round(n * 0.1))
+    folds = []
+    for s in range(start, n, block):
+        if ordered[s:s + block]:
+            folds.append((ordered[:s], ordered[s:s + block]))
+    return folds
+
+
+def _fold_pairs(folds, per_class: int, deg_set: set[str]):
+    """প্রতি fold: train (panel-degenerate বাদ + একই synth recipe) → model, test rows।"""
+    pairs = []
+    for tr, te in folds:
+        tr = [r for r in tr if not has_degenerate_constituent(r, deg_set)]
+        rows_in = tr + (bootstrap_synth_rows(tr, per_class) if per_class > 0 else [])
+        pairs.append((train_nb(rows_in), te))
+    return pairs
+
+
+def _pool_metrics(pairs) -> dict[str, Any]:
+    total = agree = clear_n = clear_hit = abstain_n = 0
+    class_n: dict[str, int] = {}
+    class_hit: dict[str, int] = {}
+    for model, te in pairs:
+        m = evaluate(model, te)
+        total += m["n_eval"]; agree += m.get("agree_n", 0)
+        clear_n += m.get("clear_n", 0); clear_hit += m.get("clear_hit_n", 0)
+        abstain_n += m.get("abstain_n", 0)
+        for c, cnt in (m.get("per_class_n") or {}).items():
+            class_n[c] = class_n.get(c, 0) + cnt
+            rec = (m.get("per_class_recall") or {}).get(c)
+            if rec is not None:
+                class_hit[c] = class_hit.get(c, 0) + round(rec * cnt)
+    return {
+        "n": total,
+        "agreement": round(agree / total, 4) if total else None,
+        "per_class_recall": {c: (round(class_hit.get(c, 0) / class_n[c], 4) if class_n.get(c) else None)
+                             for c in sorted(class_n)},
+        "per_class_n": dict(sorted(class_n.items())),
+        "clear_precision": round(clear_hit / clear_n, 4) if clear_n else None,
+        "clear_n": clear_n,
+        "abstain_rate": round(abstain_n / total, 4) if total else None,
+    }
+
+
+MARGIN_GRID = (0.20, 0.35, 0.50, 0.65, 0.80, 0.90)
+
+
+def calibrate_margin(pairs, target_precision: float = 0.90, min_coverage: float = 0.10):
+    """OOF (stratified fold) prediction দিয়ে margin threshold নির্বাচন (v12)।
+
+    বাংলা: NB posterior saturate করে (confidence ~95%) বলে fixed 0.20 margin
+    প্রায় কখনো abstain করে না (run#8 expanding-window: clear 35/36, precision
+    0.74)। Grid-এ সবচেয়ে ছোট threshold যেখানে OOF clear-precision ≥ target
+    ও coverage ≥ min — না পেলে None (default 0.20 থাকে, report-এ স্বচ্ছ)।
+    """
+    grid = []
+    chosen = None
+    total = sum(len(te) for _m, te in pairs)
+    for t in MARGIN_GRID:
+        clear_n = clear_hit = 0
+        for model, te in pairs:
+            mt = {**model, "margin_threshold": t}
+            for r in te:
+                feats = {**(r.get("features") or {}), "title": r.get("title") or "",
+                         "paths": r.get("paths") or []}
+                pred = brain.predict_nb(mt, feats)
+                if pred.get("tier") == "clear":
+                    clear_n += 1
+                    if str(r.get("label") or "").upper() == "MERGE":
+                        clear_hit += 1
+        precision = round(clear_hit / clear_n, 4) if clear_n else None
+        coverage = round(clear_n / total, 4) if total else 0.0
+        grid.append({"margin": t, "precision": precision, "coverage": coverage, "clear_n": clear_n})
+        if (chosen is None and precision is not None and precision >= target_precision
+                and coverage >= min_coverage):
+            chosen = t
+    info = {"target_precision": target_precision, "min_coverage": min_coverage,
+            "chosen_margin": chosen, "grid": grid}
+    return chosen, info
+
+
 def train_text_nb(rows: list[dict[str, Any]], classes: list[str],
                   alpha: float = 1.0, max_vocab: int = 3000) -> dict[str, Any] | None:
     """Title/path token counts থেকে multinomial NB (stdlib, vocabulary capped)।
@@ -381,21 +562,48 @@ def main(argv: list[str] | None = None) -> int:
     rows = load_rows(args.dataset)
     filtered_rows, degenerate_teachers = filter_degenerate_teachers(rows)
     degenerate_excluded = len(rows) - len(filtered_rows)
+    deg_set = set(degenerate_teachers)
     train_rows, eval_rows = split_rows(filtered_rows)
     # বাংলা: brain_skip row-এর label brain-এর নিজের prediction — teacher নয়,
     # প্রশিক্ষণ/eval দুটো থেকেই বাদ (self-labeling poisoning রোধ)।
-    usable = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")]
-    synth_rows = synthetic_rows(args.augment_per_class) if args.augment_per_class > 0 else []
-    usable = usable + synth_rows
+    # বাংলা (v11): degenerate constituent-সহ mixed panel row train থেকে বাদ —
+    # panel label কোন teacher-এর তা unattributable (run#8: #2940 train REVIEW);
+    # eval-এ row থাকে (সৎ measurement; teacher string detail-তে দৃশ্যমান)।
+    panel_train_excluded = sum(
+        1 for r in train_rows
+        if r.get("features") and r.get("label") and not r.get("brain_skip")
+        and has_degenerate_constituent(r, deg_set))
+    real_train = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")
+                  and not has_degenerate_constituent(r, deg_set)]
+    # বাংলা (v12): synthetic = real-row bootstrap (hand-template-এর বদলে; <3 real/class-এ template fallback)।
+    synth_rows = bootstrap_synth_rows(real_train, args.augment_per_class) if args.augment_per_class > 0 else []
+    usable = real_train + synth_rows
     skipped_self_labeled = sum(1 for r in filtered_rows if r.get("brain_skip"))
     if len(usable) < 10:
         raise SystemExit(f"trainable rows too few: {len(usable)} (need >=10 with features+label)")
     model = train_nb(usable)
-    metrics = evaluate(model, [r for r in eval_rows if r.get("features") and not r.get("brain_skip")])
+    eval_usable = [r for r in eval_rows if r.get("features") and not r.get("brain_skip")]
+    # বাংলা (v12): stratified CV (recipe signal) + expanding-window CV (deployment honesty)
+    # + OOF margin calibration — gate metrics calibrated artifact-এর উপরেই মাপা হয়।
+    strat_pairs = _fold_pairs(_stratified_folds(real_train), args.augment_per_class, deg_set) \
+        if len(real_train) >= 10 else []
+    chosen_margin, calib_info = calibrate_margin(strat_pairs)
+    if chosen_margin is not None:
+        model["margin_threshold"] = chosen_margin
+    metrics = evaluate(model, eval_usable)
+    cv_block = {
+        "stratified": _pool_metrics(strat_pairs),
+        "expanding": _pool_metrics(_fold_pairs(
+            _expanding_folds(real_train + eval_usable), args.augment_per_class, deg_set)),
+    }
     report = {"train_rows": len(usable), "synthetic_train_rows": len(synth_rows),
+              "synthetic_bootstrap_rows": sum(1 for r in synth_rows if r.get("synth_origin") == "bootstrap"),
+              "synthetic_template_rows": sum(1 for r in synth_rows if r.get("synth_origin") == "template"),
+              "cv": cv_block, "calibration": calib_info,
               "brain_skip_rows_excluded": skipped_self_labeled,
               "degenerate_teachers_excluded": degenerate_teachers,
               "degenerate_rows_excluded": degenerate_excluded,
+              "degenerate_panel_train_excluded": panel_train_excluded,
               "metrics": metrics, **gate_report(metrics)}
     with open(args.model_out, "w", encoding="utf-8") as fh:
         json.dump(model, fh, ensure_ascii=False, indent=1)

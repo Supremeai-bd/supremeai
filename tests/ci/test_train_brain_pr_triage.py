@@ -38,7 +38,8 @@ def test_train_and_gate_on_separable_synthetic():
     model = trainer.train_nb([r for r in train_rows if r["features"]])
     assert model["version"] == "brain-pr-triage-nb-v1"
     assert set(model["classes"]) == {"MERGE", "CHANGES"}
-    metrics = trainer.evaluate(model, eval_rows)
+    # বাংলা (v12): gate-এ sufficient-data (n_eval≥20) — eval replicated ×3 করে আকার পূরণ।
+    metrics = trainer.evaluate(model, eval_rows * 3)
     assert metrics["agreement"] >= 0.85 and metrics["secret_recall"] == 1.0
     report = trainer.gate_report(metrics)
     assert report["passed"] is True and report["checks"]["agreement"] is True
@@ -49,6 +50,55 @@ def test_gate_fails_on_low_agreement():
                    "abstain_rate": 0.1, "close_total": 0, "secret_total": 3, "n_eval": 10}
     report = trainer.gate_report(bad_metrics)
     assert report["passed"] is False and report["checks"]["secret_recall"] is False
+
+
+def test_gate_sufficient_data_check():
+    # বাংলা (v12): run#8 আকৃতি — n_eval=8-এ agreement যাই হোক, gate পাস নয়।
+    base = {"agreement": 0.95, "abstain_rate": 0.1, "close_recall": None, "secret_recall": None}
+    small = {**base, "n_eval": 8, "per_class_n": {"MERGE": 6, "REVIEW": 2}}
+    assert trainer.gate_report(small)["checks"]["sufficient_data"] is False
+    thin_class = {**base, "n_eval": 21, "per_class_n": {"MERGE": 20, "REVIEW": 1}}
+    assert trainer.gate_report(thin_class)["checks"]["sufficient_data"] is False
+    enough = {**base, "n_eval": 25, "per_class_n": {"MERGE": 20, "REVIEW": 5}}
+    report = trainer.gate_report(enough)
+    assert report["checks"]["sufficient_data"] is True and report["passed"] is True
+
+
+def test_bootstrap_synth_rows_real_based_and_deterministic():
+    # বাংলা (v12): REVIEW bootstrap আসল REVIEW row থেকে (template revert/admin নয়)।
+    def r(label, deletions, n):
+        return {"label": label, "split": "train", "pr_number": n, "created_at": "2026-12-26T00:00:00Z",
+                "features": {"n_files": 3, "additions": 100, "deletions": deletions, "churn": 100 + deletions,
+                             "test_ratio": 0.4, "admin_path_count": 0, "secret_hits": 0, "title_len": 40,
+                             "ci_state": "passed", "ci_kind": "", "workflow_touch": False, "docs_only": False,
+                             "secret_test_only": False, "revert_signal": False, "author_bot": False,
+                             "frac_src": 0.5, "frac_ops_ci": 0.2, "frac_docs": 0.1,
+                             "dup_basename_count": 0, "sys_path_mutation_count": 0,
+                             "new_module_orphan_count": 0, "author": "dev"},
+                "title": f"real {label} work {n}", "paths": ["apps/core/x.py"]}
+    real = ([r("MERGE", 10, i) for i in range(3)]
+            + [r("REVIEW", 500, 10 + i) for i in range(3)]
+            + [r("CHANGES", 50, 20)])  # CHANGES pool=1 (<3) → template fallback
+    a = trainer.bootstrap_synth_rows(real, 4)
+    b = trainer.bootstrap_synth_rows(real, 4)
+    assert a == b  # deterministic
+    rev = [x for x in a if x["label"] == "REVIEW"]
+    assert len(rev) == 4 and all(x["synth_origin"] == "bootstrap" for x in rev)
+    assert all(200 <= x["features"]["deletions"] <= 1250 for x in rev)  # আসল বণ্টন থেকে
+    assert all(x["features"]["revert_signal"] is False for x in rev)  # template নয়
+    chg = [x for x in a if x["label"] == "CHANGES"]
+    assert len(chg) == 4 and all(x["synth_origin"] == "template" for x in chg)
+    clo = [x for x in a if x["label"] == "CLOSE"]
+    assert len(clo) == 4 and all(x["features"]["secret_hits"] >= 1 for x in clo)
+
+
+def test_calibrate_margin_on_separable_oof():
+    rows = _synthetic()
+    train_rows, _eval = trainer.split_rows(rows)
+    pairs = trainer._fold_pairs(trainer._stratified_folds(train_rows), 0, set())
+    chosen, info = trainer.calibrate_margin(pairs)
+    assert chosen == 0.20  # separable data-এ সবচেয়ে ছোট margin-ই precision target মেটায়
+    assert info["grid"][0]["precision"] == 1.0 and info["grid"][0]["clear_n"] > 0
 
 
 def test_predict_nb_schema_and_env_model_wiring(tmp_path, monkeypatch):
@@ -191,6 +241,55 @@ def test_filter_degenerate_teachers():
     kept, dropped = trainer.filter_degenerate_teachers(rows)
     assert dropped == ["cohere-const"]
     assert len(kept) == 3 and all(r["model"] == "gemini-real" for r in kept)
+
+
+def test_filter_degenerate_panel_constituents():
+    # বাংলা (v11/run#8): mixed panel row ("cohere-const, gemini-real") exact-match
+    # filter এড়িয়ে যেত — এখন constituent-aware: mixed row filter-এ থাকে (eval
+    # honesty), all-degenerate panel বাদ; detection pure-row-ভিত্তিকই থাকে।
+    rows = (
+        [{"label": "REVIEW", "model": "cohere-const"} for _ in range(6)]
+        + [{"label": "MERGE", "model": "gemini-real"} for _ in range(3)]
+        + [{"label": "REVIEW", "model": "gemini-real"} for _ in range(3)]
+        + [{"label": "REVIEW", "model": "cohere-const, gemini-real"}]
+        + [{"label": "REVIEW", "model": "cohere-const, cohere-const"}]
+    )
+    kept, dropped = trainer.filter_degenerate_teachers(rows)
+    assert dropped == ["cohere-const"]
+    kept_models = [r["model"] for r in kept]
+    assert "cohere-const, gemini-real" in kept_models  # mixed: eval-এ থাকে
+    assert "cohere-const, cohere-const" not in kept_models  # all-degenerate: বাদ
+    assert "cohere-const" not in kept_models
+    mixed = next(r for r in kept if r["model"] == "cohere-const, gemini-real")
+    assert trainer.has_degenerate_constituent(mixed, {"cohere-const"}) is True
+    assert trainer.has_degenerate_constituent({"model": "gemini-real"}, {"cohere-const"}) is False
+
+
+def test_trainer_excludes_mixed_panel_rows_from_train(tmp_path):
+    """Mixed panel row (degenerate constituent) train থেকে বাদ, eval-এ নয় (v11)।"""
+    rows = _synthetic()
+    feats = dict(rows[0]["features"])
+    for i in range(6):  # pure degenerate cohort — filter বাদ দেবে
+        r = _row("REVIEW", dict(feats), "train", 910 + i)
+        r["model"] = "cohere-const"
+        rows.append(r)
+    mixed = _row("REVIEW", dict(feats), "train", 920)  # run#8 #2940 আকৃতির
+    mixed["model"] = "cohere-const, gemini-real"
+    rows.append(mixed)
+    ds = tmp_path / "ds.jsonl"
+    ds.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    mo, ro = tmp_path / "m.json", tmp_path / "r.json"
+    trainer.main(["--dataset", str(ds), "--model-out", str(mo), "--report-out", str(ro)])
+    report = json.loads(ro.read_text(encoding="utf-8"))
+    assert report["degenerate_teachers_excluded"] == ["cohere-const"]
+    assert report["degenerate_rows_excluded"] == 6
+    assert report["degenerate_panel_train_excluded"] == 1
+    assert report["train_rows"] == 24  # _synthetic train rows only (poison বাদ)
+    # বাংলা (v12): CV + calibration report-এ থাকে; synthetic breakdown keys উপস্থিত।
+    assert report["cv"]["stratified"]["n"] == 24
+    assert report["cv"]["expanding"]["n"] > 0
+    assert "calibration" in report and "synthetic_bootstrap_rows" in report
+    assert report["checks"]["sufficient_data"] is False  # eval n=10 < min_eval=20 (v12)
 
 
 def test_synthetic_rows_deterministic_and_train_only():
