@@ -1,13 +1,12 @@
 import secrets
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
-from pydantic import BaseModel, SecretStr
-
 from core.config import settings
 from core.monitoring.logging_config import logger
 from core.security.authentication.rbac import get_current_admin
 from core.self_evolution.evolution_engine import EvolutionEngine
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from pydantic import BaseModel, SecretStr
 
 router = APIRouter(dependencies=[Depends(get_current_admin)])
 
