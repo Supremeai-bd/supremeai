@@ -4,7 +4,6 @@ import os
 from unittest.mock import patch
 
 import pytest
-
 from core.config import Settings
 from core.security.authentication.auth_middleware import AuthMiddleware
 
