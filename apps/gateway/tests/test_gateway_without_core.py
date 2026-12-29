@@ -15,7 +15,6 @@ import importlib
 
 import pytest
 from fastapi import HTTPException
-
 from gateway.service import frontend_compat as fc
 
 
