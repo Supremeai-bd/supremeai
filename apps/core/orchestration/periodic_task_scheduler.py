@@ -13,15 +13,14 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
-
 from core.monitoring.logging_config import logger
 from core.observability.telemetry import trace_span
 
 # Assuming OpenTelemetry tracer is set up in core.telemetry
 from core.self_evolution.self_evolution_agent import SelfEvolutionAgent
 from core.self_evolution.skill_graph import EvolutionSkillGraph
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 
 # Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
 _sys.modules.setdefault("orchestration.periodic_task_scheduler", _sys.modules[__name__])
@@ -245,7 +244,7 @@ class Orchestrator:
             from workers.precognitive_watcher import precognitive_watcher
 
             alerts = await precognitive_watcher.scan_system_health()
-        except Exception as exc:  # noqa: BLE001 — sweep ব্যর্থতা tick মারবে না
+        except Exception as exc:
             logger.warning("[Orchestrator] precognitive sweep failed (non-fatal): %s", exc)
             return
 
@@ -261,7 +260,7 @@ class Orchestrator:
                 len(alerts),
                 summary,
             )
-        except Exception as exc:  # noqa: BLE001 — healer ব্যর্থতাও tick মারবে না
+        except Exception as exc:
             logger.warning("[Orchestrator] guardian cycle failed (non-fatal): %s", exc)
 
     async def tick(self) -> None:
