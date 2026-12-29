@@ -27,9 +27,6 @@ from unittest.mock import patch
 
 from api.routes.mesh import router as mesh_router
 from api.routes.mesh_tasks import router as tasks_router
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from core.presence_registry import (
     PresenceRegistry,
     get_presence_registry,
@@ -40,6 +37,8 @@ from core.routing.task_router import (
     get_task_router,
     reset_task_router_for_tests,
 )
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 def _make_app(registry: PresenceRegistry, router: TaskRouter) -> tuple[FastAPI, TestClient]:
