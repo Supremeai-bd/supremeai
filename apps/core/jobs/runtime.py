@@ -21,7 +21,6 @@ def _feature_enabled() -> bool:
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 @dataclass
