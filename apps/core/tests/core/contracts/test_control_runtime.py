@@ -1,5 +1,4 @@
 import pytest
-
 from core.contracts.canonical import ExecutionContext
 from core.contracts.control_plane import MemoryCandidate, RealtimeEnvelope
 from core.contracts.control_runtime import LocalMemoryPromotion, LocalRealtimeStream
