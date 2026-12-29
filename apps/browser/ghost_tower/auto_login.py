@@ -29,6 +29,7 @@ except ImportError:
 
 from credential_vault import CredentialVault
 
+
 def _host_is(url: str, domain: str) -> bool:
     """Host-exact URL match — CodeQL py/incomplete-url-substring-sanitization.
 
