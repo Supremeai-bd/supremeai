@@ -22,12 +22,10 @@ WIRE-FIRST: pins fixed behavior, adds no deletion. বাংলা মন্ত�
 
 from __future__ import annotations
 
-
-from fastapi import FastAPI
-from starlette.testclient import TestClient
-
 from core.security.api_key_limiter import APIKeyLimiterMiddleware
 from core.security.security_pipeline import SecurityPipelineManager
+from fastapi import FastAPI
+from starlette.testclient import TestClient
 
 
 def _middleware_class_names(app: FastAPI) -> list[str]:
@@ -130,7 +128,7 @@ class TestSecurityPipelineNoSilentSkip:
         """OriginValidatorMiddleware নাম নেই, TrustedOriginMiddleware আছে; APIKeyLimiter
         facade ও APIKeyLimiterMiddleware ASGI wrapper আছে।"""
         # Import গুলো সফল হলেই test pass — ImportError হলে আগেই fail।
-        from core.security.api_key_limiter import (  # noqa: F401
+        from core.security.api_key_limiter import (
             APIKeyLimiter,
             APIKeyLimiterMiddleware,
         )
