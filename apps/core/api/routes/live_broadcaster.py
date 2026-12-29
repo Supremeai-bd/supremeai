@@ -12,9 +12,8 @@ import json
 import os
 from typing import Any
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 router = APIRouter(tags=["Live Broadcaster"])
 
