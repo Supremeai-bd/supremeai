@@ -2,10 +2,10 @@
   "counts": {
     "manual_missing_on_disk": 0,
     "manual_tools": 77,
-    "ops_cli": 330,
+    "ops_cli": 332,
     "tower_tools": 212
   },
-  "generatedAt": "2026-12-29T09:07:34Z",
+  "generatedAt": "2026-12-29T10:16:15Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -400,7 +400,7 @@
       "manual": null,
       "path": "ops/ci/battery_status_summary.py",
       "purpose": "ops/ci/battery_status_summary.py — ব্যাটারি কেন থেমেছে, সৎ ভাষায় (#2139)।",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -639,7 +639,7 @@
       "manual": null,
       "path": "ops/ci/check_database_schema.py",
       "purpose": "check_database_schema.py",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -692,7 +692,7 @@
       "manual": null,
       "path": "ops/ci/check_gateway_context.py",
       "purpose": "M03 — serving route-এ বাধ্যতামূলক InferenceContext গেট।",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],
@@ -975,6 +975,17 @@
     },
     {
       "flags": [
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/connections_check.py",
+      "purpose": "Connections board — প্রতি integration configured কিনা, এক নজরে।",
+      "supports_json": true
+    },
+    {
+      "flags": [
         "--self-test",
         "--json"
       ],
@@ -1054,14 +1065,15 @@
     {
       "flags": [
         "--tiers",
-        "--profile"
+        "--profile",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/coverage_quality_gate.py",
       "purpose": "Coverage quality gate — evaluates coverage.json against tiered policy.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -2168,6 +2180,19 @@
       "path": "ops/ci/mcp_tower_live_conformance.py",
       "purpose": "MCP Tower live conformance probe — stale-build guard (fail-loud).",
       "supports_json": false
+    },
+    {
+      "flags": [
+        "--json",
+        "--repo",
+        "--limit"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/measure_autofix_acceptance.py",
+      "purpose": "Tier-2 acceptance measurement — production-এ autofix PR কতটা merge হয়।",
+      "supports_json": true
     },
     {
       "flags": [
@@ -4070,7 +4095,7 @@
       "manual": null,
       "path": "ops/ci/uptime_monitor.py",
       "purpose": "Independent uptime monitoring for MCP / API / Worker / Brain / Scraper+.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],

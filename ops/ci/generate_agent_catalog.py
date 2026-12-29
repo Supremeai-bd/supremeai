@@ -68,7 +68,8 @@ def parse_ops_cli(path: Path) -> dict[str, Any]:
     entry: dict[str, Any] = {"path": path.as_posix(), "purpose": "", "flags": [],
                              "has_main": False, "supports_json": False, "has_format_flag": False}
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8"))
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source)
     except (SyntaxError, UnicodeDecodeError):
         entry["parse_error"] = True
         return entry
@@ -85,7 +86,10 @@ def parse_ops_cli(path: Path) -> dict[str, Any]:
                         flags.append(arg.value)
                     break
     entry["flags"] = flags
-    entry["supports_json"] = "--json" in flags
+    # Manual argv স্ক্যানও চেনা হয়: `"--json" in sys.argv` / `in args`
+    # প্যাটার্ন (argparse ছাড়া হাতে পার্স করা script-এর জন্য)।
+    entry["supports_json"] = ("--json" in flags
+                           or '"--json" in' in source or "'--json' in" in source)
     entry["has_format_flag"] = "--format" in flags
     return entry
 
