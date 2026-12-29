@@ -6,9 +6,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from pydantic import BaseModel
-
 from core.degraded_mode import sqlite_fallback_allowed
+from pydantic import BaseModel
 
 # ---------------------------------------------------------------------------
 # AUD-4 hardening (P0): the previous implementation stored approvals in plain
@@ -24,7 +23,7 @@ DEFAULT_APPROVAL_TTL_SECONDS = 24 * 60 * 60  # 24h approval validity window
 
 # Renamed from `TaskType` (Issue #1102): CODE_PUSH / VPN_SWITCH are queued
 # worker jobs, not LLM intents. One declaration, in canonical_status.
-from core.contracts.canonical_status import QueuedTaskType  # noqa: F401
+from core.contracts.canonical_status import QueuedTaskType
 
 # বাংলা মন্তব্য: পুরোনো approval caller-ও একই queued-job enum পায়।
 TaskType = QueuedTaskType
