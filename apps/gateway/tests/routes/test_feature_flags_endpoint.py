@@ -8,10 +8,9 @@ hardcoded fake flag list.
 
 import pytest
 from api.routes.admin_dashboard import require_admin_token
-from fastapi.testclient import TestClient
-
 from core.app import app
 from core.feature_flags import RUNTIME_FLAG_NAMES, feature_flags
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 

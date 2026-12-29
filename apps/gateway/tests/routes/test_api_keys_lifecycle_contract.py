@@ -95,7 +95,6 @@ class TestApiKeyGeneration:
         """
         tc, _app = keys_app
         import api.routes.api_keys as keys_mod
-
         from core.security import API_KEY_PREFIX
 
         keys_mod.db_create_api_key.return_value = {
@@ -128,7 +127,6 @@ class TestApiKeyGeneration:
         """
         tc, _app = keys_app
         import api.routes.api_keys as keys_mod
-
         from core.security import hash_api_key
 
         keys_mod.db_create_api_key.return_value = {
@@ -433,7 +431,6 @@ class TestKeyRotation:
         """
         tc, _app = keys_app
         import api.routes.api_keys as keys_mod
-
         from core.security import verify_api_key
 
         rec, plain = _real_key_record(key_id=3, owner="test_owner")
@@ -572,12 +569,11 @@ class TestKeyRevocation:
         """
         # বাংলা: test env bypass + public-path "/" match — দুটোই skip করাতে হবে
         # যাতে মিডলওয়্যারের আসল revocation চেক চলে।
-        from starlette.requests import Request
-
         import core.security.api_key_middleware as mw_mod
         from core.config import settings as _settings
         from core.security import generate_api_key, hash_api_key
         from core.security.api_key_middleware import APIKeyAuthMiddleware
+        from starlette.requests import Request
 
         monkeypatch.setattr(mw_mod, "is_test_environment", lambda: False)
         # বাংলা: public_paths-এ "/" থাকলে সব path skip হয়ে যায় — খালি করা হলো।
@@ -629,12 +625,11 @@ class TestKeyRevocation:
         When: middleware dispatch করা হয়।
         Then: call_next reach হয় → 200 (happy path, boundary vs revoked)।
         """
-        from starlette.requests import Request
-
         import core.security.api_key_middleware as mw_mod
         from core.config import settings as _settings
         from core.security import generate_api_key, hash_api_key
         from core.security.api_key_middleware import APIKeyAuthMiddleware
+        from starlette.requests import Request
 
         monkeypatch.setattr(mw_mod, "is_test_environment", lambda: False)
         monkeypatch.setattr(_settings, "supremeai_public_paths", [])

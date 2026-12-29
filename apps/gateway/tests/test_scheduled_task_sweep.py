@@ -13,9 +13,8 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import pytest
-
 import core.api.routes.scheduled_tasks as st_module  # বাংলা: sweep যে module ডাকে (core.*) সেটাই patch
+import pytest
 from core.scheduled_task_sweep import compute_due, sweep_due_tasks_once
 
 # ---------------------------------------------------------------------------
@@ -375,6 +374,8 @@ async def test_sweep_reports_db_unavailable_honestly(monkeypatch: pytest.MonkeyP
 
 def _make_sqlite_runs_ctx(monkeypatch):
     """বাস্তব RunService-এর সাথে in-memory sqlite runs fabric — integration সত্য।"""
+    from core.missions.models import Mission, MissionTraceEvent
+    from core.runs.models import Run, RunEvent
     from sqlalchemy import event as sa_event
     from sqlalchemy.ext.asyncio import (
         AsyncSession,
@@ -383,9 +384,6 @@ def _make_sqlite_runs_ctx(monkeypatch):
     )
     from sqlalchemy.pool import StaticPool
     from sqlalchemy.schema import CreateTable
-
-    from core.missions.models import Mission, MissionTraceEvent
-    from core.runs.models import Run, RunEvent
 
     engine = create_async_engine(
         "sqlite+aiosqlite://",
@@ -430,9 +428,8 @@ def _make_sqlite_runs_ctx(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_sweep_execution_observed_as_run_in_real_fabric(fake_db, fast_llm, monkeypatch):
-    from sqlalchemy import select
-
     from core.runs.models import Run
+    from sqlalchemy import select
 
     _engine, _holder = _make_sqlite_runs_ctx(monkeypatch)
     now = datetime.now(UTC)

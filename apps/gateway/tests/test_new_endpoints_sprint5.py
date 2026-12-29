@@ -12,9 +12,8 @@ os.environ.setdefault("OLLAMA_URL", "http://127.0.0.1:11434")  # is_local()
 
 from unittest.mock import MagicMock
 
-from fastapi.testclient import TestClient
-
 from core.app import app
+from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.skip(
     reason="Pre-existing failure — code refactored, test not updated (P0 audit)"

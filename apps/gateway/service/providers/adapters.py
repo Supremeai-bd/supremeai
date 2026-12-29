@@ -32,10 +32,9 @@ try:
     from ...model_registry import resolve_model_from_env
 except ImportError:  # flat service.* namespace
     from model_registry import resolve_model_from_env  # type: ignore[no-redef]
-from ..response_guard import is_degenerate_repetition
-
 from ..free_route_policy import CATALOG_REQUIRED, approved_route
 from ..relay_health import is_relay_down, note_relay_failure, note_relay_success
+from ..response_guard import is_degenerate_repetition
 from .web_engines import provider_configs as _web_provider_configs
 
 logger = logging.getLogger("supremeai.adapters")
@@ -54,7 +53,7 @@ def _completion_text(data: Any) -> str:
             if isinstance(msg, dict):
                 return str(msg.get("content") or "")
             return str(choices[0].get("text") or "")
-    except Exception:  # noqa: BLE001 - the guard must never fail a completion
+    except Exception:
         return ""
     return ""
 
@@ -458,7 +457,7 @@ async def forward_chat_completion(
                 status_code = response.status_code
                 try:
                     data = response.json()
-                except Exception:  # noqa: BLE001
+                except Exception:
                     data = response.text
 
                 # Success path (2xx)
@@ -847,7 +846,7 @@ async def forward_stealth_webhook(
             response = await client.post(target_url, json=payload, headers=headers, timeout=timeout)
             try:
                 data = response.json()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 try:
                     from gateway.stealth_webhook import assemble_sse_completion
                 except ImportError:

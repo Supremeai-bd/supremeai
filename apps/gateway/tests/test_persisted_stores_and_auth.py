@@ -1,7 +1,6 @@
 import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
-
 from gateway.service import storage
 from gateway.service.app import app
 from gateway.service.auth_identity import resolve_user_id

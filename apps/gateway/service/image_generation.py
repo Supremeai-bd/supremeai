@@ -96,7 +96,7 @@ async def _hf_generate_once(
                 # মডেল লোড হচ্ছে — core generator-এর মতো একবার সংক্ষিপ্ত অপেক্ষা।
                 try:
                     estimated = float(response.json().get("estimated_time", 20.0))
-                except Exception:  # noqa: BLE001 - যেকোনো ম্যালফর্মড বডি = ডিফল্ট অপেক্ষা
+                except Exception:
                     estimated = 20.0
                 await asyncio.sleep(min(estimated, 30.0))
                 response = await _post(client)

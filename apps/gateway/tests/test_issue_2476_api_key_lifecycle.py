@@ -13,7 +13,6 @@ import sys
 
 import pytest
 from fastapi.testclient import TestClient
-
 from gateway.service import storage
 from gateway.service.app import app as gateway_app
 from gateway.service.keygen import generate_key

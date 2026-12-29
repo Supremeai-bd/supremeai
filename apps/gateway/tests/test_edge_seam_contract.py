@@ -9,13 +9,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from starlette.requests import Request
-
 from gateway.service.auth_verification import (
     _client_ip,
     _extract_token,
     _verify_client_auth,
 )
+from starlette.requests import Request
 
 SEAM_CONTRACT = json.loads(
     (Path(__file__).resolve().parents[3] / "config" / "edge-backend-seam-contract.json").read_text(

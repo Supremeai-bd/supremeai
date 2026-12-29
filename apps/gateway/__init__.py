@@ -18,7 +18,7 @@ from .config import (
 from .main import GATEWAY_VERSION, create_app, error_response
 from .provider_chain import AttemptResult, ProviderChainExhausted, execute_chain
 from .rate_limit import RateDecision, SlidingWindowLimiter
-from .sanitization import (  # noqa: F401
+from .sanitization import (
     # Re-exported (audit 2026-12-28: explicit list replaces the wildcard;
     # names are sanitization.__all__, preserving gateway.<name> access).
     SECRET_MASK,

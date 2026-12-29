@@ -10,7 +10,6 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.security.api_key_middleware import API_KEY_PREFIX, APIKeyAuthMiddleware
 
 

@@ -4,17 +4,20 @@ import asyncio
 import json
 import os
 from contextlib import asynccontextmanager
-from types import SimpleNamespace
 from datetime import UTC, datetime, timedelta
 from importlib import import_module
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-
 from gateway.service import app as edge
-from gateway.service.free_route_policy import HMAC_KEY_ENV, POLICY_ENV, credential_identity
+from gateway.service.free_route_policy import (
+    HMAC_KEY_ENV,
+    POLICY_ENV,
+    credential_identity,
+)
 from gateway.service.pool import FederationSquad, KeySlot
 from gateway.service.route_arbiter import route_arbiter
 

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
-
 from gateway.service import app as edge
 from gateway.service.trivial_input import trivial_reply
 

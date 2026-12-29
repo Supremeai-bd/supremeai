@@ -1,5 +1,5 @@
-from gateway.service.free_route_policy import ApprovedRoute
 from gateway.service.adaptive_routing import RouteSnapshot, choose_route, route_score
+from gateway.service.free_route_policy import ApprovedRoute
 from gateway.service.pool import FederationSquad
 
 

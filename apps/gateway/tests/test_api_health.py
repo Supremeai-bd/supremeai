@@ -16,7 +16,12 @@ class TestHealthEndpoint:
     @pytest.mark.unit
     async def test_health_returns_200_when_healthy(self, client):
         """Health endpoint returns 200 when all checks pass."""
-        from core.api.routes.health_routes import HealthCheck, HealthResult, HealthStatus, _checks
+        from core.api.routes.health_routes import (
+            HealthCheck,
+            HealthResult,
+            HealthStatus,
+            _checks,
+        )
 
         dummy_check = HealthCheck(name="database", check_fn=lambda: True, critical=True)
         _checks.append(dummy_check)
@@ -61,7 +66,12 @@ class TestHealthEndpoint:
     @pytest.mark.unit
     async def test_health_returns_503_when_unhealthy(self, client):
         """Health endpoint returns 503 when critical check fails."""
-        from core.api.routes.health_routes import HealthCheck, HealthResult, HealthStatus, _checks
+        from core.api.routes.health_routes import (
+            HealthCheck,
+            HealthResult,
+            HealthStatus,
+            _checks,
+        )
 
         # বাংলা মন্তব্য: httpx ASGITransport টেস্ট ক্লায়েন্ট lifespan startup
         # ট্রিগার করে না, তাই _checks registry খালি থাকে এবং mock করা

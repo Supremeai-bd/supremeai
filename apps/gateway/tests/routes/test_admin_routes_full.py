@@ -20,10 +20,9 @@ import pytest
 pytest.importorskip("fakeredis", reason="fakeredis not installed")  # skip before any fakeredis use
 import fakeredis.aioredis
 import pytest_asyncio
+from core.cache.redis_manager import redis_manager
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-
-from core.cache.redis_manager import redis_manager
 
 # ─────────────────────────────────── fixtures ─────────────────────────────────
 

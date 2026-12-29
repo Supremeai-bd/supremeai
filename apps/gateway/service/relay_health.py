@@ -138,7 +138,7 @@ def note_relay_failure(url: str, status: int = 0, reason: str = "") -> None:
                 entry["last_reason"],
                 entry["failures"],
             )
-    except Exception as exc:  # noqa: BLE001 — health tracking must never break a request
+    except Exception as exc:
         logger.debug("relay_health.note_relay_failure ignored (%s)", type(exc).__name__)
 
 
@@ -154,7 +154,7 @@ def note_relay_success(url: str) -> None:
         entry["failures"] = 0
         entry["down_until"] = 0.0
         entry["total_successes"] += 1
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.debug("relay_health.note_relay_success ignored (%s)", type(exc).__name__)
 
 
@@ -169,7 +169,7 @@ def is_relay_down(url: str, now: Optional[float] = None) -> bool:
             return False
         current = time.monotonic() if now is None else now
         return current < entry["down_until"]
-    except Exception:  # noqa: BLE001 — fail-open: tracking must never block a request
+    except Exception:
         return False
 
 

@@ -25,15 +25,17 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response, StreamingResponse
-from pydantic import BaseModel, Field
-
 from gateway.service.supabase_settings import supabase_service_key, supabase_url
+from pydantic import BaseModel, Field
 
 try:
     from .auth_identity import extract_token, resolve_user_id_from_token
 except ImportError:  # pragma: no cover - import-shim parity with sibling routers
     try:
-        from gateway.service.auth_identity import extract_token, resolve_user_id_from_token
+        from gateway.service.auth_identity import (
+            extract_token,
+            resolve_user_id_from_token,
+        )
     except ImportError:
         from auth_identity import extract_token, resolve_user_id_from_token
 

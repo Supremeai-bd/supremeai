@@ -2,7 +2,6 @@ import os
 from pathlib import Path
 
 import pytest
-
 from service.pool import squad
 
 # বাংলা (#1754 defect 5): developer-machine live discovery টেস্ট — `external`

@@ -56,7 +56,7 @@ async def _run_server_tool_loop(request: Request, body: dict[str, Any], x_suprem
         try:
             parsed = json.loads(final_response.body)
             final_body = parsed if isinstance(parsed, dict) else {}
-        except Exception:  # noqa: BLE001 - ম্যালফর্মড রেসপন্সেও সৎ টার্মিনাল
+        except Exception:
             final_body = {}
         final_body["tool_loop"] = loop_info
         final_body["capability_receipts"] = capability_receipts_summary(receipt_sink)

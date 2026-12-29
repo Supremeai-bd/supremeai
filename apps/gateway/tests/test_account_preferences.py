@@ -10,7 +10,6 @@ from unittest.mock import Mock, patch
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-
 from gateway.service import auth_identity, keygen, storage
 
 UID = '1cf7ba50-7c29-4bec-8498-c74ca99a1228'
@@ -47,7 +46,11 @@ def test_service_and_guest_keys_do_not_become_registered_accounts():
 @pytest.fixture
 def cloud(monkeypatch):
     store = importlib.import_module('gateway.service.preference_store')
-    monkeypatch.setenv('SUPABASE_URL', 'https://db.example.test')
+    # Settings validator requires a *.supabase.(co|com) shaped URL; the REST
+    # surface is mocked below so this host never resolves. (db.example.test
+    # made the fixture import-order-dependent: it only passed when
+    # core.config had already been imported under a clean env.)
+    monkeypatch.setenv('SUPABASE_URL', 'https://db.supabase.co')
     monkeypatch.setenv('SUPABASE_SERVICE_ROLE_KEY', 'test-only-service')
     rows = {}
     calls = []
