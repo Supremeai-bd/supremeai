@@ -3,9 +3,8 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
 import core.db as core_db
+import pytest
 
 # বাংলা (#1580): conftest-এর autouse fixture monkeypatch আগে সেটআপ করে, তাই টেস্টের
 # `monkeypatch.setattr(core_db, "get_engine", lambda: None)` এই fixture-এর teardown-এর
