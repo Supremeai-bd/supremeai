@@ -5,11 +5,11 @@
 
 from unittest.mock import MagicMock
 
-from core.self_evolution.agent_breeder import AgentBreeder  # noqa: E402
-from core.self_evolution.daily_learner import DailyLearner, PriorityScorer  # noqa: E402
-from core.self_evolution.evolution_react_agent import EvolutionReActAgent  # noqa: E402
-from core.self_evolution.fitness_engine import AutomatedFitnessEngine, FitnessEngine  # noqa: E402
-from core.self_evolution.skill_graph import EvolutionSkillGraph  # noqa: E402
+from core.self_evolution.agent_breeder import AgentBreeder
+from core.self_evolution.daily_learner import DailyLearner, PriorityScorer
+from core.self_evolution.evolution_react_agent import EvolutionReActAgent
+from core.self_evolution.fitness_engine import AutomatedFitnessEngine, FitnessEngine
+from core.self_evolution.skill_graph import EvolutionSkillGraph
 
 
 def test_evolution_core_modules_importable():
