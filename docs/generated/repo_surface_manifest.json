@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T11:40:09Z",
+  "generatedAt": "2026-12-29T16:39:49Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -392,6 +392,7 @@
       "autonomy.tools.ts",
       "client.tools.ts",
       "cloudflare.tools.ts",
+      "colab.tools.ts",
       "config-registry.tools.ts",
       "deep.health.tools.ts",
       "devtools.tools.ts",
@@ -434,7 +435,7 @@
       "tower.catalog.ts",
       "unified.status.tools.ts"
     ],
-    "registrations": 217
+    "registrations": 220
   },
   "workflows": [
     {
