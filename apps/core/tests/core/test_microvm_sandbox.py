@@ -16,7 +16,6 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from core.microvm_sandbox import (
     _ALLOWED_DOCKER_IMAGES,
     _VM_ID_PATTERN,
