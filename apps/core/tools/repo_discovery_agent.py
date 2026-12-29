@@ -1,5 +1,4 @@
 import httpx
-
 from core.monitoring.logging_config import logger
 
 
