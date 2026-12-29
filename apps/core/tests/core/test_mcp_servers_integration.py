@@ -1,4 +1,3 @@
-import asyncio
 
 # backend/tests/test_mcp_servers_integration.py
 # বাংলা মন্তব্য: সমস্ত নতুন MCP সার্ভারগুলোর ইন্টিগ্রেশন টেস্ট
@@ -1190,9 +1189,8 @@ class TestInputValidation:
     @pytest.mark.asyncio
     async def test_deploy_service_removed_providers_never_reach_http(self):
         """(#3077) Railway/Oracle প্রোভাইডার সরানো — deploy/log কোনো পাথেই নির্বাচনযোগ্য নয়।"""
-        from pydantic import ValidationError as PydanticValidationError
-
         from core.tools.mcp.mcp_cloud_deploy import GetLogsInput
+        from pydantic import ValidationError as PydanticValidationError
 
         with pytest.raises(PydanticValidationError):
             GetLogsInput(provider="railway", service_name="test-service")
