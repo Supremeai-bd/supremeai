@@ -2334,13 +2334,19 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         if failed:
             return 1
 
-        # বাংলা মন্তব্য: কমিটেড আর্টিফ্যাক্ট বাসি হলে শুধু warning দেখাও (fail নয়)
+        # বাংলা মন্তব্য: unverified_references লোকাল venv-নির্ভর হওয়ায় তুলনায় বাদ দেওয়া হয়।
         stale_artifacts: list[str] = []
         expected_mmd = render_mermaid(report)
-        expected_json = json.dumps(payload, indent=2) + "\n"
         if not OUT_MMD.exists() or OUT_MMD.read_text(encoding="utf-8") != expected_mmd:
             stale_artifacts.append(str(OUT_MMD.relative_to(ROOT)))
-        if not OUT_JSON.exists() or OUT_JSON.read_text(encoding="utf-8") != expected_json:
+        try:
+            cur_obj = json.loads(OUT_JSON.read_text(encoding="utf-8")) if OUT_JSON.exists() else None
+            exp_obj = json.loads(json.dumps(payload))
+            for o in (cur_obj, exp_obj):
+                if isinstance(o, dict) and isinstance(o.get("gaps"), dict): o["gaps"].pop("unverified_references", None)
+            json_stale = cur_obj != exp_obj
+        except (OSError, ValueError): json_stale = True
+        if json_stale:
             stale_artifacts.append(str(OUT_JSON.relative_to(ROOT)))
         if stale_artifacts:
             say(f"\nWARNING: stale generated artifact(s): {', '.join(stale_artifacts)} — run `python ops/ci/architecture_gap_guardian.py --write` to refresh.")
@@ -2348,14 +2354,9 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                 return 1
 
         say(baseline_freshness_note(baseline))
-
         known_cycles = cycles_from_baseline(baseline)
         if known_cycles:
-            say(
-                f"\nknown cycles frozen: {len(known_cycles)} "
-                f"({sum(len(c) for c in known_cycles)} module(s)) — shrink-only; "
-                "delete the entry when broken"
-            )
+            say(f"\nknown cycles frozen: {len(known_cycles)} ({sum(len(c) for c in known_cycles)} module(s)) — shrink-only; delete the entry when broken")
         if still_broken:
             say(f"\nOK: no NEW dangling references and no new unreachable modules ({len(still_broken)} known defect(s) tracked above)")
         else:
