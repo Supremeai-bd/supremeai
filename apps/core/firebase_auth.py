@@ -6,7 +6,6 @@ This stub returns None safely without throwing errors or requiring firebase-admi
 
 from __future__ import annotations
 
-
 auth = None
 
 
