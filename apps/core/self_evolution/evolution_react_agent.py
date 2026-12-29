@@ -11,8 +11,9 @@ This agent is central to the SupremeAI's capability for automatic skill evolutio
 
 from typing import Any
 
-from brain.model_router import ModelRouter
 from core.monitoring.logging_config import logger
+
+from brain.model_router import ModelRouter
 
 
 class EvolutionReActAgent:
