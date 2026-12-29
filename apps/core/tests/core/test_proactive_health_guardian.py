@@ -16,8 +16,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-
 from core.services.auto_healer import AutoHealer
+
 from workers.precognitive_watcher import PrecognitiveWatcher, SentinelAlert
 
 
