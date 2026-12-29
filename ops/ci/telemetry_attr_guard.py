@@ -418,8 +418,8 @@ FIXTURE_GENAI = {"gen_ai.request.model"}
 
 def _fixture_tree() -> Path:
     tmp = Path(tempfile.mkdtemp(prefix="attr_guard_selftest_"))
-    (tmp / "core").mkdir()
-    (tmp / "core" / "sites.py").write_text(FIXTURE_SITES, encoding="utf-8")
+    (tmp / "apps" / "core").mkdir(parents=True)
+    (tmp / "apps" / "core" / "sites.py").write_text(FIXTURE_SITES, encoding="utf-8")
     (tmp / "config" / "ci").mkdir(parents=True)
     (tmp / "config" / "ci" / "telemetry_attribute_policy.json").write_text(
         json.dumps(FIXTURE_POLICY, ensure_ascii=False, indent=2), encoding="utf-8"
