@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-
 from core.learning.dedup import RequestCoalescer, dedup_key
 from core.learning.policies import (
     MAX_TTL_MULTIPLIER,
