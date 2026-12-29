@@ -230,7 +230,7 @@ class RunExecutor:
         except IllegalTransition as exc:
             logger.warning("[RunExecutor] run %s illegal transition: %s", rid, exc)
             return {"success": False, "error": f"illegal_transition:{exc}"}
-        except Exception as exc:  # noqa: BLE001 - background task must land honestly
+        except Exception as exc:
             logger.exception("[RunExecutor] run %s execution crashed: %s", rid, exc)
             await self._land_failed(rid, exc)
             return {"success": False, "error": str(exc)}
@@ -259,7 +259,7 @@ class RunExecutor:
                         detail={"via": "background_execution_crash"},
                     )
                     await session.commit()
-        except Exception as land_exc:  # noqa: BLE001 - DB-ও নেই; লগই সার
+        except Exception as land_exc:
             logger.error(
                 "[RunExecutor] could not land FAILED for run %s: %s", rid, land_exc
             )
