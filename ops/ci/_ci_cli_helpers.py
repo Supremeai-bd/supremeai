@@ -63,3 +63,13 @@ def make_say(as_json: bool) -> Callable[..., None]:
         print(*args, file=stream, **kwargs)  # type: ignore[call-overload]
 
     return _say
+
+
+def run_self_test_cli(fn, *, as_json: bool) -> int:
+    """Run a guard's self_test(as_json=...) and emit standard JSON envelope when requested."""
+    import json
+
+    rc = fn(as_json=as_json)
+    if as_json:
+        print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
+    return rc
