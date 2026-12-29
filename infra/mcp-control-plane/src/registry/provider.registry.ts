@@ -16,7 +16,9 @@ export type ProviderName =
   | "qdrant"
   | "vercel"
   | "firecrawl"
-  | "telegram";
+  | "telegram"
+  | "uptimerobot"
+  | "huggingface";
 
 export interface ProviderDefinition {
   name: ProviderName;
@@ -102,6 +104,18 @@ export const PROVIDERS: Record<ProviderName, ProviderDefinition> = {
     name: "telegram",
     displayName: "Telegram",
     description: "Messaging and alerts",
+    authType: "api_key",
+  },
+  uptimerobot: {
+    name: "uptimerobot",
+    displayName: "UptimeRobot",
+    description: "External uptime monitoring for live fleet",
+    authType: "api_key",
+  },
+  huggingface: {
+    name: "huggingface",
+    displayName: "Hugging Face",
+    description: "Model hub and Tiny Brain artifacts",
     authType: "api_key",
   },
 };

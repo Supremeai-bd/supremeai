@@ -139,7 +139,7 @@ export const env = {
     },
     scraper: {
       get apiKey(): string { return optional("RENDER_API_KEY_3", optional("RENDER_API_KEY")); },
-      get serviceId(): string { return optional("RENDER_SCRAPER_SERVICE_ID", optional("RENDER_SCRAPER_SVC_ID", optional("RENDER_BROWSER_SERVICE_ID", "srv-dabm7gfqj5pc738jkicg"))); },
+      get serviceId(): string { return optional("RENDER_SCRAPER_SERVICE_ID", optional("RENDER_SCRAPER_SVC_ID", "srv-dabm7gfqj5pc738jkicg")); },
       get url(): string { return optional("RENDER_SCRAPER_URL", "https://supremeai-scraper-node.onrender.com"); },
     },
     controlTower: {
@@ -201,6 +201,12 @@ export const env = {
       get apiKey(): string { return optional("RENDER_API_KEY_6", optional("RENDER_API_KEY")); },
       get serviceId(): string { return optional("RENDER_BRAIN_SERVICE_ID", optional("RENDER_BRAIN_SVC_ID", "srv-dbirv58ae00c73chgsb0")); },
       get url(): string { return optional("RENDER_BRAIN_URL", "https://supremeai-tiny-brain.onrender.com"); },
+    },
+    // বাংলা মন্তব্য (2026-12-29): Dedicated Live Browser Node (RENDER_API_KEY_7 — আলাদা Render ওয়ার্কস্পেস)।
+    browser: {
+      get apiKey(): string { return optional("RENDER_API_KEY_7", optional("RENDER_API_KEY")); },
+      get serviceId(): string { return optional("RENDER_BROWSER_SERVICE_ID", optional("RENDER_BROWSER_LIVE_SERVICE_ID", "srv-dcp7brkipgvc739rj0e0")); },
+      get url(): string { return optional("BROWSER_SERVICE_URL", "https://supremeai-browser-live-4wp8.onrender.com"); },
     },
   },
 
