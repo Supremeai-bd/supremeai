@@ -26,10 +26,10 @@ import json
 import os
 import time
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
-
 from core.monitoring.logging_config import logger
 from core.security import verify_token_async
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
+
 from database.supabase_client import db
 from models.voice_interaction import VoiceInteractionLog
 
