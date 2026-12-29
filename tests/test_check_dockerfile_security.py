@@ -78,8 +78,8 @@ def test_parse_froms_multi_stage_names_not_confused_with_image():
     ("rel", "expected"),
     [
         ("docs/devcontainer/Dockerfile", True),
-        ("core/ecosystem/Dockerfile.test", True),
-        ("gateway/Dockerfile", False),
+        ("apps/core/ecosystem/Dockerfile.test", True),
+        ("apps/gateway/Dockerfile", False),
         ("studio/Dockerfile", False),
         ("infra/mcp-control-plane/Dockerfile", False),
     ],
@@ -243,7 +243,7 @@ def test_repo_baseline_matches_live_surface():
 # বাংলা মন্তব্য: (#1636) মৃত swarm-worker.Dockerfile মুছে ফেলা হয়েছে — parametrize
 # থেকে সেই path সরানো হয়েছে; এটি test-manipulation নয়, reality-alignment (brain path অক্ষত)।
 @pytest.mark.parametrize(
-    "path", ["core/services/brain/Dockerfile"]
+    "path", ["apps/core/services/brain/Dockerfile"]
 )
 def test_new_image_surfaces_pin_python_312(path):
     froms = cds.parse_froms((REPO_ROOT / path).read_text(encoding="utf-8"))

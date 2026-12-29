@@ -170,8 +170,10 @@ def test_without_a_cache_dir_the_guard_behaves_exactly_as_before(monkeypatch, tm
 def test_pipeline_restores_then_saves_only_real_baselines():
     import yaml
 
-    workflow = yaml.safe_load((REPO_ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
-    steps = workflow["jobs"]["runtime-readiness"]["steps"]
+    # বাংলা: dup-guard ধাপগুলো unified-pipeline থেকে ci-pr-এ (fast-preflight) সরেছে —
+    # টেস্ট সেখানেই চুক্তি পিন করে।
+    workflow = yaml.safe_load((REPO_ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["checks"]["steps"]
     ids = [step.get("id") for step in steps]
     base, restore, guard = (steps[ids.index(i)] for i in ("dup-base", "dup-cache", "dup-guard"))
     save = next(s for s in steps if s.get("name") == "Save duplicate-guard baseline cache")

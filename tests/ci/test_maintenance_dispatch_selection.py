@@ -41,7 +41,10 @@ SCHEDULED_JOBS = set("""ai-safety mission-passk platform-sweep vault-synth-check
  pr-queue-rank-sync script-index-auto-regen free-tier-watch full-suite-ratchet
  docs-auto-regen env-example-auto-sync zero-cost-capacity-probe ecosystem-scout
  automation-watchdog golden-eval-harness golden-eval-gate cache-pressure-cleanup
- housekeeping db-backup codeql-weekly osv-full""".split())
+ housekeeping db-backup codeql-weekly osv-full
+ db-restore-verify""".split())
+# বাংলা (2026-12-29 sync): db-restore-verify-ও housekeeping/db-backup-র মতো any-cron
+# শর্ত (schedule-এ সব রাতেই চলে, needs: db-backup) — পুরনো সেট-তালিকায় ছিল না।
 WEEKLY_ONLY = {
     "deep-audit-local", "deep-audit", "platform-deep-audit", "graph-health-sweep",
     "docs-garbage-sweep", "chaos-suite", "browser-e2e", "silent-error",
@@ -58,7 +61,12 @@ DAILY_SCHEDULE = "0 21 * * 0-5"
 WEEKLY_SCHEDULE = "0 21 * * 6"
 # বাংলা: Sunday-only arms must not silently become part of the daily bundle.
 # arm → (মূল জব, নির্ভরশীল gate জব): gate জব নিজে arm নয়, শুধু মূল জব সফল হলে চলে।
-ARM_DEPENDENTS = {"golden-eval": {"golden-eval-harness", "golden-eval-gate"}}
+# বাংলা (2026-12-29 sync): db-backup arm দিলে db-restore-verify-ও চলে — ওর
+# condition-ই `contains(arms, ',db-backup,')` গ্রহণ করে (needs: db-backup)।
+ARM_DEPENDENTS = {
+    "golden-eval": {"golden-eval-harness", "golden-eval-gate"},
+    "db-backup": {"db-backup", "db-restore-verify"},
+}
 
 
 def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, values=None, schedule=DAILY_SCHEDULE):

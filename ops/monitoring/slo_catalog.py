@@ -161,3 +161,26 @@ def coverage_report() -> dict:
         "all_have_runbook": all(d.runbook.startswith("docs/runbooks/") for d in SLO_CATALOG),
         "targets_summary": {d.service: d.target for d in SLO_CATALOG},
     }
+
+
+def _main(argv: list[str] | None = None) -> int:
+    """বাংলা: হালকা CLI — `--help` (usage) ও `--list` (catalog সারসংক্ষেপ)।
+    manual_tools.yml-এর help_safe: true চুক্তি: `--help` কোনো কাজ করে না।"""
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        prog="slo_catalog.py",
+        description="SLO catalog SSOT (roadmap O4) — list SLI/SLO definitions and error-budget targets.",
+    )
+    parser.add_argument("--list", action="store_true", help="print the SLO catalog summary and exit")
+    args = parser.parse_args(argv)
+    if args.list:
+        report = coverage_report()
+        for d in SLO_CATALOG:
+            print(f"{d.service:24s} {d.sli.value:12s} target={d.target} window={d.window}")
+        print(f"definitions={report['definition_count']} services={len(report['services'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main())

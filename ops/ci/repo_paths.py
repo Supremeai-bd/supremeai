@@ -103,16 +103,16 @@ def candidates(path: str) -> list[Path]:
         return []
     out = [REPO_ROOT.joinpath(*parts)]
     if parts[0] == "backend":
-        # `backend/` was the OLD top-level package name; `core/` is the new one.
-        # So `backend/core/config_validation.py` is `core/config_validation.py`,
-        # not `core/core/config_validation.py`. Two candidates, because the
-        # first segment genuinely may or may not be repeated in old strings:
-        #   1. drop the leading segment  -> core/config_validation.py  (usual)
-        #   2. map segment-for-segment   -> core/core/config_validation.py
-        # Both are tried, in that order, and a literal `backend/` still wins
-        # because it is candidate 0.
-        out.append(REPO_ROOT.joinpath(*parts[1:]))
+        # `backend/` was the OLD top-level package name; the application package
+        # now lives at `apps/core/`. Old strings take three readings, best first:
+        #   1. alias-replace            -> apps/core/api/routes  (usual)
+        #   2. drop the leading segment -> api/routes            (legacy literal)
+        #   3. `backend/core/x`         -> apps/core/x           (both names said core)
+        # A literal `backend/` still wins because it is candidate 0.
         out.append(REPO_ROOT.joinpath(BACKEND_ALIAS, *parts[1:]))
+        out.append(REPO_ROOT.joinpath(*parts[1:]))
+        if len(parts) >= 2 and parts[1] == "core":
+            out.append(REPO_ROOT.joinpath(BACKEND_ALIAS, *parts[2:]))
     return out
 
 

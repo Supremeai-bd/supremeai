@@ -129,7 +129,7 @@ async def test_sweep_keys_flow():
     mock_table.upsert.return_value = mock_upsert
 
     with patch.object(daily_key_verifier, "get_db", return_value=mock_db):
-        with patch("core.security.secure_credential_store.RotatingFernet") as mock_rf_cls:
+        with patch("apps.core.security.secure_credential_store.RotatingFernet") as mock_rf_cls:
             mock_rf = Mock()
             mock_rf.decrypt.return_value = b"decrypted_groq_key"
             mock_rf_cls.return_value = mock_rf
@@ -170,7 +170,7 @@ async def test_sweep_inconclusive_probe_preserves_status():
     keys.select.return_value.execute.return_value = result
     keys.select.return_value.eq.return_value.execute.return_value = Mock(data=[{"provider": "groq", "status": "valid"}])
     with patch.object(daily_key_verifier, "get_db", return_value=db), \
-         patch("core.security.secure_credential_store.RotatingFernet") as cipher, \
+         patch("apps.core.security.secure_credential_store.RotatingFernet") as cipher, \
          patch.object(daily_key_verifier, "_ping", new_callable=AsyncMock, return_value=None), \
          patch.dict("os.environ", {"SUPREMEAI_CREDENTIAL_ENC_KEY": "test-key"}):
         cipher.return_value.decrypt.return_value = b"key"
@@ -185,7 +185,7 @@ async def test_failed_quota_refresh_never_overwrites_quota():
     keys.select.return_value.execute.return_value = Mock(data=[{"id": "k1", "user_id": "u1", "provider": "groq", "encrypted_key": "abc"}])
     keys.select.return_value.eq.return_value.execute.side_effect = RuntimeError("database error")
     with patch.object(daily_key_verifier, "get_db", return_value=db), \
-         patch("core.security.secure_credential_store.RotatingFernet") as cipher, \
+         patch("apps.core.security.secure_credential_store.RotatingFernet") as cipher, \
          patch.object(daily_key_verifier, "_ping", new_callable=AsyncMock, return_value=True), \
          patch.object(daily_key_verifier.asyncio, "sleep", new_callable=AsyncMock), \
          patch.dict("os.environ", {"SUPREMEAI_CREDENTIAL_ENC_KEY": "test-key"}):

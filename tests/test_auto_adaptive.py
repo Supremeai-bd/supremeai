@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops"))
 
 from lib import auto_adaptive as aa
 from lib.auto_discovery import DiscoveryError
@@ -35,7 +35,7 @@ def git_repo(tmp_path: Path) -> Path:
     _git(tmp_path, "init", "-q")
     _git(tmp_path, "config", "user.email", "test@example.invalid")
     _git(tmp_path, "config", "user.name", "Test")
-    (tmp_path / "scripts").mkdir()
+    (tmp_path / "ops").mkdir()
     return tmp_path
 
 
