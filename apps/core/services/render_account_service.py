@@ -13,6 +13,7 @@ from typing import Any
 
 from core.clients.render_api import render_get_json
 from core.monitoring.logging_config import logger
+
 from database.supabase_client import db
 
 DEFAULT_COOLDOWN_DAYS = 10
