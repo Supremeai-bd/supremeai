@@ -69,7 +69,7 @@ class TestGatewayConfig(unittest.TestCase):
         self.assertEqual(ALLOWED_PROVIDERS, frozenset(expected))
 
     def test_routing_policy_load_valid(self):
-        policy_path = REPO_ROOT / "gateway" / "routing_policy.json"
+        policy_path = REPO_ROOT / "apps" / "gateway" / "routing_policy.json"
         raw = json.loads(policy_path.read_text(encoding="utf-8"))
         cfg = parse_routing_policy(
             raw,
@@ -84,9 +84,12 @@ class TestGatewayConfig(unittest.TestCase):
         self.assertGreater(cfg.rate_limit_max_requests, 0)
 
     def test_chain_for_bare_and_prefixed_models(self):
-        policy_path = REPO_ROOT / "gateway" / "routing_policy.json"
+        policy_path = REPO_ROOT / "apps" / "gateway" / "routing_policy.json"
         raw = json.loads(policy_path.read_text(encoding="utf-8"))
-        cfg = parse_routing_policy(raw, env={})
+        # বাংলা (credential-aware chain filtering): env={} দিলে openrouter endpoint
+        # boot-time-এ drop হয় (শুধু `web` সবসময় credentialed) — ফলে claude-sonnet
+        # chain_for পায় না। টেস্ট-মডেলের provider credential দিতে হবে।
+        cfg = parse_routing_policy(raw, env={"OPENROUTER_API_KEY": "test-routing-key-0123456789"})
         chain_qual = cfg.chain_for("anthropic/claude-sonnet-4-5")
         self.assertEqual(chain_qual[0].model, "anthropic/claude-sonnet-4-5")
         chain_bare = cfg.chain_for("claude-sonnet-4-5")
@@ -272,7 +275,7 @@ class TestProviderChain(unittest.TestCase):
 
     def test_gateway_service_app_compilation(self):
         import py_compile
-        app_path = REPO_ROOT / "gateway" / "service" / "app.py"
+        app_path = REPO_ROOT / "apps" / "gateway" / "service" / "app.py"
         compiled = py_compile.compile(str(app_path), doraise=True)
         self.assertIsNotNone(compiled)
 

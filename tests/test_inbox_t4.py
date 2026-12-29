@@ -154,7 +154,7 @@ class RouterRegistryTests(unittest.TestCase):
     def test_inbox_registered_exactly_once(self):
         from pathlib import Path
 
-        source = (Path("core") / "api" / "routers.py").read_text(encoding="utf-8")
+        source = (Path("apps") / "core" / "api" / "routers.py").read_text(encoding="utf-8")
         self.assertEqual(source.count('"path": "api.routes.inbox"'), 1)
 
 

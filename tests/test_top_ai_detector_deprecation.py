@@ -40,5 +40,5 @@ def test_no_production_import_of_the_deprecated_detector():
 
 
 def test_docstring_declares_the_deprecation():
-    text = (REPO_ROOT / "core" / "llm" / "top_ai_detector.py").read_text(encoding="utf-8")
+    text = (REPO_ROOT / "apps" / "core" / "llm" / "top_ai_detector.py").read_text(encoding="utf-8")
     assert "deprecated::" in text[:2000]

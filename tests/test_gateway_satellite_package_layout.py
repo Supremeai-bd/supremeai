@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 REPO_ROOT = ROOT
-DOCKERFILE = REPO_ROOT / "gateway" / "Dockerfile"
+DOCKERFILE = REPO_ROOT / "apps" / "gateway" / "Dockerfile"
 SYNC = REPO_ROOT / "ops" / "ci" / "federation_satellite_sync.py"
 
 
@@ -33,7 +33,7 @@ def _read(path: Path) -> str:
 def test_dockerfile_ships_gateway_package() -> None:
     text = _read(DOCKERFILE)
     # Audit 2026-11-19 (#6): COPY is now --chown'ed to the unprivileged user.
-    assert "COPY gateway/ gateway/" in text or "COPY --chown=supremeai:supremeai gateway/ gateway/" in text, (
+    assert "COPY --chown=supremeai:supremeai apps/gateway/ gateway/" in text, (
         "Dockerfile must ship the gateway/ package (namespace-true layout)"
     )
 
@@ -126,7 +126,7 @@ def test_sync_lands_proprietary_license_at_api_root() -> None:
 def test_boundary_license_is_proprietary_not_root_mit() -> None:
     """#1690 posture pin: gateway/LICENSE is the SSOT notice for the mirrored
     proprietary domain — the boundary root MIT must never lead it."""
-    lic = _read(REPO_ROOT / "gateway" / "LICENSE")
+    lic = _read(REPO_ROOT / "apps" / "gateway" / "LICENSE")
     assert lic.lstrip().lower().startswith("proprietary license"), (
         "gateway/LICENSE must carry the SupremeAI proprietary notice"
     )

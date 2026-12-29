@@ -228,15 +228,15 @@ class ManifestGatewayCoverageTests(unittest.TestCase):
 
     def test_gateway_package_sentinels_present(self):
         pinned = {(p.get("open"), p.get("path")) for p in self._api_pairs()}
-        self.assertIn(("gateway/__init__.py", "gateway/__init__.py"), pinned)
-        self.assertIn(("gateway/main.py", "gateway/main.py"), pinned)
+        self.assertIn(("apps/gateway/__init__.py", "gateway/__init__.py"), pinned)
+        self.assertIn(("apps/gateway/main.py", "gateway/main.py"), pinned)
 
     def test_package_sentinels_are_package_true(self):
         # a regression to root-flattened paths would silently re-blind the
         # gate to the COPY gateway/ gateway/ dependency (#3649 class).
         # gateway/main.py legitimately maps to TWO surfaces (root main.py
         # entrypoint + package gateway/main.py); uniqueness is per (open, path).
-        for want in ("gateway/__init__.py", "gateway/main.py"):
+        for want in ("apps/gateway/__init__.py", "apps/gateway/main.py"):
             match = [p for p in self._api_pairs()
                      if p.get("open") == want and p.get("path", "").startswith("gateway/")]
             self.assertEqual(len(match), 1, want)
@@ -255,12 +255,14 @@ class ManifestGatewayCoverageTests(unittest.TestCase):
     def test_gateway_dockerfile_still_copies_the_package(self):
         # the dependency that makes the package sentinels load-bearing: if the
         # satellite layout contract changes again, revisit the manifest (#3656)
-        dockerfile = (self.manifest_path.parents[2] / "gateway" / "Dockerfile")
+        # বাংলা: monorepo লেআউটে Dockerfile আর manifest-এর parent-এ নেই — apps/gateway/।
+        dockerfile = (self.manifest_path.parents[2] / "apps" / "gateway" / "Dockerfile")
         self.assertTrue(dockerfile.is_file())
         # #1772 made `COPY gateway/ gateway/` build-critical on supremeai-api.
         # The COPY may carry flags (e.g. `--chown=supremeai:supremeai`); assert
         # the source->dest package copy itself rather than the literal prefix.
-        self.assertIn("gateway/ gateway/", dockerfile.read_text(encoding="utf-8"))
+        # monorepo transition: source side now `apps/gateway/`, dest stays `gateway/`.
+        self.assertIn("apps/gateway/ gateway/", dockerfile.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -129,7 +129,8 @@ class TestSelfAdaptingV2(unittest.TestCase):
 
 
 def test_inline_test_modules_are_not_mistaken_for_production_scripts(tmp_path):
-    ci = tmp_path / 'scripts' / 'ci'
+    # বাংলা: discover_scripts-এর scan root এখন ops/ci (scripts/ → ops/ consolidation)।
+    ci = tmp_path / 'ops' / 'ci'
     ci.mkdir(parents=True)
     (ci / 'test_example.py').write_text('def test_example(): pass\n')
     (ci / 'real_script.py').write_text('pass\n')
