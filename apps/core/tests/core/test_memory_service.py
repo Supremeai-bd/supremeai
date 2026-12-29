@@ -8,7 +8,6 @@ import math
 import os
 
 import pytest
-
 from core.services.memory_service import CascadeMemoryService, hash_vectorize
 
 
