@@ -107,7 +107,7 @@ def verify_login_widget(
             "username": str(payload.get("username") or "") or None,
             "auth_date": auth_date,
         }
-    except Exception as exc:  # noqa: BLE001 — fail-closed verify
+    except Exception as exc:
         logger.warning(f"[telegram_link] widget verify failed: {type(exc).__name__}")
         return None
 
@@ -177,7 +177,7 @@ async def read_link(user_id: str) -> dict[str, Any] | None:
     admin = _admin_auth_or_raise()
     try:
         res = await asyncio.to_thread(admin.get_user_by_id, str(user_id))
-    except Exception as exc:  # noqa: BLE001 — honest log, no fake link
+    except Exception as exc:
         logger.warning(f"[telegram_link] read failed: {type(exc).__name__}: {exc}")
         return None
     user = getattr(res, "user", None)
