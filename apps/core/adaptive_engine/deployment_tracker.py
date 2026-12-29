@@ -10,18 +10,17 @@ distributed debugging সম্ভব হয়।
 
 from __future__ import annotations
 
-import enum
 import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+# Uppercase was cosmetic; no .value reads, so this is behaviour-preserving.
+from core.contracts.canonical import DeploymentStatus
 from pydantic import BaseModel, Field
 
 from adaptive_engine._store import get_conn, jdump, jload
 
 
-# Uppercase was cosmetic; no .value reads, so this is behaviour-preserving.
-from core.contracts.canonical import DeploymentStatus  # noqa: F401
 class DeploymentStateError(RuntimeError):
     """Raised when an illegal deployment transition occurs."""
 
