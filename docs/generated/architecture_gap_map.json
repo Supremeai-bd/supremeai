@@ -400,9 +400,9 @@
   },
   "graph": {
     "modules": 2215,
-    "edges": 5853,
+    "edges": 5855,
     "edge_kinds": {
-      "dispatch": 371,
+      "dispatch": 373,
       "dynamic": 60,
       "import": 4547,
       "shell": 18,
@@ -810,7 +810,7 @@
       "@.github/workflows/_nightly-governance.yml": 1759,
       "@.github/workflows/_nightly-hygiene.yml": 1752,
       "@.github/workflows/ops-maintenance.yml": 1750,
-      "@.github/workflows/_nightly-monitors.yml": 1712,
+      "@.github/workflows/_nightly-monitors.yml": 1726,
       "@.github/workflows/_cd-deploy.yml": 1691,
       "@.github/workflows/_ci-mirror-sync.yml": 1684,
       "@.github/workflows/brain-dataset-refresh.yml": 1680,
@@ -68608,6 +68608,7 @@
         "@.github/workflows/_ci-mirror-sync.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -69043,6 +69044,7 @@
         "@.github/workflows/_ci-mirror-sync.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -69064,6 +69066,7 @@
     },
     "ops.ci.artifact_preview": {
       "entrypoints": [
+        "@.github/workflows/_nightly-monitors.yml",
         "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
@@ -69940,6 +69943,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -70606,6 +70610,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -70740,6 +70745,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -70898,6 +70904,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -71107,6 +71114,7 @@
         "@.github/workflows/_ci-mirror-sync.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -71560,6 +71568,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -71795,9 +71804,11 @@
     },
     "ops.ci.measure_detectors": {
       "entrypoints": [
+        "@.github/workflows/_nightly-monitors.yml",
         "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
+        "@.github/workflows/_nightly-monitors.yml",
         "@docs/runbooks/manual_tools.yml"
       ],
       "kind": "import"
@@ -72009,6 +72020,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -72434,6 +72446,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -74106,6 +74119,7 @@
     "ops.ci.surface_checklist_router": {
       "entrypoints": [
         "@.github/constitution/rules.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/pr-ai-review.yml",
         "@docs/runbooks/manual_tools.yml"
@@ -74526,6 +74540,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -74535,6 +74550,7 @@
         "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
+        "@.github/workflows/_nightly-monitors.yml",
         "@docs/runbooks/manual_tools.yml",
         "ops.ci.run_all_guards",
         "ops.ci.sop_checklist"

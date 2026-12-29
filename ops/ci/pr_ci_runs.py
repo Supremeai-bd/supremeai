@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Callable
 from urllib.parse import quote
@@ -198,10 +199,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", required=True)
     parser.add_argument("--after-update", type=int, required=True, dest="pr")
     parser.add_argument("--old-head", required=True)
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = parser.parse_args(argv)
     from gh_transport import owner_api
 
-    print(f"PR #{args.pr} after update: {dispatch_after_update(args.repo, args.pr, args.old_head, api=owner_api, sleep=time.sleep)}")
+    result = dispatch_after_update(args.repo, args.pr, args.old_head, api=owner_api, sleep=time.sleep)
+    if args.json:
+        print(json.dumps({"repo": args.repo, "pr": args.pr, "old_head": args.old_head,
+                          "result": result}, ensure_ascii=False, indent=2))
+    else:
+        print(f"PR #{args.pr} after update: {result}")
     return 0
 
 

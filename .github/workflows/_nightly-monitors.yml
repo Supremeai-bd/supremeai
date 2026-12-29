@@ -154,6 +154,14 @@ jobs:
         # python3 ops/ci/repo_surface_manifest.py --write
         run: |
           python3 ops/ci/repo_surface_manifest.py --check --format md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Verification labs (advisory)
+        # P5: guard/triage tool গুলোর JSON-contract health + known-bad
+        # fixture measurement nightly summary-তে। Advisory — job fail করে না।
+        run: |
+          python3 ops/ci/verification_labs.py --format md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Detector measurement (advisory)
+        run: |
+          python3 ops/ci/measure_detectors.py --format md >> "$GITHUB_STEP_SUMMARY" || true
 
   daily-10am-bdt-health-report:
     # Read-only: no privileged runner probe is needed for candidate rehearsals.

@@ -5,7 +5,7 @@
     "ops_cli": 329,
     "tower_tools": 210
   },
-  "generatedAt": "2026-12-28T23:38:05Z",
+  "generatedAt": "2026-12-28T23:51:40Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -2340,14 +2340,15 @@
         "--check",
         "--update",
         "--self-test",
-        "--report"
+        "--report",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/module_layout_guard.py",
       "purpose": "module_layout_guard — কোডবেসের **বিন্যাস** মাপে, মানচিত্র লেখে, shrink-only র‍্যাচেট রাখে।",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -2676,14 +2677,15 @@
       "flags": [
         "--repo",
         "--after-update",
-        "--old-head"
+        "--old-head",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/pr_ci_runs.py",
       "purpose": "PR CI runs after #2220 phase 4: one definition of \"a PR's unified-pipeline run\" + Rank-1 dispatch.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],
