@@ -21,12 +21,10 @@ sys.modules.setdefault("psutil", MagicMock())
 sys.modules.setdefault("prometheus_client", MagicMock())
 
 import pytest
-
 from core.contracts.canonical_status import HealthStatus
-from core.health.health_monitor import HealthMonitor
 from core.health import health_probes as hp
+from core.health.health_monitor import HealthMonitor
 from core.health_check import ComprehensiveHealthChecker, HealthCheckResult
-
 
 # ── ফিক্সচার: কোনো প্রোব আসল নেটওয়ার্ক/redis/chaos স্পর্শ করবে না ───────────────
 
