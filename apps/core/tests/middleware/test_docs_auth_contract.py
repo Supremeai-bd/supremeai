@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 
-
-
 class TestDocsAuthContract:
     """Verify docs_auth middleware can be imported and has the right interface."""
 
