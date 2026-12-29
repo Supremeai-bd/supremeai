@@ -106,7 +106,7 @@ class LoggingDetector(BaseDetector):
                 continue
             break
 
-    def visit_Call_print(self, node: ast.Call) -> None:  # noqa: N802
+    def visit_Call_print(self, node: ast.Call) -> None:
         pass
 
     def visit_Expr(self, node: ast.Expr) -> None:  # type: ignore[override]
@@ -173,7 +173,7 @@ def _to_lazy_log(node: ast.Call) -> str:
 
 
 # monkeypatch helper for ExceptHandler.body_re_raises — kept minimal
-def _except_body_re_raises(self: ast.ExceptHandler) -> bool:  # noqa: D401
+def _except_body_re_raises(self: ast.ExceptHandler) -> bool:
     return _body_re_raises(self.body)
 
 
