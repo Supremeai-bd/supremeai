@@ -38,7 +38,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-
 from core.monitoring.logging_config import logger
 
 from ..messaging.event_bus import ErrorEvent, error_event_bus
@@ -235,7 +234,7 @@ async def _issue_filer_listener(event: ErrorEvent) -> None:
             # GitHub-side existing পেলেও কুলডাউন চালু (ভেতরে সেট হয়েছে);
             # এখানে শুধু নিশ্চিত করি sig-এর এন্ট্রি আছে।
             _last_filed_at.setdefault(sig, time.time())
-    except Exception as exc:  # noqa: BLE001 — listener boundary: কখনো প্রপাগেট নয়
+    except Exception as exc:
         logger.warning(f"[issue-filer] listener ব্যর্থ (নিঃশব্দে উপেক্ষা): {exc}")
 
 
