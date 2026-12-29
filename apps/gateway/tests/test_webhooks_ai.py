@@ -25,10 +25,9 @@ from api.routes.ci_dashboard_api import (
     receive_ci_webhook,
 )
 from api.routes.webhooks_ai import router as webhooks_ai_router
+from core.config import settings
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-
-from core.config import settings
 
 SECRET = "wave1-offline-secret-0123456789abcdef"
 SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token"
