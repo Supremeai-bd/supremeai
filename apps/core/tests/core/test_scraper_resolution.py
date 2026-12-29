@@ -13,7 +13,6 @@ import os
 from unittest import mock
 
 
-
 def test_scraper_resolution_defaults_empty():
     """When no scraper URL is set, the fallback should be empty or safe."""
     with mock.patch.dict(os.environ, {}, clear=True):
