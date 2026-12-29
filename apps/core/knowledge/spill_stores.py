@@ -20,7 +20,6 @@ import os
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
-from typing import Optional
 
 
 class FileSpillStorage:
@@ -44,7 +43,7 @@ Transport = Callable[[str, dict, str], str]
 
 def _urllib_transport(url: str, headers: dict, body: str) -> str:
     req = urllib.request.Request(url, data=body.encode(), headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310 - fixed Upstash endpoint from env
+    with urllib.request.urlopen(req, timeout=15) as resp:
         return resp.read().decode()
 
 
