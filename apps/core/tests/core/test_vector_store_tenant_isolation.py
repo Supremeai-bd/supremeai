@@ -14,7 +14,6 @@ fail-closed contract:
 from unittest.mock import MagicMock
 
 import pytest
-
 from core.ai_memory.vector_store import FreeTierOptimizedVectorStore
 
 
