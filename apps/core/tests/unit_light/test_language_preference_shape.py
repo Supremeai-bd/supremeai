@@ -4,7 +4,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from core.i18n.language_directive import resolve_preferred_language, build_language_directive
+from core.i18n.language_directive import build_language_directive, resolve_preferred_language
 
 
 @pytest.mark.parametrize('async_client', [False, True])
