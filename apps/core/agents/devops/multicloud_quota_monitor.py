@@ -23,7 +23,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx as requests
-
 from core.monitoring.logging_config import logger
 
 # বাংলা মন্তব্য: উইন্ডোজ টার্মিনালে ইউনিকোড/ইমোজি আউটপুট সাপোর্ট করার জন্য এনকোডিং কনফিগার করা হলো।
@@ -515,4 +514,4 @@ if __name__ == "__main__":
 
 # Canonical aliases for backward compatibility
 CloudWatchman = MultiCloudQuotaMonitor
-MulticloudQuotaMonitor = MultiCloudQuotaMonitor  # noqa: E741 (PascalCase alias)
+MulticloudQuotaMonitor = MultiCloudQuotaMonitor
