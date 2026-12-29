@@ -210,7 +210,7 @@ def _schedule_chain_append(entry: MCPAuditEntry) -> None:
 
     try:
         asyncio.run(_append_to_chain(entry))
-    except Exception as exc:  # noqa: BLE001 — sink must never break the caller
+    except Exception as exc:
         _log_chain_failure(exc)
 
 
