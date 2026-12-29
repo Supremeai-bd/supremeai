@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-
 from core.services import source_discovery as sd
+
 from scout.models import CrawlPolicy
 
 
@@ -171,6 +171,7 @@ async def test_rate_quota_is_atomic_and_closed_on_unavailability(monkeypatch):
 @pytest.mark.asyncio
 async def test_core_api_uses_authenticated_tenant_and_strict_consent(monkeypatch):
     from fastapi import FastAPI
+
     from api.deps import get_current_user_token
     from api.routes.deep_research import router
 
@@ -204,8 +205,9 @@ def test_excerpt_is_plain_text_and_drops_embedded_scripts():
 
 @pytest.mark.asyncio
 async def test_authoritative_policy_query_scopes_tenant_and_checks_returned_row(monkeypatch):
-    from scout import persistence
     from unittest.mock import MagicMock
+
+    from scout import persistence
     table = MagicMock()
     for name in ("select", "eq", "order", "limit"):
         getattr(table, name).return_value = table
