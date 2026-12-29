@@ -663,14 +663,8 @@ async def _execute_chat_completion(
             async def squad_true_stream_generator():
                 acc: list = []
                 pending: list = []  # pre-emit quality-gate buffer (প্রথম yield-এর আগে)
-                started = False
-                tail_n = _seam('DEGENERATE_STREAM_TAIL_CHARS') or 600
-                stream_tail = ""
-                # বাংলা মন্তব্য (perf, অডিট 2026-12-30): রোলিং টেইল বাফার — মিড-স্ট্রিম ওয়াচডগ
-                # আগে প্রতি delta-তে পুরো acc জোড়াত (O(n²)); এখন O(n·tail_chars) —
-                # detector (response_guard.py:112-113) কেবল s[-tail_chars:] পড়ে, ফল হুবহু এক।
-                completed = False
-                saw_tool_calls = False
+                started, completed, saw_tool_calls = False, False, False
+                tail_n, stream_tail = (_seam('DEGENERATE_STREAM_TAIL_CHARS') or 600), ""  # বাংলা মন্তব্য: O(n·tail_n) রোলিং টেইল বাফার
                 last_stream_err = "Upstream stream failed"
                 # বাংলা (#1129 B): প্রথম specific quota কারণ ধরে রাখা (শেষ generic
                 # error-এ হারায় না) + try-করা provider তালিকা চূড়ান্ত বার্তায়।
@@ -828,10 +822,7 @@ async def _execute_chat_completion(
                                         # বাংলা মন্তব্য (quality-guard): mid-stream
                                         # watchdog — প্রতিটি delta-র পরে tail পরীক্ষা;
                                         # লুপ গঠিত হওয়া মাত্রই আবর্জনার ধারা বন্ধ।
-                                        if (
-                                            _seam('is_degenerate_repetition')
-                                            and _seam('is_degenerate_repetition')(stream_tail, tail_chars=_seam('DEGENERATE_STREAM_TAIL_CHARS'))
-                                        ):
+                                        if _seam('is_degenerate_repetition') and _seam('is_degenerate_repetition')(stream_tail, tail_chars=tail_n):
                                             logger.warning(
                                                 "[stream] Provider %s mid-stream repetition loop detected; stopping the stream.",
                                                 provider,
