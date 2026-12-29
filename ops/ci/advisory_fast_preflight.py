@@ -101,11 +101,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET_S)
     parser.add_argument("--write-report", default="")
     parser.add_argument("--pytest-cmd", default=f"{sys.executable} -m pytest")
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON report (agent contract)")
     args = parser.parse_args(argv)
+    dest = sys.stderr if args.json else sys.stdout
 
     if not _ensure_ref(args.changed_since):
         # বাংলা: shallow checkout-এ (nightly, depth 1) `HEAD~1` নেই — advisory ধাপ, তাই error নয়, সৎ notice।
-        print(f"::notice::{args.changed_since} is not in this (shallow) checkout — advisory preflight skipped.")
+        print(f"::notice::{args.changed_since} is not in this (shallow) checkout — advisory preflight skipped.", file=dest)
+        if args.json:
+            print(json.dumps({"phase": "6-advisory-fast-preflight",
+                              "changed_since": args.changed_since, "outcome": "skipped",
+                              "reason": "changed_since ref not in this checkout",
+                              "changed_count": 0, "selected_tests": [], "selected_count": 0},
+                             ensure_ascii=False, indent=2))
         return 0
     try:
         diff = subprocess.run(  # nosec B603 B607 - static git invocation
@@ -113,7 +121,11 @@ def main(argv: list[str] | None = None) -> int:
             capture_output=True, text=True, timeout=30, check=True, cwd=_REPO_ROOT,
         )
     except Exception as exc:
-        print(f"::error::git diff failed ({type(exc).__name__}) — preflight cannot select.")
+        print(f"::error::git diff failed ({type(exc).__name__}) — preflight cannot select.", file=dest)
+        if args.json:
+            print(json.dumps({"phase": "6-advisory-fast-preflight",
+                              "changed_since": args.changed_since, "outcome": "error",
+                              "error_type": type(exc).__name__}, ensure_ascii=False, indent=2))
         return 2
 
     changed = {ln.strip() for ln in diff.stdout.splitlines() if ln.strip()}
@@ -149,8 +161,11 @@ def main(argv: list[str] | None = None) -> int:
         )
     print(
         f"advisory preflight: {len(tests)} test file(s) selected, outcome={outcome}, "
-        f"wall={elapsed:.1f}s (budget {args.budget}s) — advisory, full battery runs regardless"
+        f"wall={elapsed:.1f}s (budget {args.budget}s) — advisory, full battery runs regardless",
+        file=dest,
     )
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0
 
 
