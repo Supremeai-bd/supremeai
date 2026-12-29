@@ -4,16 +4,16 @@ import uuid
 from collections import OrderedDict
 from typing import Any
 
+from core.agents.framework.agent_departments import AgentDepartment
+from core.generation_monitor import GenerationMonitor
+from core.monitoring.logging_config import logger
+from core.zero_cost_architecture.swarm_orchestrator_integration import ZeroCostSwarmOrchestrator
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from api.dependencies import get_current_user_token
 from brain.model_router import ModelRouter
-from core.agents.framework.agent_departments import AgentDepartment
-from core.generation_monitor import GenerationMonitor
-from core.monitoring.logging_config import logger
-from core.zero_cost_architecture.swarm_orchestrator_integration import ZeroCostSwarmOrchestrator
 
 agent_router = APIRouter(
     prefix="/api/v1/agents",
