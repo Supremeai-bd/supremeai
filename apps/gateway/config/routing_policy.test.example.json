@@ -1,0 +1,17 @@
+{
+  "_comment": "TEST preset (Decepticon tiered profiles, adapted) — smoke/dry-run policy: a single web-relay endpoint, zero provider keys required (the web provider always counts as credentialed, so this chain can never be filtered away). Copy to gateway/routing_policy.json for local smoke tests and CI wiring checks. Tightest rate limit by design — a preset that spends nothing should also be able to burn nothing. Siblings: routing_policy.example.json (eco), routing_policy.max.example.json (max). বাংলা: TEST = ধোঁয়া-পরীক্ষার policy — কোনো provider key লাগে না, একটাই relay endpoint।",
+  "schema_version": "gateway-routing/1",
+  "chains": {
+    "auto": [
+      { "provider": "web", "model": "gemini" }
+    ]
+  },
+  "default_chain": "auto",
+  "rate_limit": { "window_seconds": 60, "max_requests": 5 },
+  "api_keys": {
+    "supremeai-key-example-test-0001": {
+      "owner": "example-test",
+      "scopes": ["models"]
+    }
+  }
+}

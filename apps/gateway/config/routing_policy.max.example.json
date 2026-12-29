@@ -1,0 +1,22 @@
+{
+  "_comment": "MAX preset (Decepticon tiered profiles, adapted) — quality-first routing: premium models lead the chain, the free web relay is only a last-resort tail (so the chain is never fully uncredentialed). Copy to gateway/routing_policy.json and set provider keys in env; uncredentialed providers are filtered at boot (skipped_endpoints). The unified key type is the broadest scope with the strictest budget — widen the global rate_limit only together with a deliberate key_type choice (types may only narrow). Siblings: routing_policy.example.json (eco), routing_policy.test.example.json (test). বাংলা: MAX = সেরা model আগে — quality-সংবেদনশীল কাজের শুরু বিন্দু।",
+  "schema_version": "gateway-routing/1",
+  "chains": {
+    "auto": [
+      { "provider": "anthropic", "model": "claude-sonnet-4-5" },
+      { "provider": "openai", "model": "gpt-4o" },
+      { "provider": "openrouter", "model": "anthropic/claude-sonnet-4-5" },
+      { "provider": "gemini", "model": "gemini-2.5-pro" },
+      { "provider": "web", "model": "gemini" }
+    ]
+  },
+  "default_chain": "auto",
+  "rate_limit": { "window_seconds": 60, "max_requests": 120 },
+  "api_keys": {
+    "supremeai-key-example-max-0001": {
+      "owner": "example-max",
+      "scopes": ["chat", "models"],
+      "key_type": "unified"
+    }
+  }
+}

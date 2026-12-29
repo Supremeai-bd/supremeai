@@ -1,78 +1,100 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "SupremeAI Routing Policy",
-  "description": "বাংলা: plan §৬+§১৩ — routing/fallback/quota কোডে নয়, ডেটায়। এই schema ছাড়া config বোঝাই নিষেধ (fail-closed)।",
+  "title": "SupremeAI Routing Policy (gateway-routing/1)",
+  "description": "বাংলা: routing/fallback/quota কোডে নয়, ডেটায়। এই schema ছাড়া config বোঝাই নিষেধ (fail-closed)। বর্তমান schema gateway-routing/1 — gateway.config.parse_routing_policy-এর সাথে হুবহু: closed 12-provider enum, non-empty ordered chains ({provider, model} endpoint), positive rate limits, api_keys-এ key_type শুধু narrow করতে পারে (catalog: api_key_types.json)। Operator presets: routing_policy.example.json (eco, free-first), routing_policy.max.example.json (max, quality-first), routing_policy.test.example.json (test, web-only smoke)। পুরোনো v0 (version/providers/routes) অবসৃত — parse_routing_policy তা গ্রহণ করে না।",
   "type": "object",
-  "required": ["version", "providers", "routes"],
+  "required": ["schema_version", "chains"],
   "properties": {
-    "version": { "type": "integer", "minimum": 1 },
-    "providers": {
-      "type": "array",
-      "description": "সক্রিয় provider-তালিকা — adapter id অবশ্যই service/providers/-এ থাকতে হবে",
-      "items": {
-        "type": "object",
-        "required": ["id", "adapter", "enabled", "api_key_env"],
-        "properties": {
-          "id": { "type": "string", "pattern": "^[a-z0-9_-]+$" },
-          "adapter": { "type": "string", "enum": ["gemini", "groq"] },
-          "enabled": { "type": "boolean" },
-          "api_key_env": {
-            "type": "string",
-            "description": "vault-ফিড env-নাম (যেমন GEMINI_API_KEY) — মান কখনো config-এ নয়"
-          },
-          "models": { "type": "array", "items": { "type": "string" } },
-          "priority": { "type": "integer", "description": "ছোট = বেশি অগ্রাধিকার" },
-          "cost_per_1k_input": {
-            "type": "number",
-            "minimum": 0,
-            "description": "P4 — USD/1k input-token (উদারিত); strategy=cost-এর সাজানো-চাবি"
-          },
-          "cost_per_1k_output": {
-            "type": "number",
-            "minimum": 0,
-            "description": "P4 — USD/1k output-token (উদারিত); strategy=cost-এ মুখ্য চাবি"
-          },
-          "max_timeout_s": { "type": "number", "minimum": 1, "maximum": 300 },
-          "notes": { "type": "string" }
-        }
-      }
+    "_comment": {
+      "type": "string",
+      "description": "মানব-পাঠ্য preset ব্যাখ্যা; parser উপেক্ষা করে।"
     },
-    "routes": {
-      "type": "array",
-      "description": "task-type → fallback-chain (§৬: capability/task-type routing, configuration-driven §৫)",
-      "items": {
-        "type": "object",
-        "required": ["match", "fallback_chain"],
-        "properties": {
-          "match": {
-            "type": "object",
-            "properties": {
-              "model": { "type": "string", "description": "নির্দিষ্ট model-নাম বা 'auto'" },
-              "task_type": { "type": "string" }
+    "schema_version": { "const": "gateway-routing/1" },
+    "chains": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "chain নাম → ordered endpoint তালিকা; প্রথমে চেষ্টা, তারপর fallback।",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "required": ["provider", "model"],
+          "additionalProperties": false,
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "anthropic",
+                "cerebras",
+                "cohere",
+                "deepseek",
+                "gemini",
+                "groq",
+                "kilo",
+                "mistral",
+                "openai",
+                "openrouter",
+                "sambanova",
+                "web"
+              ],
+              "description": "closed enum — gateway.config.ALLOWED_PROVIDERS SSOT-এর সাথে byte-match।"
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^\\S+$",
+              "description": "provider-এর model id (যেমন openrouter-এর openai/gpt-4o-mini); whitespace নিষেধ।"
             }
-          },
-          "fallback_chain": {
-            "type": "array",
-            "minItems": 1,
-            "description": "ক্রম = চেষ্টা-ক্রম; provider-native fallback আগে, SupremeAI fallback পরে (§৫)",
-            "items": { "type": "string" }
           }
         }
       }
     },
-    "defaults": {
+    "default_chain": {
+      "type": "string",
+      "minLength": 1,
+      "description": "model='auto' অনুরোধ কোন chain-এ যাবে; chains-এ থাকতে হবে। অভাবে 'auto'।"
+    },
+    "rate_limit": {
       "type": "object",
+      "required": ["window_seconds", "max_requests"],
+      "additionalProperties": false,
       "properties": {
-        "temperature": { "type": "number" },
-        "max_timeout_s": { "type": "number" },
-        "rate_limit_per_minute": {
-          "type": "integer",
-          "description": "per-key (§৯) — v0 global, P1 key-plane ঐক্যে per-key"
-        },
-        "strategy": {
-          "type": "string",
-          "enum": ["priority", "cost"],
-          "description": "P4 — priority: config-ক্রম অটুট; cost: fallback-chain সস্তা-আগে পুনঃসাজানো"
+        "window_seconds": { "type": "integer", "exclusiveMinimum": 0, "maximum": 86400 },
+        "max_requests": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000 }
+      }
+    },
+    "api_keys": {
+      "type": "object",
+      "description": "client credential তালিকা — secret মান কখনো এখানে নয়, শুধু env-এর নাম (env field অভাবে SUPREMEAI_API_KEY_<OWNER>)।",
+      "propertyNames": { "pattern": "^supremeai-key-", "minLength": 20 },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["owner", "scopes"],
+        "additionalProperties": false,
+        "properties": {
+          "owner": { "type": "string", "minLength": 1 },
+          "scopes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "enum": ["chat", "models"] }
+          },
+          "env": { "type": "string", "pattern": "^SUPREMEAI_API_KEY_[A-Z0-9_]+$" },
+          "rate_limit": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "max_requests": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000 },
+              "window_seconds": { "type": "integer", "exclusiveMinimum": 0, "maximum": 100000 }
+            }
+          },
+          "key_type": {
+            "type": "string",
+            "minLength": 1,
+            "description": "api_key_types.json catalog-এর type নাম; scopes type-এর ভেতরে সীমাবদ্ধ থাকতে হবে (শুধু narrow)।"
+          }
         }
       }
     }
