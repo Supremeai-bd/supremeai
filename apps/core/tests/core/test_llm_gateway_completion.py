@@ -26,7 +26,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 import httpx
 import pytest
 
-from core.llm.interfaces import ExecutionMode
+from core.llm.interfaces import InferenceExecutionMode
 from core.llm.llm_gateway import completion as completion_mod
 from core.llm.llm_gateway.completion import CompletionMixin
 
@@ -80,7 +80,7 @@ class StubCostGuard:
 class StubGateway(CompletionMixin):
     """Real CompletionMixin + stubbed collaborator attributes."""
 
-    def __init__(self, chain=None, breaker=None, mode: ExecutionMode = ExecutionMode.AUTO):
+    def __init__(self, chain=None, breaker=None, mode: InferenceExecutionMode = InferenceExecutionMode.AUTO):
         self.mode = mode
         self._chain = chain if chain is not None else ["prov/model-a", "prov/model-b"]
         self.cache = SimpleNamespace(query_similar=AsyncMock(return_value=None))
@@ -576,7 +576,7 @@ async def test_local_failure_in_auto_falls_through_to_cloud():
 
 @pytest.mark.asyncio
 async def test_local_failure_in_local_mode_raises():
-    gw = make_gateway(mode=ExecutionMode.LOCAL)
+    gw = make_gateway(mode=InferenceExecutionMode.LOCAL)
     gw.local_adapter = make_local_adapter(
         generate=AsyncMock(side_effect=RuntimeError("ollama down"))
     )
@@ -587,7 +587,7 @@ async def test_local_failure_in_local_mode_raises():
 
 @pytest.mark.asyncio
 async def test_local_mode_without_adapter_raises_runtime_error():
-    gw = make_gateway(mode=ExecutionMode.LOCAL)
+    gw = make_gateway(mode=InferenceExecutionMode.LOCAL)
     gw.local_adapter = None
 
     with pytest.raises(RuntimeError, match="Ollama is not healthy"):
