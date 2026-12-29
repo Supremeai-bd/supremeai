@@ -1,9 +1,8 @@
 import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
-
 import core.security.rate_limiter as rl_module
+import pytest
 from core.security.rate_limiter import (
     RateLimitExceededError,
     SlidingWindowRateLimiter,
