@@ -12,11 +12,10 @@ Migration: infra/migrations-templates/ অনুযায়ী টাইমস�
 import uuid
 from datetime import UTC, datetime
 
+from core.models.base import Base
 from sqlalchemy import JSON, DateTime, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
-
-from core.models.base import Base
 
 
 class AgentSessionEvent(Base):
