@@ -5,7 +5,6 @@ identity, tenant, role-vs-risk, and budget checks plus audit emission.
 """
 
 import pytest
-
 from core.security.tool_gateway import (
     ToolPolicyDecision,
     ToolPolicyGateway,
