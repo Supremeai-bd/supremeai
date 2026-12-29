@@ -1,8 +1,8 @@
 import pytest
+from core.app import app
 from fastapi.testclient import TestClient
 
 from brain.parallel_cloud_router import ParallelCloudRouter
-from core.app import app
 
 client = TestClient(app)
 
@@ -89,7 +89,6 @@ def test_actuator_health_endpoint():
 
 def test_cloud_distribution_endpoint():
     import jwt
-
     from core.config import settings
 
     token = jwt.encode({"role": "admin"}, settings.jwt_secret, algorithm="HS256")
