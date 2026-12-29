@@ -91,7 +91,7 @@ def get_llm_gateway() -> "LLMGateway":
 
 
 # Backward-compat alias
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
     if name == "llm_gateway":
         return get_llm_gateway()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

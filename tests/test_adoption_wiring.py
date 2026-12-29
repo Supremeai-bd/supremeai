@@ -18,7 +18,8 @@ class TestChatLoopSpillWiring(unittest.TestCase):
         )
 
         big = "x" * 9000
-        with mock.patch.dict(os.environ, {}, clear=True):
+        # বাংলা: spill এখন default ON (audit P1); off অবস্থা explicit "0" দিয়ে।
+        with mock.patch.dict(os.environ, {"SUPREMEAI_CONTEXT_ENGINE_ENABLED": "0"}, clear=True):
             self.assertEqual(_observation_for_history(big, "browser_read"), _truncate(big))
 
     def test_flag_on_spills_with_retrievable_locator(self):
@@ -37,10 +38,14 @@ class TestChatLoopSpillWiring(unittest.TestCase):
 
 
 class TestToolLoopGuardWiring(unittest.TestCase):
-    def test_guard_flag_default_off_and_env_on(self):
+    def test_guard_flag_default_on_and_env_off(self):
+        # বাংলা (২০২৬-১২-২৯ audit P1 triage): LoopGuard এখন default ON —
+        # unset = True; explicit off ("0") = False।
         from core.tool_loop import loop_guard_enabled
 
         with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(loop_guard_enabled())
+        with mock.patch.dict(os.environ, {"SUPREMEAI_LOOP_GUARD_ENABLED": "0"}):
             self.assertFalse(loop_guard_enabled())
         with mock.patch.dict(os.environ, {"SUPREMEAI_LOOP_GUARD_ENABLED": "true"}):
             self.assertTrue(loop_guard_enabled())

@@ -8,14 +8,14 @@ SupremeAI-এ বাস্তব জায়গা: core/storage/ (spill-এর
 
 from __future__ import annotations
 
-# --- SupremeAI feature-flag pattern (agent_tool_policy-এর মতো: surface-এ flag চেক, default OFF) ---
+# --- SupremeAI feature-flag pattern (agent_tool_policy-এর মতো: surface-এ flag চেক। ২০২৬-১২-২৯ audit P1 triage: default ON — শুধু explicit "0/false/no/off" বন্ধ করে) ---
 import os as _os
 
 FEATURE_FLAG = "SUPREMEAI_ATTACHMENTS_ENABLED"
 
 
 def _feature_enabled() -> bool:
-    return _os.environ.get(FEATURE_FLAG, "").lower() in ("1", "true", "yes")
+    return _os.environ.get(FEATURE_FLAG, "").strip().lower() not in ("0", "false", "no", "off")
 
 import hashlib
 import json

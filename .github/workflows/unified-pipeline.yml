@@ -237,6 +237,22 @@ jobs:
         run: ruff check apps/core/ apps/gateway/ ops/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
       - name: Runner probe exception and exec checks
         run: ruff check --isolated --select BLE001,S110,S102 ops/ci/check_opportunistic_audit.py ops/ci/resolve_execution_tier.py
+      # বাংলা (audit P1-3): scoped strict mypy — typed islands (strict config:
+      # apps/core/pyproject.toml, mypy==1.14.1)। Gateway (~422) ও llm_gateway (~87)
+      # legacy strict errors burn-down-এ আছে — scope বাড়ানো হবে সংখ্যা কমলে।
+      # pydantic: repo strict config-এর plugin (pydantic.mypy) bare env-এ load হতে দরকার।
+      # redis: typeshed stubs bare env-এ import-untyped দেয় — real (typed) package দরকার।
+      - name: Scoped strict mypy (typed islands)
+        run: |
+          python -m pip install -q 'mypy==1.14.1' 'pydantic>=2.10,<3' 'redis>=8.2,<9'
+          python -m mypy --config-file apps/core/pyproject.toml --follow-imports=silent \
+            apps/core/llm/distributed_budget.py \
+            apps/core/brain/cloud_kill_switch.py \
+            apps/core/knowledge/context_compaction.py \
+            apps/core/url_policy.py \
+            apps/browser/url_policy.py \
+            ops/ci/check_opportunistic_audit.py \
+            ops/ci/resolve_execution_tier.py
       - name: Compile-check every deploy-critical Python path
         run: python -m compileall -q apps/gateway apps/core apps/browser ops
       - name: SLE ledger script sanity (measurement only)

@@ -174,7 +174,7 @@ plotly = "^5.24.1"
 scipy = "^1.14.1"
 
 [tool.poetry.group.dev.dependencies]
-# বাংলা মন্তব্য: pre-commit ও CI শুধুমাত্র ruff (linter + formatter) এবং mypy চালায় --
+# বাংলা মন্তব্য: CI-তে ruff (fatal gate) + mypy scoped strict (typed islands) চালায় (২০২৬-১২-২৯ wiring) --
 # black/isort এখানে ছিল কিন্তু কোথাও invoke হতো না (dead dev dependency), সরানো হলো।
 ruff = "0.16.4"
 mypy = "^1.11"
