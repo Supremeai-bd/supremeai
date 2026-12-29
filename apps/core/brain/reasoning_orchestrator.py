@@ -4,10 +4,9 @@ import json
 import re
 from typing import Any
 
-from core.monitoring.logging_config import logger
-
 from core.memory.episodic_memory import EpisodicMemory
 from core.memory.long_term_memory import LongTermMemory
+from core.monitoring.logging_config import logger
 from core.tools.code.cot_reasoner import ChainOfThoughtReasoner
 
 
