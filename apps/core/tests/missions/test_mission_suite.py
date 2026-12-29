@@ -10,7 +10,6 @@ pass^3 >= 0.8 ছাড়া কোনো পরিবর্তন promote ক�
 
 from __future__ import annotations
 
-import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -122,10 +121,9 @@ class TestMissionReasoningStream:
 # ---------------------------------------------------------------------------
 class TestMissionAdminSurface:
     def _client(self):
+        from core.api.routes.admin_v1 import router as admin_v1_router
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
-
-        from core.api.routes.admin_v1 import router as admin_v1_router
 
         app = FastAPI()
         app.include_router(admin_v1_router)
