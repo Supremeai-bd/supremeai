@@ -41,6 +41,11 @@ from fastapi import HTTPException, status
 
 # Fixed import path - using relative import instead of absolute
 from .enhanced_ast_scanner import SecurityIssue, SecurityScanner
+# বাংলা মন্তব্য (D5, 2026-12-30): gateway-ডোমেইন TOTP/RBAC টোকেনগুলো এখন 
+# এই পাবলিক facade দিয়ে যাবে — গভীর private সাবপ্যাকেজ import (core.security.authentication.rbac)
+# নিষিদ্ধ করা হবে .importlinter Contract-5-এ।
+from .authentication.rbac import Role as Role, check_totp as check_totp
+
 from .intelligence.behavioral_analyzer import AnomalyAlert, BehavioralAnalyzer, get_analyzer
 
 # Version info
@@ -50,6 +55,8 @@ __version__ = "2.0.0"
 # বাংলা মন্তব্য: পুরানো টোকেন ও API key ভ্যালিডেশন ফাংশন এবং নতুন সিকিউরিটি স্ক্যানার মডিউল উভয়ই একসাথে রফতানি করা হলো।
 __all__ = [
     "API_KEY_PREFIX",
+    "Role",
+    "check_totp",
     "AnomalyAlert",
     # Behavioral Analysis
     "BehavioralAnalyzer",

@@ -664,6 +664,11 @@ async def _execute_chat_completion(
                 acc: list = []
                 pending: list = []  # pre-emit quality-gate buffer (প্রথম yield-এর আগে)
                 started = False
+                tail_n = _seam('DEGENERATE_STREAM_TAIL_CHARS') or 600
+                stream_tail = ""
+                # বাংলা মন্তব্য (perf, অডিট 2026-12-30): রোলিং টেইল বাফার — মিড-স্ট্রিম ওয়াচডগ
+                # আগে প্রতি delta-তে পুরো acc জোড়াত (O(n²)); এখন O(n·tail_chars) —
+                # detector (response_guard.py:112-113) কেবল s[-tail_chars:] পড়ে, ফল হুবহু এক।
                 completed = False
                 saw_tool_calls = False
                 last_stream_err = "Upstream stream failed"
@@ -793,6 +798,7 @@ async def _execute_chat_completion(
                                     yield f"data: {json.dumps(chunk_payload)}\n\n"
                                 elif text:
                                     acc.append(text)
+                                    stream_tail = (stream_tail + text)[-tail_n:]
                                     if not started:
                                         # বাংলা মন্তব্য (quality-guard): pre-emit gate —
                                         # প্রথম yield-এর আগেই লুপ ধরা পড়লে এই
@@ -824,7 +830,7 @@ async def _execute_chat_completion(
                                         # লুপ গঠিত হওয়া মাত্রই আবর্জনার ধারা বন্ধ।
                                         if (
                                             _seam('is_degenerate_repetition')
-                                            and _seam('is_degenerate_repetition')("".join(acc), tail_chars=_seam('DEGENERATE_STREAM_TAIL_CHARS'))
+                                            and _seam('is_degenerate_repetition')(stream_tail, tail_chars=_seam('DEGENERATE_STREAM_TAIL_CHARS'))
                                         ):
                                             logger.warning(
                                                 "[stream] Provider %s mid-stream repetition loop detected; stopping the stream.",

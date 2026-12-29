@@ -531,7 +531,7 @@ def build_provisioning_uri(email: str, secret: str) -> str:
 # বাংলা মন্তব্য: RFC 6238 TOTP ভেরিফিকেশনের SSOT এখন core.security.authentication.rbac-এ;
 # gateway -> core বৈধ দিকের ইমপোর্ট এবং স্বতন্ত্র কনটেইনারের জন্য নিরাপদ ফলব্যাক রাখা হয়েছে।
 try:
-    from core.security.authentication.rbac import check_totp
+    from core.security import check_totp  # বাংলা (D5 2026-12-30): পাবলিক facade — গভীর private import এখন Contract-5-এ নিষিদ্ধ
 except ImportError:  # pragma: no cover - standalone gateway container without core package
     # jscpd:ignore-start
     def check_totp(user_otp: str, base32_secret: str) -> bool:
