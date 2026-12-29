@@ -66,14 +66,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default=os.getenv("GITHUB_REPOSITORY", "Supremeai-bd/supremeai"))
     parser.add_argument("--report", type=Path, required=True, help="full_suite_ratchet_gate --write-flaky-report JSON")
     parser.add_argument("--run-url", default="")
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = parser.parse_args(argv)
+    dest = sys.stderr if args.json else sys.stdout
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
         from gh_transport import owner_api  # noqa: E402 - standalone sibling import
 
-        print(f"nightly red issue: {sync(args.repo, regressions(args.report), args.run_url, api=owner_api)}")
+        action = sync(args.repo, regressions(args.report), args.run_url, api=owner_api)
+        print(f"nightly red issue: {action}", file=dest)
+        if args.json:
+            print(json.dumps({"repo": args.repo, "action": action,
+                              "report": str(args.report)}, ensure_ascii=False, indent=2))
     except Exception as exc:  # noqa: BLE001 - reporting only; never changes the gate verdict
-        print(f"::warning::nightly red issue sync skipped ({type(exc).__name__})")
+        print(f"::warning::nightly red issue sync skipped ({type(exc).__name__})", file=dest)
+        if args.json:
+            print(json.dumps({"repo": args.repo, "action": "skipped",
+                              "error_type": type(exc).__name__}, ensure_ascii=False, indent=2))
     return 0
 
 
