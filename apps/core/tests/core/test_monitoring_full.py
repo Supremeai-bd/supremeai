@@ -11,11 +11,10 @@ import logging
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-import pytest
-
 # বাংলা মন্তব্য: `core.monitoring` এখন lazy facade (#1087) — singleton `_collector` ও
 # decorator আসলে `request_metrics`-এ থাকে, তাই সেখানেই patch করতে হয়।
 import core.monitoring.request_metrics as mon
+import pytest
 from core.monitoring import (
     Alert,
     AlertSeverity,
