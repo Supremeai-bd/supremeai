@@ -3,7 +3,6 @@
 from unittest.mock import AsyncMock
 
 import pytest
-
 from core.resilience.retry_handler import retry_handler, retry_with_budget
 
 
