@@ -15,13 +15,12 @@ import asyncio
 import json
 from typing import Any
 
+from core.autonoguard_engine import OperationContext, autonoguard_engine
+from core.monitoring.logging_config import logger
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import ASGIApp
-
-from core.autonoguard_engine import OperationContext, autonoguard_engine
-from core.monitoring.logging_config import logger
 
 
 class AutonoGuardMiddleware(BaseHTTPMiddleware):
