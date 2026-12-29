@@ -29,7 +29,6 @@ singleton (এখানে lifespan-managed, core-তে lazy ৩০s) এখন
 from typing import Any
 
 import httpx
-
 from core.http_client import (
     close_shared_async_client,
     peek_shared_async_client,
