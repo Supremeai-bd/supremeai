@@ -11,11 +11,11 @@ from urllib.parse import urlparse
 from urllib.request import Request as UrlRequest
 from urllib.request import urlopen
 
+from core.mcp_runtime.mcp_audit import MCPAuditEntry, get_audit_logger
+from core.plugins.mcp_security import MCPSecurityGuard
 from pydantic import BaseModel, Field, HttpUrl
 
 from adaptive_engine._store import get_conn, jdump, jload
-from core.mcp_runtime.mcp_audit import MCPAuditEntry, get_audit_logger
-from core.plugins.mcp_security import MCPSecurityGuard
 
 
 class ConnectionRecord(BaseModel):
@@ -296,7 +296,7 @@ class ConnectionRegistry:
             try:
                 request = UrlRequest(row["url"], method="HEAD")
                 await asyncio.to_thread(urlopen, request, timeout=3)
-            except Exception as exc:  # noqa: BLE001 - health probes must degrade safely
+            except Exception as exc:
                 status = "degraded"
                 error = type(exc).__name__
 
