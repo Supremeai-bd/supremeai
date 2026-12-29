@@ -28,7 +28,7 @@ from external_agents.contracts.task_contract import AgentProvider
 __all__ = [
     "ChannelPolicy",
     "ProviderExecutionMode",
-    "ExecutionMode",
+    "ProviderExecutionMode",
     "ProviderCapabilities",
     "ExternalAgentProviderRegistry",
     "build_default_registry",
@@ -44,7 +44,6 @@ class ProviderExecutionMode(StrEnum):
 
 
 # বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
-ExecutionMode = ProviderExecutionMode
 
 
 class ChannelPolicy(StrEnum):
@@ -63,22 +62,22 @@ class ProviderCapabilities(BaseModel):
     display_name: str | None = None
     notes: str = ""
 
-    def supports(self, mode: ExecutionMode) -> bool:
-        if mode is ExecutionMode.NATIVE_MCP:
+    def supports(self, mode: ProviderExecutionMode) -> bool:
+        if mode is ProviderExecutionMode.NATIVE_MCP:
             return self.native_mcp
-        if mode is ExecutionMode.GOAL_MODE:
+        if mode is ProviderExecutionMode.GOAL_MODE:
             return self.goal_mode
-        if mode is ExecutionMode.BROWSER_CHANNEL:
+        if mode is ProviderExecutionMode.BROWSER_CHANNEL:
             return self.browser_channel is not ChannelPolicy.DISALLOWED
         return False
 
-    def preferred_mode(self) -> ExecutionMode:
+    def preferred_mode(self) -> ProviderExecutionMode:
         """Most automated channel available (native MCP > goal mode > browser)."""
         if self.native_mcp:
-            return ExecutionMode.NATIVE_MCP
+            return ProviderExecutionMode.NATIVE_MCP
         if self.goal_mode:
-            return ExecutionMode.GOAL_MODE
-        return ExecutionMode.BROWSER_CHANNEL
+            return ProviderExecutionMode.GOAL_MODE
+        return ProviderExecutionMode.BROWSER_CHANNEL
 
 
 _BUILTIN_MATRIX: dict[AgentProvider, dict] = {
@@ -151,10 +150,10 @@ class ExternalAgentProviderRegistry:
     def all(self) -> list[ProviderCapabilities]:
         return list(self._caps.values())
 
-    def supports(self, provider: AgentProvider, mode: ExecutionMode) -> bool:
+    def supports(self, provider: AgentProvider, mode: ProviderExecutionMode) -> bool:
         return self.has(provider) and self.get(provider).supports(mode)
 
-    def preferred_mode(self, provider: AgentProvider) -> ExecutionMode:
+    def preferred_mode(self, provider: AgentProvider) -> ProviderExecutionMode:
         return self.get(provider).preferred_mode()
 
 
