@@ -7,6 +7,7 @@
  */
 import { buildAccountRegistry, type ProviderAccount } from "./account.registry.js";
 import { SLOT_GROUP_KV_KEYS, type SlotGroup, type SlotState } from "./slot.map.js";
+export type { SlotState } from "./slot.map.js";
 
 const CACHE_TTL_MS = 60_000;
 const CF_API_BASE = "https://api.cloudflare.com/client/v4";
