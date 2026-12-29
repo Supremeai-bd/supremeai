@@ -2,7 +2,6 @@ import tempfile
 from pathlib import Path
 
 import pytest
-
 from core.contracts.canonical import (
     EventEnvelope,
     ExecutionContext,
