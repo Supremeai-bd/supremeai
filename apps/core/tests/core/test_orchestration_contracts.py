@@ -17,7 +17,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-
 from core.automation.models import ExecutionEnvelope
 from core.orchestration.contracts import (
     Capability,
