@@ -35,18 +35,24 @@ HALT_EXPLAIN = {
 }
 
 
-def summarize(status_path: str | Path) -> list[str]:
-    """status ফাইল → মানুষের-পাঠ্য লাইন (খালি লিস্ট = কিছু বলার নেই)।"""
-    path = Path(status_path)
+def _read_status(path: Path):
+    """status ফাইল পড়ে (status, error_line) — error_line থাকলে status None।"""
     if not path.is_file():
-        return [
+        return None, (
             f"(no budget-guard status at {path.resolve()} — the battery never ran "
             "through ops/ci/run_pytest_budgeted.py, so the cause is unknown)"
-        ]
+        )
     try:
-        status = json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8")), None
     except (OSError, json.JSONDecodeError) as exc:
-        return [f"(budget-guard status unreadable: {exc})"]
+        return None, f"(budget-guard status unreadable: {exc})"
+
+
+def summarize(status_path: str | Path) -> list[str]:
+    """status ফাইল → মানুষের-পাঠ্য লাইন (খালি লিস্ট = কিছু বলার নেই)।"""
+    status, error_line = _read_status(Path(status_path))
+    if error_line is not None:
+        return [error_line]
 
     lines = ["budget-guard status:"]
     for key in ("outcome", "pytest_exit", "elapsed_seconds", "halted_by", "where"):
@@ -67,8 +73,19 @@ DEFAULT_STATUS_JSON = "/tmp/pr-battery-status.json"  # nosec B108 - গেটে
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    as_json = "--json" in args
+    args = [a for a in args if a != "--json"]
     path = args[0] if args else DEFAULT_STATUS_JSON
-    for line in summarize(path):
+    lines = summarize(path)
+    if as_json:
+        for line in lines:
+            print(line, file=sys.stderr)
+        status, error_line = _read_status(Path(path))
+        print(json.dumps({"path": str(path), "exists": Path(path).is_file(),
+                          "status": status, "error": error_line, "lines": lines},
+                         ensure_ascii=False, indent=2))
+        return 0
+    for line in lines:
         print(line)
     return 0
 
