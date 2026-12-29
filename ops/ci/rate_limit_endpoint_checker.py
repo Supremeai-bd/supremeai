@@ -17,6 +17,7 @@ Verifies if:
 from __future__ import annotations
 
 import ast
+import json
 import sys
 from pathlib import Path
 
@@ -147,24 +148,35 @@ def scan_sensitive_routes(protected_paths: set[str]) -> list[str]:
     return issues
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    as_json = "--json" in raw
+    dest = sys.stderr if as_json else sys.stdout
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-    print("Auditing sensitive endpoints for rate limiting protection (Trap #60)...")
+    print("Auditing sensitive endpoints for rate limiting protection (Trap #60)...", file=dest)
     protected_paths = get_middleware_protected_paths()
-    print(f"Loaded {len(protected_paths)} globally rate-limited paths from middleware.")
+    print(f"Loaded {len(protected_paths)} globally rate-limited paths from middleware.", file=dest)
 
     issues = scan_sensitive_routes(protected_paths)
 
     if issues:
         for issue in issues:
-            print(f"[WARN] {issue}")
-        print(f"\nTotal unprotected sensitive endpoints: {len(issues)}")
+            print(f"[WARN] {issue}", file=dest)
+        print(f"\nTotal unprotected sensitive endpoints: {len(issues)}", file=dest)
+        if as_json:
+            print(json.dumps({"ok": False, "issues": issues, "count": len(issues),
+                              "protected_paths_count": len(protected_paths)},
+                             ensure_ascii=False, indent=2))
         # Return 0 in audit mode
         return 0
 
-    print("[PASS] All sensitive endpoints are protected by rate limiters.")
+    print("[PASS] All sensitive endpoints are protected by rate limiters.", file=dest)
+    if as_json:
+        print(json.dumps({"ok": True, "issues": [], "count": 0,
+                          "protected_paths_count": len(protected_paths)},
+                         ensure_ascii=False, indent=2))
     return 0
 
 
