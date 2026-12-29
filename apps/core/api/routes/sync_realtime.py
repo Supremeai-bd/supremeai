@@ -32,11 +32,10 @@ import logging
 import time
 from typing import Any
 
+from core.security.authentication.rbac import get_current_user_token as verify_token_dependency
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-
-from core.security.authentication.rbac import get_current_user_token as verify_token_dependency
 
 router = APIRouter(prefix="/sync", tags=["Realtime Sync Hub (cross-device)"])
 
