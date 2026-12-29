@@ -8,6 +8,7 @@ import hashlib
 import os
 import time
 from datetime import UTC, datetime
+# বাংলা মন্তব্য (D22, অডিট 2026-12-30): এই মডিউলের সব timestamp naive-UTC সমঞ্জস্য —
 from typing import Any
 
 import httpx
@@ -334,7 +335,7 @@ LLM_PROVIDERS = {
 
 async def check_single_service(config: dict) -> ServiceHealth:
     """Perform async health check on a single service."""
-    start_time = datetime.now()
+    start_time = datetime.now(UTC).replace(tzinfo=None)
 
     # T007: unconfigured optional/critical services are honest not_configured,
     # not a localhost probe and not an invented unhealthy.
@@ -358,7 +359,7 @@ async def check_single_service(config: dict) -> ServiceHealth:
             timeout=config["timeout"],
         )
 
-        response_time = (datetime.now() - start_time).total_seconds() * 1000
+        response_time = (datetime.now(UTC).replace(tzinfo=None) - start_time).total_seconds() * 1000
 
         if response.status_code == 200:
             # Try to parse health details from response
@@ -392,7 +393,7 @@ async def check_single_service(config: dict) -> ServiceHealth:
             name=config["name"],
             display_name=config["display_name"],
             status="unhealthy",
-            response_time_ms=(datetime.now() - start_time).total_seconds() * 1000,
+            response_time_ms=(datetime.now(UTC).replace(tzinfo=None) - start_time).total_seconds() * 1000,
             error=f"Timeout after {config['timeout']}s",
             last_check=datetime.now(UTC).replace(tzinfo=None),
             url=config["url"],
@@ -408,7 +409,7 @@ async def check_single_service(config: dict) -> ServiceHealth:
             name=config["name"],
             display_name=config["display_name"],
             status="unhealthy",
-            response_time_ms=(datetime.now() - start_time).total_seconds() * 1000,
+            response_time_ms=(datetime.now(UTC).replace(tzinfo=None) - start_time).total_seconds() * 1000,
             error=f"{type(e).__name__} (trace_id={public['trace_id']})",
             last_check=datetime.now(UTC).replace(tzinfo=None),
             url=config["url"],
@@ -630,7 +631,7 @@ async def test_specific_service(service_url: str = Query(...)):
             "response_time_ms": 0.0,
         }
 
-    start_time = datetime.now()
+    start_time = datetime.now(UTC).replace(tzinfo=None)
 
     try:
         client = get_shared_async_client()
@@ -644,7 +645,7 @@ async def test_specific_service(service_url: str = Query(...)):
             "success": True,
             "url": service_url,
             "status_code": response.status_code,
-            "response_time_ms": round((datetime.now() - start_time).total_seconds() * 1000, 2),
+            "response_time_ms": round((datetime.now(UTC).replace(tzinfo=None) - start_time).total_seconds() * 1000, 2),
             "headers": dict(response.headers),
             "body_preview": response.text[:500] if response.text else None,
         }
@@ -658,5 +659,5 @@ async def test_specific_service(service_url: str = Query(...)):
             "success": False,
             "url": service_url,
             "error": f"Service test request failed (trace_id={public['trace_id']})",
-            "response_time_ms": round((datetime.now() - start_time).total_seconds() * 1000, 2),
+            "response_time_ms": round((datetime.now(UTC).replace(tzinfo=None) - start_time).total_seconds() * 1000, 2),
         }
