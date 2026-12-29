@@ -110,8 +110,9 @@ def test_bad_history_items_filtered():
 
 
 def test_context_packets_enabled_flag(monkeypatch):
+    # বাংলা (২০২৬-১২-২৯ audit P1): default ON — unset হলে True, explicit off-এ False।
     monkeypatch.delenv("SUPREMEAI_CONTEXT_ENGINE_ENABLED", raising=False)
-    assert context_packets_enabled() is False
+    assert context_packets_enabled() is True
     monkeypatch.setenv("SUPREMEAI_CONTEXT_ENGINE_ENABLED", "1")
     assert context_packets_enabled() is True
     monkeypatch.setenv("SUPREMEAI_CONTEXT_ENGINE_ENABLED", "yes")
@@ -141,7 +142,8 @@ def _dispatch_chat(monkeypatch, *, enabled: bool):
     if enabled:
         monkeypatch.setenv("SUPREMEAI_CONTEXT_ENGINE_ENABLED", "1")
     else:
-        monkeypatch.delenv("SUPREMEAI_CONTEXT_ENGINE_ENABLED", raising=False)
+        # বাংলা: default ON হয়ে যাওয়ায় flag-off অবস্থা এখন explicit "0" দিয়ে বোঝানো হয়।
+        monkeypatch.setenv("SUPREMEAI_CONTEXT_ENGINE_ENABLED", "0")
     runtime = ConversationOrchestrator()
     runtime.register(Capability("chat", "low", _chat_handler))
     history = [{"role": "system", "content": "pin me"}] + _msgs(20)

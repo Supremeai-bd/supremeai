@@ -90,8 +90,12 @@ class BudgetRouterTest(unittest.TestCase):
         )
 
     def test_env_parsing(self):
-        self.assertFalse(self.br.downgrade_enabled({}))
+        # বাংলা (২০২৬-১২-২৯ audit P1): এখন default ON — unset/{}/"" চালু,
+        # শুধু explicit off ("0/false/no/off") বন্ধ করে।
+        self.assertTrue(self.br.downgrade_enabled({}))
         self.assertTrue(self.br.downgrade_enabled({"SUPREMEAI_BUDGET_DOWNGRADE_ENABLED": "1"}))
+        self.assertFalse(self.br.downgrade_enabled({"SUPREMEAI_BUDGET_DOWNGRADE_ENABLED": "0"}))
+        self.assertFalse(self.br.downgrade_enabled({"SUPREMEAI_BUDGET_DOWNGRADE_ENABLED": "off"}))
         self.assertEqual(self.br.resolve_cheap_model({}), "deepseek-r1")
         self.assertEqual(self.br.resolve_cheap_model({"SUPREMEAI_BUDGET_CHEAP_MODEL": "groq-x"}), "groq-x")
         self.assertEqual(self.br.resolve_threshold({"SUPREMEAI_BUDGET_DOWNGRADE_THRESHOLD": "junk"}), 0.8)
@@ -105,8 +109,10 @@ class BudgetRouterAsyncTest(unittest.IsolatedAsyncioTestCase):
         async def fake_get(key):
             return "999.0"
 
+        # বাংলা: default এখন ON (audit P1), তাই off স্পষ্টভাবে সেট করতে হয়।
         out = await maybe_downgrade_model(
-            tenant_id="t1", tier="economy", current_model="big", env={}, _get_cache=fake_get)
+            tenant_id="t1", tier="economy", current_model="big",
+            env={"SUPREMEAI_BUDGET_DOWNGRADE_ENABLED": "0"}, _get_cache=fake_get)
         self.assertEqual(out, "big")
 
     async def test_flag_on_downgrades_when_spend_high(self):

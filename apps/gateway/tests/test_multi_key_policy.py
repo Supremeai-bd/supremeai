@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 
 import pytest
+
 from gateway.config import ConfigError, parse_routing_policy
 from gateway.main import build_key_limiters, create_app
 from gateway.provider_chain import AttemptResult
@@ -182,3 +183,27 @@ def test_429_body_reports_the_budget_that_rejected(monkeypatch):
     assert rejected.headers["X-RateLimit-Limit"] == "1"
     assert "1 requests per 60s window" in rejected.json()["error"]["message"]
     assert rejected.headers["Retry-After"]
+
+
+# --- Redis-backed per-owner limiters (২০২৬-১২-২৯ audit Cat4 P1) ----------------
+
+
+def test_build_key_limiters_redis_backed_when_redis_url(monkeypatch):
+    from gateway.rate_limit import RedisSlidingWindowLimiter
+
+    monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:6399/0")
+    cfg = parse_routing_policy(_policy(SIX_KEYS), env=SIX_ENV)
+    limiters = build_key_limiters(cfg)
+    assert set(limiters) == {"client-1", "client-2"}
+    for owner, limiter in limiters.items():
+        assert isinstance(limiter, RedisSlidingWindowLimiter)
+        assert limiter.prefix == f"supremeai:rl:owner:{owner}:"
+    assert limiters["client-1"].max_requests == 1
+
+
+def test_build_key_limiters_in_process_without_redis_url(monkeypatch):
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.delenv("SUPREMEAI_REDIS_URL", raising=False)
+    cfg = parse_routing_policy(_policy(SIX_KEYS), env=SIX_ENV)
+    limiters = build_key_limiters(cfg)
+    assert all(type(l).__name__ == "SlidingWindowLimiter" for l in limiters.values())
