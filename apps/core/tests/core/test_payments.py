@@ -3,10 +3,9 @@ from unittest.mock import patch
 
 import jwt
 import pytest
-from fastapi.testclient import TestClient
-
 from core.app import app
 from core.config import settings
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
@@ -22,7 +21,7 @@ client = TestClient(app)
 # core-unit: test_multicloud::test_cloud_distribution_endpoint — 403 instead
 # of 200, "Unauthorized admin access attempt by test-user-id"). Autouse
 # fixture + teardown keeps the override scoped to THIS file's tests only.
-from core.api.deps import get_current_user_token  # noqa: E402
+from core.api.deps import get_current_user_token
 
 
 @pytest.fixture(autouse=True)
