@@ -26,19 +26,20 @@ logger = logging.getLogger("supremeai.gateway.storage")
 import tempfile
 
 try:
-    from .user_store_security import (
+    from .storage_security import (
         _assert_production_storage_path,
         _is_production_storage_env,
     )
 except ImportError:  # pragma: no cover - flat deploy layout
     try:
-        from gateway.service.user_store_security import (
+        from gateway.service.storage_security import (
             _assert_production_storage_path,
             _is_production_storage_env,
         )
     except ImportError:
-        from user_store_security import (
+        from storage_security import (  # noqa: F401 - re-exported for preference_store
             _assert_production_storage_path,
+            _is_production_storage_env,
         )
 
 try:
