@@ -125,7 +125,7 @@ def probe_client() -> TestClient:
 
     @app.get("/db-first")
     async def db_first(
-        db=Depends(get_db_session),  # noqa: ARG001 — ক্রমই পরীক্ষার বিষয়
+        db=Depends(get_db_session),
         _admin=Depends(require_admin_token),
     ):
         return {}
@@ -133,7 +133,7 @@ def probe_client() -> TestClient:
     @app.get("/auth-first")
     async def auth_first(
         _admin=Depends(require_admin_token),
-        db=Depends(get_db_session),  # noqa: ARG001
+        db=Depends(get_db_session),
     ):
         return {}
 
