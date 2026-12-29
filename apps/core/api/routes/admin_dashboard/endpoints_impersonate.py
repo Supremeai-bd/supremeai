@@ -12,19 +12,20 @@
 
 from __future__ import annotations
 
+import sys as _sys
 import time
 import uuid
 from typing import Any
 
 import jwt
+from core.config import settings
+from core.monitoring.logging_config import logger
 from fastapi import Depends, HTTPException
 
 from api.routes.admin_auth import require_admin_token
-from core.config import settings
-from core.monitoring.logging_config import logger
 
-import sys as _sys
 from ._router import router
+
 
 def load_users():
     return _sys.modules['core.api.routes.admin_dashboard'].load_users()
