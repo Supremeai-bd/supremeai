@@ -3,7 +3,7 @@
 
 import pytest
 from core.runtime.budget_guard import BudgetExceededError, BudgetGuard
-from core.task_contract import TaskBudget, OrchestrationTaskContract
+from core.task_contract import OrchestrationTaskContract, TaskBudget
 
 
 def test_budget_guard_pre_execution_passes():
