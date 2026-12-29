@@ -363,7 +363,6 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
-      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.ops._REPO_ROOT.",
       "ops.ops._p.",
@@ -401,11 +400,11 @@
   },
   "graph": {
     "modules": 2222,
-    "edges": 5867,
+    "edges": 5869,
     "edge_kinds": {
       "dispatch": 374,
       "dynamic": 60,
-      "import": 4549,
+      "import": 4551,
       "shell": 18,
       "string": 862,
       "type_checking": 4
@@ -826,7 +825,7 @@
       "@.github/workflows/_nightly-governance.yml": 1761,
       "@.github/workflows/_nightly-hygiene.yml": 1754,
       "@.github/workflows/ops-maintenance.yml": 1752,
-      "@.github/workflows/_nightly-monitors.yml": 1728,
+      "@.github/workflows/_nightly-monitors.yml": 1729,
       "@.github/workflows/_cd-deploy.yml": 1693,
       "@.github/workflows/_ci-mirror-sync.yml": 1686,
       "@.github/workflows/brain-dataset-refresh.yml": 1682,
@@ -68729,6 +68728,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -68741,7 +68741,9 @@
         "ops.ci.brain_benchmark",
         "ops.ci.coverage_baseline",
         "ops.ci.ownership_check",
-        "ops.ci.render_registry_check"
+        "ops.ci.render_registry_check",
+        "ops.ci.secret_graph_regen",
+        "ops.ci.workflow_job_name_guard"
       ],
       "kind": "import"
     },
