@@ -305,7 +305,7 @@ class ResourceRegistry:
             result = await handler(**payload) if payload else await handler()
         except NotImplementedError as exc:
             return {"ok": False, "error": "not_implemented", "detail": str(exc)}
-        except Exception as exc:  # noqa: BLE001 — adapters must never crash the registry
+        except Exception as exc:
             return {"ok": False, "error": "adapter_error", "detail": str(exc)}
         return {"ok": True, "operation": operation, "result": result, "resource_id": resource_id}
 
