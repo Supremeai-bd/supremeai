@@ -3,9 +3,8 @@ import json
 import time
 from typing import Any
 
-from fastapi import BackgroundTasks
-
 from core.monitoring.logging_config import logger
+from fastapi import BackgroundTasks
 
 
 class CryptographicLedger:
