@@ -7532,5 +7532,37 @@
     "aliases": [],
     "required_when": "automated pg_dump backup and restore verification enabled",
     "description": "Symmetric encryption key used by ops/backup/restore_verify.py and nightly pg_dump workflows to encrypt/decrypt database backups."
+  },
+  {
+    "name": "DEVTOOLS_AUDIT_USER_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": "MCP Tower devtools.* authProfile='user' UI audits enabled",
+    "description": "Server-side read-only audit JWT injected into allowlisted Studio origins by MCP Tower devtools.* tools when authProfile='user'."
+  },
+  {
+    "name": "DEVTOOLS_AUDIT_ADMIN_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": "MCP Tower devtools.* authProfile='admin' UI audits enabled",
+    "description": "Server-side read-only audit JWT injected into allowlisted Studio origins by MCP Tower devtools.* tools when authProfile='admin'."
   }
 ]

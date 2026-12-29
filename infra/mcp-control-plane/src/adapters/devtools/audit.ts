@@ -10,12 +10,15 @@ import type { NetworkFailure, PerfSnapshot } from "./cdp.js";
  * upstream; these tools are the lab-data backend it reads from.
  */
 
+export type AuditAuthProfile = "guest" | "user" | "admin";
+
 export type AuditMeta = {
   url: string;
   chrome: string;
   waitMs: number;
   durationMs: number;
   truncated: boolean;
+  authProfile?: AuditAuthProfile;
 };
 
 export type ConsoleEntry = {
@@ -34,6 +37,49 @@ export type AuditResult =
   | { ok: false; available: false; reason: string; hint?: string };
 
 const CONSOLE_TYPES = new Set(["error", "warning"]);
+
+const AUTH_ALLOWED_HOSTS = new Set([
+  "supremeai-studio.pages.dev",
+  "localhost",
+  "127.0.0.1",
+]);
+
+/**
+ * Resolve server-side audit auth token for allowlisted SupremeAI Studio origins.
+ * Fail-closed: never injects tokens on third-party origins and never returns token values.
+ */
+export function resolveAuditAuthInjection(
+  url: string,
+  authProfile: AuditAuthProfile = "guest"
+): { ok: true; token: string | null } | { ok: false; available: false; reason: string; hint: string } {
+  if (authProfile === "guest") return { ok: true, token: null };
+  let host = "";
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return { ok: false, available: false, reason: "invalid_url", hint: "Provide a valid http(s) URL." };
+  }
+  const allowed = AUTH_ALLOWED_HOSTS.has(host) || host.endsWith(".supremeai-studio.pages.dev");
+  if (!allowed) {
+    return {
+      ok: false,
+      available: false,
+      reason: "auth_profile_origin_not_allowed",
+      hint: `Authenticated audit (${authProfile}) is restricted to allowlisted SupremeAI Studio origins.`,
+    };
+  }
+  const envKey = authProfile === "admin" ? "DEVTOOLS_AUDIT_ADMIN_TOKEN" : "DEVTOOLS_AUDIT_USER_TOKEN";
+  const token = (process.env[envKey] || "").trim();
+  if (!token) {
+    return {
+      ok: false,
+      available: false,
+      reason: "auth_profile_token_not_configured",
+      hint: `Set ${envKey} in Infisical/Tower environment to enable ${authProfile} UI audits.`,
+    };
+  }
+  return { ok: true, token };
+}
 
 /** Attach to a fresh page target and return (session, closeAll). */
 async function withPage<T>(
@@ -68,9 +114,24 @@ async function withPage<T>(
   }
 }
 
-async function navigate(session: CdpSession, sessionId: string, url: string, waitMs: number): Promise<void> {
+async function navigate(
+  session: CdpSession,
+  sessionId: string,
+  url: string,
+  waitMs: number,
+  authToken?: string | null
+): Promise<void> {
   await session.send("Page.enable", {}, sessionId);
   await session.send("Runtime.enable", {}, sessionId);
+  if (authToken) {
+    await session.send(
+      "Page.addScriptToEvaluateOnNewDocument",
+      {
+        source: `try { window.localStorage.setItem("supremeai_access_token", ${JSON.stringify(authToken)}); } catch {}`,
+      },
+      sessionId
+    );
+  }
   // Navigate, then hold the session open for waitMs so late consoles/network
   // and paint metrics land. waitNetworkIdle keeps slow SPAs from being cut
   // mid-paint: if a request fires in the last 500ms of each probe window,
@@ -85,8 +146,11 @@ export async function collectConsoleErrors(
   url: string,
   waitMs?: number,
   timeoutMs?: number,
-  chromePath?: string
+  chromePath?: string,
+  authProfile: AuditAuthProfile = "guest"
 ): Promise<AuditResult> {
+  const auth = resolveAuditAuthInjection(url, authProfile);
+  if (!auth.ok) return auth;
   const started = Date.now();
   const wait = waitMs ?? env.devtools.defaultWaitMs;
   const budget = timeoutMs ?? env.devtools.defaultTimeoutMs;
@@ -134,7 +198,7 @@ export async function collectConsoleErrors(
         });
       });
       await session.send("Log.enable", {}, sessionId);
-      await navigate(session, sessionId, url, wait);
+      await navigate(session, sessionId, url, wait, auth.token);
       return entries;
     });
     const { payload, truncated } = truncate(data, env.devtools.resultCapBytes);
@@ -156,8 +220,11 @@ export async function collectNetworkFailures(
   waitMs?: number,
   slowMs?: number,
   timeoutMs?: number,
-  chromePath?: string
+  chromePath?: string,
+  authProfile: AuditAuthProfile = "guest"
 ): Promise<AuditResult> {
+  const auth = resolveAuditAuthInjection(url, authProfile);
+  if (!auth.ok) return auth;
   const started = Date.now();
   const wait = waitMs ?? env.devtools.defaultWaitMs;
   const budget = timeoutMs ?? env.devtools.defaultTimeoutMs;
@@ -204,7 +271,7 @@ export async function collectNetworkFailures(
         finished.add(p.requestId);
       });
       await session.send("Network.enable", {}, sessionId);
-      await navigate(session, sessionId, url, wait);
+      await navigate(session, sessionId, url, wait, auth.token);
       return failures;
     });
     const { payload, truncated } = truncate(data, env.devtools.resultCapBytes);
@@ -225,15 +292,18 @@ export async function collectPerformanceTrace(
   url: string,
   waitMs?: number,
   timeoutMs?: number,
-  chromePath?: string
+  chromePath?: string,
+  authProfile: AuditAuthProfile = "guest"
 ): Promise<AuditResult> {
+  const auth = resolveAuditAuthInjection(url, authProfile);
+  if (!auth.ok) return auth;
   const started = Date.now();
   const wait = waitMs ?? env.devtools.defaultWaitMs;
   const budget = timeoutMs ?? env.devtools.defaultTimeoutMs;
   try {
     const data = await withPage(url, wait, budget, chromePath, async (session, sessionId) => {
       await session.send("Performance.enable", {}, sessionId);
-      await navigate(session, sessionId, url, wait);
+      await navigate(session, sessionId, url, wait, auth.token);
       const { metrics } = await session.send("Performance.getMetrics", {}, sessionId);
       let navEntry: Record<string, number> | null = null;
       let paintEntry: { fcp: number | null; lcp: number | null } = { fcp: null, lcp: null };

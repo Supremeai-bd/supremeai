@@ -24,6 +24,11 @@ export function registerDevtoolsTools(server: McpServer): void {
       .max(30000)
       .optional()
       .describe("Observation window after navigation (default 4000ms; longer for late-painting SPAs)"),
+    authProfile: z
+      .enum(["guest", "user", "admin"])
+      .optional()
+      .default("guest")
+      .describe("Server-side session profile for auditing guest, logged-in user, or admin views (allowlisted Studio origins only; tokens never returned)"),
   };
 
   server.tool(
@@ -34,8 +39,8 @@ export function registerDevtoolsTools(server: McpServer): void {
       timeoutMs: z.number().int().min(2000).max(120000).optional().describe("Hard budget for launch+navigate+collect (default 30000ms)"),
     },
     { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
-    async ({ url, waitMs, timeoutMs }) => {
-      const result = await collectPerformanceTrace(url, waitMs, timeoutMs);
+    async ({ url, waitMs, timeoutMs, authProfile }) => {
+      const result = await collectPerformanceTrace(url, waitMs, timeoutMs, undefined, authProfile);
       return {
         isError: !result.ok,
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
@@ -51,8 +56,8 @@ export function registerDevtoolsTools(server: McpServer): void {
       timeoutMs: z.number().int().min(2000).max(120000).optional().describe("Hard budget for launch+navigate+collect (default 30000ms)"),
     },
     { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
-    async ({ url, waitMs, timeoutMs }) => {
-      const result = await collectConsoleErrors(url, waitMs, timeoutMs);
+    async ({ url, waitMs, timeoutMs, authProfile }) => {
+      const result = await collectConsoleErrors(url, waitMs, timeoutMs, undefined, authProfile);
       return {
         isError: !result.ok,
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
@@ -69,8 +74,8 @@ export function registerDevtoolsTools(server: McpServer): void {
       timeoutMs: z.number().int().min(2000).max(120000).optional().describe("Hard budget for launch+navigate+collect (default 30000ms)"),
     },
     { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
-    async ({ url, waitMs, slowMs, timeoutMs }) => {
-      const result = await collectNetworkFailures(url, waitMs, slowMs, timeoutMs);
+    async ({ url, waitMs, slowMs, timeoutMs, authProfile }) => {
+      const result = await collectNetworkFailures(url, waitMs, slowMs, timeoutMs, undefined, authProfile);
       return {
         isError: !result.ok,
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],

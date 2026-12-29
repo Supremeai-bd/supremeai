@@ -424,8 +424,9 @@ export function registerTowerCatalogTools(server: McpServer, catalog: TowerToolC
   server.tool(
     "tower_catalog",
     `Search the tower's ENTIRE tool registry (${registryPhrase}, including ones hidden from tools/list). ` +
-      "Returns only tools the current caller is authorized to call, with name, domain, risk and a one-line summary. " +
-      "Use this to discover capability, then tower_describe for the exact contract. Never guess a tool name.",
+      "Returns only tools the current caller is authorized to call, with name, domain, risk, summary, and usage workflow. " +
+      "Workflow: 1) tower_catalog({ query }) to find a tool, 2) tower_describe({ tool }) for exact params, 3) tower_invoke({ tool, args }) to execute. " +
+      "For frontend UI audits (guest/user/admin views), call devtools_console_errors / devtools_network_failures / devtools_performance_trace with authProfile: 'guest' | 'user' | 'admin'. Never guess a tool name.",
     {
       query: z.string().optional().describe("Substring match on tool name or description"),
       domain: z.string().optional().describe("Filter by domain prefix, e.g. github, render, supabase, memory"),
