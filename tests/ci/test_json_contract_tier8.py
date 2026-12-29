@@ -4,17 +4,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import subprocess
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-
-
-def _run(script: str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, str(ROOT / "ops/ci" / script), *args],
-        cwd=str(ROOT), capture_output=True, text=True, timeout=600)
+from tests.ci.test_json_contract_tier2 import ROOT, _run
 
 
 def test_schema_contract_json():

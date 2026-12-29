@@ -122,12 +122,11 @@ def main():
         if args.json:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
     if args.self_test:
-        if args.json:
-            with contextlib.redirect_stdout(sys.stderr):
-                rc = self_test()
-            print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
-            return rc
-        return self_test()
+        ctx = contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext()
+        with ctx:
+            rc = self_test()
+        _emit({"self_test_ok": rc == 0})
+        return rc
 
     if not args.check:
         ap.print_help(file=dest)
