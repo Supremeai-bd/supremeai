@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 
@@ -12,11 +11,10 @@ core_path = str(Path(__file__).resolve().parents[2])
 if core_path not in sys.path:
     sys.path.insert(0, core_path)
 
-from fastapi.testclient import TestClient
-
 from core.api.routes.auth import create_access_token
 from core.api.routes.studio_compat import _format_studio_user
 from core.app_builder import create_app
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture(scope="module")
