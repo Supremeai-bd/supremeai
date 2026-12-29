@@ -9,6 +9,7 @@ Enforces:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -61,25 +62,33 @@ def check_empty_excepts() -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Silent failure policy guard")
     parser.add_argument("--check", action="store_true", help="Perform check")
-    parser.parse_args()
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
+    args = parser.parse_args()
+    dest = sys.stderr if args.json else sys.stdout
+    def _emit(payload: dict) -> None:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
 
     wf_errors = check_workflows()
     if wf_errors:
-        print("[FAIL] silent_failure_guard: Found suppressed CI failures with '|| true':")
+        print("[FAIL] silent_failure_guard: Found suppressed CI failures with '|| true':", file=dest)
         for err in wf_errors:
-            print(f"  - {err}")
+            print(f"  - {err}", file=dest)
+        _emit({"ok": False, "stage": "workflows", "errors": wf_errors})
         return 1
 
     # বাংলা: আগে এই চেকটি মৃত ছিল (main() কল করত না) — ফলে `except Exception: pass`
     # থাকলেও guard PASS দিত। এখন কল করা হয়, তাই core/ gateway/-এ নীরব পাস আটকায়।
     except_errors = check_empty_excepts()
     if except_errors:
-        print("[FAIL] silent_failure_guard: Found bare 'except Exception: pass' (silent):")
+        print("[FAIL] silent_failure_guard: Found bare 'except Exception: pass' (silent):", file=dest)
         for err in except_errors:
-            print(f"  - {err}")
+            print(f"  - {err}", file=dest)
+        _emit({"ok": False, "stage": "empty_excepts", "errors": except_errors})
         return 1
 
-    print("[PASS] silent_failure_guard: PASS")
+    print("[PASS] silent_failure_guard: PASS", file=dest)
+    _emit({"ok": True, "errors": []})
     return 0
 
 
