@@ -18,9 +18,8 @@ class TestMissingRequiredFields:
 
     def test_empty_body_on_post_returns_422(self):
         # বাংলা: POST with empty body → 422 Unprocessable Entity (not 500)
-        from fastapi.testclient import TestClient
-
         from core.app_builder import create_app
+        from fastapi.testclient import TestClient
 
         app = create_app()
         client = TestClient(app, raise_server_exceptions=False)
@@ -50,9 +49,8 @@ class TestMissingRequiredFields:
             )
 
     def test_missing_content_type_on_post(self):
-        from fastapi.testclient import TestClient
-
         from core.app_builder import create_app
+        from fastapi.testclient import TestClient
 
         app = create_app()
         client = TestClient(app, raise_server_exceptions=False)
@@ -77,10 +75,9 @@ class TestMalformedAuthHeaders:
     """#3270: malformed Authorization headers → 401/403 (not 500)।"""
 
     def test_malformed_bearer_token(self, monkeypatch):
-        from fastapi.testclient import TestClient
-
         from core.app_builder import create_app
         from core.config import settings
+        from fastapi.testclient import TestClient
 
         # বাংলা মন্তব্য (prod-audit P1-8): test-env-এ ALLOW_TEST_AUTH_BYPASS=true থাকায়
         # invalid token-ও bypass-admin হয়ে যায় (middleware + dep দুই স্তরেই) — সেটাই
@@ -118,9 +115,8 @@ class TestMalformedAuthHeaders:
             )
 
     def test_non_bearer_auth_scheme(self):
-        from fastapi.testclient import TestClient
-
         from core.app_builder import create_app
+        from fastapi.testclient import TestClient
 
         app = create_app()
         client = TestClient(app, raise_server_exceptions=False)
@@ -139,9 +135,8 @@ class TestMalformedAuthHeaders:
             )
 
     def test_empty_authorization_header(self):
-        from fastapi.testclient import TestClient
-
         from core.app_builder import create_app
+        from fastapi.testclient import TestClient
 
         app = create_app()
         client = TestClient(app, raise_server_exceptions=False)
