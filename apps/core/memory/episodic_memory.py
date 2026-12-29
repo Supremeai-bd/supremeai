@@ -91,7 +91,7 @@ class EpisodicMemory:
         if kwargs.get("_persist", True):
             try:
                 episode["doc_id"] = self._persist_episode(episode)
-            except Exception as err:  # noqa: BLE001 — persistence must never break the write contract
+            except Exception as err:
                 logger.warning(
                     "EpisodicMemory: vector persistence skipped (%s); episode kept in session memory only",
                     type(err).__name__,
@@ -139,7 +139,7 @@ class EpisodicMemory:
         """Cross-process recall: map vector-store docs back to episode dicts."""
         try:
             results = self.vector_store.query(query_text=query, n_results=max(limit * 3, 20))
-        except Exception as err:  # noqa: BLE001 — recall degradation, never a crash
+        except Exception as err:
             logger.warning(
                 "EpisodicMemory: persisted recall unavailable (%s); serving session memory only",
                 type(err).__name__,
