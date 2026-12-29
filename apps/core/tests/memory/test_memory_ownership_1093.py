@@ -18,15 +18,13 @@ import sys
 import types
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 import pytest
-
+from core.knowledge.unified_memory import UnifiedMemoryInterface
 from core.memory import ssot_adapter as ssa
 from core.memory.context_tiers import TierLevel
 from core.memory.long_term_memory import MemoryManager as LTMemoryManager
 from core.memory_manager import FreeTierMemoryManager, get_memory_manager
-from core.knowledge.unified_memory import UnifiedMemoryInterface
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
