@@ -5,12 +5,11 @@ from __future__ import annotations
 import asyncio
 
 import jwt
-from fastapi import Depends, HTTPException, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-
 from core.config import settings
 from core.monitoring.logging_config import logger
 from core.security import JWT_AUDIENCE, JWT_ISSUER
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 # বাংলা মন্তব্য (JWT-COOKIE-MIGRATION): auto_error=False করা হলো যাতে
 # Authorization header না থাকলে exception না ছুঁড়ে httpOnly cookie
