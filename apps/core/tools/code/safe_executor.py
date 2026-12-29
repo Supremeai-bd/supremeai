@@ -195,7 +195,7 @@ def run_restricted(
             globals_ = {"__builtins__": SAFE_BUILTINS}
 
         # Execute the sandboxed code.
-        exec(byte_code, globals_, locals_)
+        exec(byte_code, globals_, locals_)  # nosemgrep: semgrep.supremeai-no-raw-eval -- Sandboxed bytecode with strict AST whitelist & builtins filter
         return True, locals_
 
     except (ValueError, SyntaxError, NameError, TypeError) as e:
