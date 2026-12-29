@@ -9,9 +9,9 @@ from __future__ import annotations
 import re
 
 from core.services.preview.typescript_scan import (  # noqa: F401 — re-export
+    _GENERIC_TYPE_DECL,
     _IDENT,
     _TS_MODIFIERS,
-    _GENERIC_TYPE_DECL,
     _VAR_DECL_RE,
     _find_brace_end,
     _looks_like_param_list,
