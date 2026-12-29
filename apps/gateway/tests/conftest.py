@@ -31,7 +31,7 @@ try:
     from core.api import _install_twin_finder
 
     _install_twin_finder()
-except Exception:  # noqa: BLE001 - conftest must never break collection
+except Exception:
     pass
 
 
