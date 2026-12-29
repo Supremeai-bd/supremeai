@@ -13,13 +13,12 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from fastapi import HTTPException
-
 from core.models.pending_tasks import (
     TaskType,
     create_pending_task,
     get_task,
 )
+from fastapi import HTTPException
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 
