@@ -19,10 +19,8 @@ from typing import Any
 # pending/planning/executing/... are the canonical members.
 # Both this module and core/circles/contracts.py declared RiskLevel with
 # byte-identical values — a straight duplicate, not a divergence. Now one.
-from core.contracts.canonical import (
-    RiskLevel,
-    TaskStatus,
-)
+from core.contracts.canonical import RiskLevel  # noqa: I001
+from core.contracts.canonical import TaskStatus  # noqa: I001
 
 
 class VerificationPolicy(StrEnum):
