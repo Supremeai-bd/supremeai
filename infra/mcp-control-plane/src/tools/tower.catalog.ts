@@ -40,6 +40,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { TOOL_TOMBSTONES } from "../registry/tool_tombstones.js";
 import { RequestContextStore } from "../policy/auth.context.js";
 import { toolAccessError, toolAccessErrorAsync } from "../policy/mcp-access.js";
 import { toolListAccessError } from "../policy/tool-visibility.js";
@@ -177,7 +178,9 @@ export class TowerToolCatalog {
 
   /** Tools the CURRENT caller may both see and call (static gate). */
   private visible(): CatalogEntry[] {
-    return [...this.entries.values()].filter((entry) => toolListAccessError(entry.name) === null);
+    return [...this.entries.values()].filter(
+      (entry) => !/\s/.test(entry.name) && toolListAccessError(entry.name) === null,
+    );
   }
 
   /** Async visible() enforcing dynamic tool_access_policy via single per-request read (B1 + D1). */
@@ -383,6 +386,14 @@ export class TowerToolCatalog {
   }
 
   private unknownToolMessage(name: string): string {
+    const tombstone = TOOL_TOMBSTONES[name];
+    if (tombstone) {
+      return (
+        `RETIRED tool '${name}' (deprecated since ${tombstone.deprecatedSince}; NOT deploy drift) — ` +
+        `use canonical successor '${tombstone.canonicalName}' instead.` +
+        (tombstone.reason ? ` Reason: ${tombstone.reason}` : "")
+      );
+    }
     const names = this.visible().map((entry) => entry.name);
     const closest = names
       .map((candidate) => ({ candidate, distance: levenshtein(name, candidate) }))
