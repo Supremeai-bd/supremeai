@@ -1,8 +1,7 @@
 import uuid
 
-from sqlalchemy.orm import DeclarativeBase
-
 from core.models.evolution import Base, CodeProposal, SkillFitness
+from sqlalchemy.orm import DeclarativeBase
 
 
 def test_skill_fitness_defaults():
