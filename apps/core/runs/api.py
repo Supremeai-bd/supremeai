@@ -21,11 +21,6 @@ import time
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import StreamingResponse
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from core.api.dependencies import get_current_user_token
 from core.database.session import get_db_session
 from core.monitoring.logging_config import logger
@@ -46,6 +41,10 @@ from core.runs.schemas import (
 )
 from core.runs.service import RunNotFound, RunService
 from core.runs.state_machine import TERMINAL_STATES, IllegalTransition
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1/runs", tags=["runs"])
 
@@ -313,7 +312,7 @@ async def execute_run(
         )
     try:
         runner = _default_runner()
-    except Exception as exc:  # noqa: BLE001 - runner unavailable is honest 503
+    except Exception as exc:
         logger.error("[RunsAPI] graph runner unavailable: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
