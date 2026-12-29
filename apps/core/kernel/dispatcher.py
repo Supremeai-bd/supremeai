@@ -76,7 +76,7 @@ class SupremeKernel:
                     f"elapsed_ms={elapsed_ms:.1f} error={error_code or 'none'}"
                 ),
             )
-        except Exception as exc:  # noqa: BLE001 — audit must never break dispatch
+        except Exception as exc:
             logger.warning(
                 f"[SupremeKernel] audit journaling failed for {request.request_id}: {exc}"
             )
@@ -135,7 +135,7 @@ class SupremeKernel:
                 f"({result.error.code if result.error else 'unavailable'}); "
                 "falling back to legacy registry"
             )
-        except Exception as exc:  # noqa: BLE001 — federation must never hard-fail the kernel
+        except Exception as exc:
             logger.warning(
                 f"[SupremeKernel] Federation routing error, using legacy registry: {exc}"
             )
