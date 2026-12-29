@@ -18,7 +18,7 @@ FEATURE_FLAG = "SUPREMEAI_SKILL_CATALOG_ENABLED"
 def _feature_enabled() -> bool:
     return _os.environ.get(FEATURE_FLAG, "").lower() in ("1", "true", "yes")
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 def _one_line(text: str, limit: int = 140) -> str:
