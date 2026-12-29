@@ -338,7 +338,13 @@ async def search_memories(
     try:
         from services.memory_service import memory_service
 
-        results = memory_service.query_context(
+        # বাংলা মন্তব্য (অডিট 2026-12-30): query_context-এর ভেতরে sentence-transformers
+        # encode + সিঙ্ক httpx কল (15s timeout) — async route-এ সরাসরি ডাকলে event loop
+        # ব্লক হয় (সব concurrent request আটকে)। sibling (long_term_memory,
+        # auto_rag_injector) যেমন asyncio.to_thread ব্যবহার করে, এখানেও তাই —
+        # একই ফাংশন, একই ফল, শুধু loop-এর বাইরে।
+        results = await asyncio.to_thread(
+            memory_service.query_context,
             prompt=payload.query,
             top_k=payload.limit,
             user_id=user_id,
