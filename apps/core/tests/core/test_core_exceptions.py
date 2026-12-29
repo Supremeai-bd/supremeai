@@ -2,7 +2,6 @@
 """Tests for the core SupremeAI exception hierarchy."""
 
 import pytest
-
 from core.exceptions import (
     AuthenticationError,
     AuthorizationError,
