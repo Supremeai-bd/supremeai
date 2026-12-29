@@ -363,6 +363,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.ops._REPO_ROOT.",
       "ops.ops._p.",
@@ -400,9 +401,9 @@
   },
   "graph": {
     "modules": 2227,
-    "edges": 5903,
+    "edges": 5904,
     "edge_kinds": {
-      "dispatch": 386,
+      "dispatch": 387,
       "dynamic": 60,
       "import": 4558,
       "shell": 18,
@@ -472,9 +473,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2214,
-    "unreachable": 13,
-    "reachable_pct": 99.4
+    "reachable": 2215,
+    "unreachable": 12,
+    "reachable_pct": 99.5
   },
   "cycles": {
     "count": 15,
@@ -793,11 +794,11 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2214,
+    "reachable_total": 2215,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1891,
+      "import": 1892,
       "opaque_subtree": 318
     },
     "by_entrypoint_deployment": {
@@ -808,7 +809,7 @@
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2087,
+      "@docs/runbooks/manual_tools.yml": 2088,
       "@.github/constitution/rules.yml": 2038,
       "@.github/workflows/ci-pr.yml": 2037,
       "@.github/workflows/_nightly-audits.yml": 2032,
@@ -840,9 +841,9 @@
     }
   },
   "unreachable_summary": {
-    "total": 13,
+    "total": 12,
     "by_category": {
-      "intentional_isolated": 13
+      "intentional_isolated": 12
     },
     "frozen_in_baseline": 12,
     "actionable_orphans": 0
@@ -856,7 +857,6 @@
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
     "ops.ci.apply_cross_repo_patch",
-    "ops.ci.dev_verify",
     "ops.ops.auto_doctor",
     "ops.orchestrator",
     "ops.orchestrator.auto_budget_guardian",
@@ -902,11 +902,6 @@
       "category": "intentional_isolated",
       "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
       "frozen_in_baseline": true
-    },
-    "ops.ci.dev_verify": {
-      "category": "intentional_isolated",
-      "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
-      "frozen_in_baseline": false
     },
     "ops.ops.auto_doctor": {
       "category": "intentional_isolated",
@@ -70734,6 +70729,15 @@
         "ops.ci.detect_cross_repo_duplicates",
         "ops.ci.mirror_registry_guard",
         "ops.ci.run_all_guards"
+      ],
+      "kind": "import"
+    },
+    "ops.ci.dev_verify": {
+      "entrypoints": [
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "via": [
+        "@docs/runbooks/manual_tools.yml"
       ],
       "kind": "import"
     },
