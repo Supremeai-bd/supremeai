@@ -264,6 +264,7 @@ class Settings(BaseSettings, SettingsFieldsMixin, SettingsValidationMixin):
                     if not loopback:
                         continue
             except ValueError:
+                logger.warning("skipping malformed CORS origin %r", origin)
                 continue
             if origin.rstrip("/") not in allowed:
                 allowed.append(origin.rstrip("/"))
