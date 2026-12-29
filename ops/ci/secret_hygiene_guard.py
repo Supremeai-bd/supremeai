@@ -117,7 +117,7 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = ap.parse_args()
-    out_stream = sys.stderr if args.json else sys.stdout
+    dest = sys.stderr if args.json else sys.stdout
     if args.self_test:
         ctx = contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext()
         with ctx:
@@ -127,7 +127,7 @@ def main():
         return rc
 
     if not args.check:
-        ap.print_help(file=out_stream)
+        ap.print_help(file=dest)
         if args.json:
             print(json.dumps({"mode": "help", "hint": "run with --check for the report"}, ensure_ascii=False))
         return 0
@@ -156,9 +156,10 @@ def main():
     if undocumented:
         print("   ", ", ".join(undocumented[:20]), "..." if len(undocumented) > 20 else "", file=dest)
 
-    _emit({"ok": not (args.strict and total > 0), "strict": args.strict,
-           "test_secret_isolation": f1, "single_file_secrets": single,
-           "vite_keys": vite_keys, "undocumented": undocumented, "total": total})
+    if args.json:
+        print(json.dumps({"ok": not (args.strict and total > 0), "strict": args.strict,
+               "test_secret_isolation": f1, "single_file_secrets": single,
+               "vite_keys": vite_keys, "undocumented": undocumented, "total": total}, ensure_ascii=False, indent=2))
     if args.strict and total > 0:
         print(f"FAIL (strict): {total} finding(s)", file=dest)
         return 1
