@@ -18,7 +18,7 @@ import io
 import zipfile
 
 import pytest
-from core.api.routes.chat_upload import ALLOWED_MIME_TYPES, _safe_user_dir, _validate_image_header
+from core.api.routes.chat_upload import ALLOWED_MIME_TYPES, _validate_image_header
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
@@ -223,9 +223,8 @@ class TestSafeUserDirContainment:
     )
     def test_traversal_sub_rejected_fail_closed(self, tmp_path, monkeypatch, evil_sub):
         """Traversal-প্রবণ sub → 400 — কখনো নীরবে পাস নয় (fail-loud মতবাদ)।"""
-        from fastapi import HTTPException
-
         import core.api.routes.chat_upload as mod
+        from fastapi import HTTPException
 
         monkeypatch.setattr(mod, "UPLOAD_DIR", str(tmp_path))
         with pytest.raises(HTTPException) as exc:
@@ -234,9 +233,8 @@ class TestSafeUserDirContainment:
 
     @pytest.mark.parametrize("bad_sub", [None, "", 12345, "      "])
     def test_invalid_sub_types_rejected(self, tmp_path, monkeypatch, bad_sub):
-        from fastapi import HTTPException
-
         import core.api.routes.chat_upload as mod
+        from fastapi import HTTPException
 
         monkeypatch.setattr(mod, "UPLOAD_DIR", str(tmp_path))
         with pytest.raises((HTTPException, TypeError)):
