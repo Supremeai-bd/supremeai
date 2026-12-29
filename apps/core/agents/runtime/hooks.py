@@ -26,7 +26,6 @@ def _feature_enabled() -> bool:
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 class HookBlock(Exception):
