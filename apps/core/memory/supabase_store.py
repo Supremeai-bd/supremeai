@@ -319,7 +319,7 @@ class SupabaseStore(SQLiteMemoryStore):
                     from core.memory.ssot_adapter import dual_write_learned_fact
 
                     dual_write_learned_fact(fact, content_text=content_text)
-                except Exception as ssot_exc:  # noqa: BLE001
+                except Exception as ssot_exc:
                     from core.monitoring.logging_config import logger as _lg
 
                     _lg.warning(f"SSOT dual-write skipped for {fact_id}: {ssot_exc}")
