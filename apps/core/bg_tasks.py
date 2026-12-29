@@ -25,7 +25,7 @@ def _report_failure(task: asyncio.Task[Any]) -> None:
     if exc is None:
         return
     # lazy import: callback-সময় import করলে circular-import এড়ানো যায়।
-    from core.monitoring.logging_config import logger  # noqa: PLC0415
+    from core.monitoring.logging_config import logger
 
     logger.error(f"[bg_tasks] background task failed: {exc!r}", exc_info=exc)
 
