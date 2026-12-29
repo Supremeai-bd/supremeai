@@ -5,6 +5,9 @@ import time
 from typing import Literal
 from urllib.parse import urlencode
 
+from core.config import settings
+from core.monitoring.logging_config import logger
+from core.security.security_vault import encrypt_token
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
@@ -12,9 +15,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dependencies import get_current_user_token
-from core.config import settings
-from core.monitoring.logging_config import logger
-from core.security.security_vault import encrypt_token
 from database.session import get_db_session
 from models.integration import Integration
 
@@ -225,12 +225,12 @@ async def github_callback(
 # 1-Line Connect (old plan, Feature 1): URL → auto-detected integration
 # বাংলা: MCP/AI Provider/Webhook — একটি URL দিলেই auto-detect হয়ে যায়।
 # ═══════════════════════════════════════════════════════════════════════════
-from typing import Any  # noqa: E402  (endpoint-local import block bottom)
-
-from pydantic import BaseModel, Field  # noqa: E402
+from typing import Any
 
 from core.http_client import get_shared_async_client
-from services.integration_discovery import IntegrationDiscoveryService  # noqa: E402
+from pydantic import BaseModel, Field
+
+from services.integration_discovery import IntegrationDiscoveryService
 
 
 class DiscoverRequest(BaseModel):
