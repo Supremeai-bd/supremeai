@@ -8,13 +8,13 @@ import uuid
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from core.knowledge.facade import ask_legacy
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from adaptive_engine.learning_loop import EvolutionSignal, get_learning_loop
 from api.dependencies import get_current_user_token
-from core.knowledge.facade import ask_legacy
-from core.monitoring.logging_config import logger
 from services.knowledge_qa import KnowledgeQAService
 
 router = APIRouter()
