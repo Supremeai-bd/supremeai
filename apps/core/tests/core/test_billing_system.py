@@ -11,11 +11,10 @@ os.environ["STRIPE_WEBHOOK_SECRET"] = "whsec_test"
 from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
-from fastapi.testclient import TestClient
-
 from core.app import app
 from core.database.session import get_db_session
 from core.models.wallet import UserWallet
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
