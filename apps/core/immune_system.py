@@ -3,7 +3,12 @@
 Canonical domain module: core.security.ast_security_scanner
 """
 
-from core.security.ast_security_scanner import ASTSecurityScanner, ASTSecurityScannerEngine, ImmuneSystemScanner, SecuritySandboxError
+from core.security.ast_security_scanner import (
+    ASTSecurityScanner,
+    ASTSecurityScannerEngine,
+    ImmuneSystemScanner,
+    SecuritySandboxError,
+)
 
 __all__ = [
     "SecuritySandboxError",
