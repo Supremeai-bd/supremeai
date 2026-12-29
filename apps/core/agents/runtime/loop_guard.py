@@ -24,7 +24,6 @@ import json
 from collections import Counter, deque
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from typing import Optional
 
 
 class ToolTimeoutError(TimeoutError):
