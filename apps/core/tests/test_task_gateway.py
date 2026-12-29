@@ -1,7 +1,6 @@
 import pytest
-from httpx import ASGITransport, AsyncClient
-
 from core.app import app
+from httpx import ASGITransport, AsyncClient
 
 
 @pytest.mark.asyncio
@@ -15,8 +14,9 @@ async def test_task_gateway_lifecycle():
     # endpoint owns (checkfirst). NOTE: Base.metadata.create_all() is NOT
     # usable here — the app imports only a subset of models, and a partial
     # metadata raises NoReferencedTableError (execution_logs → agent_sessions).
-    import models.task_record  # noqa: F401  (model registration side-effect)
     from core.database import session as db_session
+
+    import models.task_record  # noqa: F401  (model registration side-effect)
 
     db_session.init_engine()
     engine = db_session._engine_instance
@@ -66,9 +66,8 @@ async def test_task_gateway_lifecycle():
         # test-auth bypass yields a fixed tenant). So cross-tenant isolation is
         # asserted against the endpoint's ownership contract directly: looking
         # the task up under a foreign tenant must raise 404.
-        from fastapi import HTTPException as _HTTPException
-
         from core.api.routes.task_gateway import _owned_record
+        from fastapi import HTTPException as _HTTPException
 
         with pytest.raises(_HTTPException) as excinfo:
             await _owned_record(task_id, "tenant_other")
