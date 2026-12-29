@@ -7,9 +7,8 @@ from __future__ import annotations
 
 import sys as _sys
 
-from fastapi import APIRouter, Depends
-
 from core.api.routes.admin_auth import admin_rate_limit, require_admin_token
+from fastapi import APIRouter, Depends
 
 _sys.modules.setdefault("api.routes.admin_dashboard._router", _sys.modules[__name__])
 _sys.modules.setdefault("core.api.routes.admin_dashboard._router", _sys.modules[__name__])
