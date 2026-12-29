@@ -36,10 +36,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from gateway.middleware.http_header_middleware import HttpHeaderMiddleware
 from starlette.datastructures import MutableHeaders
 from starlette.types import Message
-
-from gateway.middleware.http_header_middleware import HttpHeaderMiddleware
 
 # #1728 proposal step 1: the four baseline headers + the two optional hardeners.
 # Post-flip (#1728 AC3, 2026-12-27): CSP is ENFORCED via
