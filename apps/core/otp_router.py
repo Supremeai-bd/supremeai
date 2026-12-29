@@ -16,7 +16,6 @@ import os
 import re
 
 import httpx
-
 from core.cache.redis_manager import redis_manager
 from core.config import settings
 from core.monitoring.logging_config import logger
