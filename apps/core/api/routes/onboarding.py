@@ -11,15 +11,14 @@ import pathlib
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
-
 # বাংলা (রিভিউ-ফিক্স): get_current_user_token AuthMiddleware-সেট request.state.user
 # পড়ে; resolve_target_user দিয়ে object-level authorization — identity সবসময়
 # JWT থেকে, পাথ/বডি থেকে নয় (IDOR ফিক্স: reset/status/complete)।
 from core.api.dependencies import get_current_user_token, resolve_target_user
 from core.http_client import get_shared_async_client
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 
