@@ -168,7 +168,7 @@ def trivial_reply(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                 "trivial": True,
             },
         }
-    except Exception:  # noqa: BLE001 - never break the chat path
+    except Exception:
         return None
 
 
