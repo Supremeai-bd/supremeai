@@ -5,7 +5,6 @@ import tempfile
 from unittest.mock import MagicMock
 
 import pytest
-
 from core.self_evolution.evolution_engine import EvolutionEngine
 
 # বাংলা মন্তব্য (#1580): engine `core.database.supabase_client.db` lazy-import করে — সেটিই patch (আগে dual-copy)।
