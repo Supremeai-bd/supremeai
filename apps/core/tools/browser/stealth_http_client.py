@@ -2,9 +2,9 @@ import random
 from typing import Any
 
 import httpx
-
 from core.monitoring.logging_config import logger
 from core.resilience.retry_handler import retry_handler
+
 from tools.security_tools.proxy_manager import ProxyManager
 
 # List of typical browser User-Agents for stealth scraping emulation
