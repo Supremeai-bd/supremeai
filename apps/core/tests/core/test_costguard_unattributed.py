@@ -11,13 +11,12 @@ Contract being locked:
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastapi import HTTPException
-
 from core.cost_guard import CostGuard
 from core.llm.llm_gateway.completion import (
     UNATTRIBUTED_TENANT,
     enforce_preflight_budget,
 )
+from fastapi import HTTPException
 
 # বাংলা মন্তব্য: টেস্টে প্রতিটি কেসে Redis mock বসানো হয় — বাস্তব Redis লাগে না।
 
