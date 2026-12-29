@@ -2,11 +2,10 @@
 
 import asyncio
 
-from fastapi import WebSocket
-from fastapi.websockets import WebSocketDisconnect
-
 from core.monitoring.logging_config import logger
 from core.utils.time_utils import utc_now
+from fastapi import WebSocket
+from fastapi.websockets import WebSocketDisconnect
 
 from ._router import router
 from .endpoints_health import get_health_map
