@@ -13,8 +13,8 @@ from unittest.mock import AsyncMock
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import pytest  # noqa: E402
-from core.tools import agent_tools  # noqa: E402
+import pytest
+from core.tools import agent_tools
 
 
 class _FakeDockerSandbox:
@@ -188,7 +188,7 @@ async def test_service_dispatch_exception_reports_accurate_failure(monkeypatch):
         async def health_check(self) -> bool:
             return True
 
-        async def execute(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        async def execute(self, *args, **kwargs):
             raise RuntimeError("connection reset by peer")
 
     monkeypatch.setattr(
