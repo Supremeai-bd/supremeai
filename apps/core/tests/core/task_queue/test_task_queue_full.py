@@ -18,7 +18,6 @@ import sys
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
 from core.config import settings
 from core.task_queue import task_queue as tq_module
 from core.task_queue.task_queue import RedisTaskQueue, redis_configured
