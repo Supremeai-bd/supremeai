@@ -48,20 +48,37 @@ def load_rows(path: str) -> list[dict[str, Any]]:
     return rows
 
 
+def model_constituents(row: dict[str, Any]) -> list[str]:
+    """Panel row-এর teacher তালিকা: ``model`` comma-joined হলে constituent-গুলো।"""
+    return [s.strip() for s in str(row.get("model") or "").split(",") if s.strip()]
+
+
+def has_degenerate_constituent(row: dict[str, Any], degenerate: set[str]) -> bool:
+    return any(c in degenerate for c in model_constituents(row))
+
+
 def filter_degenerate_teachers(rows: list[dict[str, Any]], min_rows: int = 5) -> tuple[list[dict[str, Any]], list[str]]:
     """যে teacher model ≥min_rows-এ শুধু ১টি লেবেল (যেমন 100% REVIEW) দেয়, তা বাদ।
 
     বাংলা (v6): cohere/command-r-08-2024 ৪২/৪২ সারিই REVIEW দিয়েছে (0 MERGE/CHANGES) —
     কোনো discriminative signal নেই। হার্ডকোড মডেল-নাম নয়, জিরো-এনট্রপি teacher
     স্বয়ংক্রিয়ভাবে চিহ্নিত করে বাদ দেওয়া হয় এবং report-এ স্বচ্ছভাবে দেখানো হয়।
+
+    বাংলা (v11, run#8 lesson): detection শুধু single-teacher (pure) row দিয়ে —
+    panel row-এ constituent হিসেবে উপস্থিতি গণনা করলে gemini-ও ভুলভাবে degenerate
+    হয়ে যেত। Exclusion constituent-aware: সব constituent degenerate হলে row বাদ;
+    mixed panel row (যেমন "cohere/…, gemini/…") filter-এ থাকে (eval honesty-র
+    জন্য), কিন্তু train থেকে আলাদাভাবে বাদ যায় (unattributable label —
+    main()-এ degenerate_panel_train_excluded)।
     """
     by_model: dict[str, set[str]] = {}
     counts: dict[str, int] = {}
     for r in rows:
-        m = str(r.get("model") or "").strip()
+        consts = model_constituents(r)
         lbl = str(r.get("label") or "").upper()
-        if not m or not lbl:
+        if len(consts) != 1 or not lbl:
             continue
+        m = consts[0]
         counts[m] = counts.get(m, 0) + 1
         by_model.setdefault(m, set()).add(lbl)
     degenerate = sorted(m for m, lbls in by_model.items()
@@ -69,7 +86,9 @@ def filter_degenerate_teachers(rows: list[dict[str, Any]], min_rows: int = 5) ->
     if not degenerate:
         return rows, []
     deg_set = set(degenerate)
-    return [r for r in rows if str(r.get("model") or "").strip() not in deg_set], degenerate
+    return [r for r in rows
+            if not (model_constituents(r)
+                    and all(c in deg_set for c in model_constituents(r)))], degenerate
 
 
 def split_rows(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -381,10 +400,19 @@ def main(argv: list[str] | None = None) -> int:
     rows = load_rows(args.dataset)
     filtered_rows, degenerate_teachers = filter_degenerate_teachers(rows)
     degenerate_excluded = len(rows) - len(filtered_rows)
+    deg_set = set(degenerate_teachers)
     train_rows, eval_rows = split_rows(filtered_rows)
     # বাংলা: brain_skip row-এর label brain-এর নিজের prediction — teacher নয়,
     # প্রশিক্ষণ/eval দুটো থেকেই বাদ (self-labeling poisoning রোধ)।
-    usable = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")]
+    # বাংলা (v11): degenerate constituent-সহ mixed panel row train থেকে বাদ —
+    # panel label কোন teacher-এর তা unattributable (run#8: #2940 train REVIEW);
+    # eval-এ row থাকে (সৎ measurement; teacher string detail-তে দৃশ্যমান)।
+    panel_train_excluded = sum(
+        1 for r in train_rows
+        if r.get("features") and r.get("label") and not r.get("brain_skip")
+        and has_degenerate_constituent(r, deg_set))
+    usable = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")
+              and not has_degenerate_constituent(r, deg_set)]
     synth_rows = synthetic_rows(args.augment_per_class) if args.augment_per_class > 0 else []
     usable = usable + synth_rows
     skipped_self_labeled = sum(1 for r in filtered_rows if r.get("brain_skip"))
@@ -396,6 +424,7 @@ def main(argv: list[str] | None = None) -> int:
               "brain_skip_rows_excluded": skipped_self_labeled,
               "degenerate_teachers_excluded": degenerate_teachers,
               "degenerate_rows_excluded": degenerate_excluded,
+              "degenerate_panel_train_excluded": panel_train_excluded,
               "metrics": metrics, **gate_report(metrics)}
     with open(args.model_out, "w", encoding="utf-8") as fh:
         json.dump(model, fh, ensure_ascii=False, indent=1)

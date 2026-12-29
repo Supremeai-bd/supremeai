@@ -193,6 +193,50 @@ def test_filter_degenerate_teachers():
     assert len(kept) == 3 and all(r["model"] == "gemini-real" for r in kept)
 
 
+def test_filter_degenerate_panel_constituents():
+    # বাংলা (v11/run#8): mixed panel row ("cohere-const, gemini-real") exact-match
+    # filter এড়িয়ে যেত — এখন constituent-aware: mixed row filter-এ থাকে (eval
+    # honesty), all-degenerate panel বাদ; detection pure-row-ভিত্তিকই থাকে।
+    rows = (
+        [{"label": "REVIEW", "model": "cohere-const"} for _ in range(6)]
+        + [{"label": "MERGE", "model": "gemini-real"} for _ in range(3)]
+        + [{"label": "REVIEW", "model": "gemini-real"} for _ in range(3)]
+        + [{"label": "REVIEW", "model": "cohere-const, gemini-real"}]
+        + [{"label": "REVIEW", "model": "cohere-const, cohere-const"}]
+    )
+    kept, dropped = trainer.filter_degenerate_teachers(rows)
+    assert dropped == ["cohere-const"]
+    kept_models = [r["model"] for r in kept]
+    assert "cohere-const, gemini-real" in kept_models  # mixed: eval-এ থাকে
+    assert "cohere-const, cohere-const" not in kept_models  # all-degenerate: বাদ
+    assert "cohere-const" not in kept_models
+    mixed = next(r for r in kept if r["model"] == "cohere-const, gemini-real")
+    assert trainer.has_degenerate_constituent(mixed, {"cohere-const"}) is True
+    assert trainer.has_degenerate_constituent({"model": "gemini-real"}, {"cohere-const"}) is False
+
+
+def test_trainer_excludes_mixed_panel_rows_from_train(tmp_path):
+    """Mixed panel row (degenerate constituent) train থেকে বাদ, eval-এ নয় (v11)।"""
+    rows = _synthetic()
+    feats = dict(rows[0]["features"])
+    for i in range(6):  # pure degenerate cohort — filter বাদ দেবে
+        r = _row("REVIEW", dict(feats), "train", 910 + i)
+        r["model"] = "cohere-const"
+        rows.append(r)
+    mixed = _row("REVIEW", dict(feats), "train", 920)  # run#8 #2940 আকৃতির
+    mixed["model"] = "cohere-const, gemini-real"
+    rows.append(mixed)
+    ds = tmp_path / "ds.jsonl"
+    ds.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    mo, ro = tmp_path / "m.json", tmp_path / "r.json"
+    trainer.main(["--dataset", str(ds), "--model-out", str(mo), "--report-out", str(ro)])
+    report = json.loads(ro.read_text(encoding="utf-8"))
+    assert report["degenerate_teachers_excluded"] == ["cohere-const"]
+    assert report["degenerate_rows_excluded"] == 6
+    assert report["degenerate_panel_train_excluded"] == 1
+    assert report["train_rows"] == 24  # _synthetic train rows only (poison বাদ)
+
+
 def test_synthetic_rows_deterministic_and_train_only():
     a = trainer.synthetic_rows(5)
     b = trainer.synthetic_rows(5)
