@@ -41,18 +41,17 @@ Setup:
 # (its module-level `from __future__ import annotations`,
 # `from fastapi import APIRouter, Request, Response`, stdlib/typing imports
 # and core settings/logger were importable attrs).
-from __future__ import annotations  # noqa: F401
+from __future__ import annotations
 
-import asyncio  # noqa: F401
-import contextlib  # noqa: F401
-import os  # noqa: F401
-from typing import Any, ClassVar  # noqa: F401
+import asyncio
+import contextlib
+import os
+from typing import Any, ClassVar
 
-import httpx  # noqa: F401
-from fastapi import APIRouter, Request, Response  # noqa: F401
-
-from core.config import settings  # noqa: F401
-from core.monitoring.logging_config import logger  # noqa: F401
+import httpx
+from core.config import settings
+from core.monitoring.logging_config import logger
+from fastapi import APIRouter, Request, Response
 
 from .handler import TelegramBotHandler
 from .router import create_telegram_router, router
