@@ -229,7 +229,7 @@
 | `ops/ci/_arch_baseline_stamp.py` | Helper for architecture_gap_guardian baseline freshness stamping (#2950). | no | - |
 | `ops/ci/_ci_cli_helpers.py` | Shared self-test and violation-CLI helpers for ops/ci guard scripts. | no | - |
 | `ops/ci/_repo_bootstrap.py` | স্ট্যান্ডঅ্যালোন-রান bootstrap — শেয়ার্ড একক-পথ হেল্পার (single-path)। | no | - |
-| `ops/ci/active_slot_status.py` | Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summ | no | - |
+| `ops/ci/active_slot_status.py` | Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summ | yes | - |
 | `ops/ci/admin_sovereignty_guard.py` | S15 — Admin Sovereignty Guard: authority:admin-only quarantine (issue #528). | no | - |
 | `ops/ci/adoption_ast_tools.py` | Adoption AST tools (Phase 0 fallback generator) — thin CLI wrapper over evaluation modules | no | - |
 | `ops/ci/advisory_fast_preflight.py` | Task 9 Phase 6 (issue #1872) — ADVISORY fast-preflight (পরীক্ষামূলক)। | no | - |
@@ -261,7 +261,7 @@
 | `ops/ci/boundary_sanitization_guard.py` | boundary_sanitization_guard.py — Public/Private Boundary & Proprietary Logic | no | - |
 | `ops/ci/brain_benchmark.py` | Tiny Brain task-success benchmark (P2). | no | - |
 | `ops/ci/brain_pr_triage.py` | Tiny Brain PR-review triage (P0 shadow) — structured-feature prediction, no LLM key. | no | - |
-| `ops/ci/brain_shadow_report.py` | Tiny Brain PR-triage shadow agreement report (P3 evidence tool). | no | yes |
+| `ops/ci/brain_shadow_report.py` | Tiny Brain PR-triage shadow agreement report (P3 evidence tool). | yes | yes |
 | `ops/ci/build_secret_registry.py` | DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/registry.py-তে (Issue #1092 ফেজ ১)। | no | - |
 | `ops/ci/bump_candidate_probe.py` | bump_candidate_probe.py — dependency freshness probe, report-only (issue #2106 R50 option  | no | - |
 | `ops/ci/cache_pressure_policy.py` | GitHub Actions cache pressure policy (roadmap Plan B) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন। | no | - |
