@@ -9,9 +9,8 @@ Tests cover:
 from __future__ import annotations
 
 import pytest
-from starlette.testclient import TestClient
-
 from gateway.service.app import app
+from starlette.testclient import TestClient
 
 
 @pytest.fixture
