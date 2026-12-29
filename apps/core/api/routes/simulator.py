@@ -16,14 +16,13 @@ import os
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
-
 from core.cache.redis_manager import redis_manager
 from core.config import settings
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
 from core.security.authentication.rbac import get_current_user_token
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 router = APIRouter(
     prefix="/api/simulator", tags=["simulator"], dependencies=[Depends(get_current_user_token)]
