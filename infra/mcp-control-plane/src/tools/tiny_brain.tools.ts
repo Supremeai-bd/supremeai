@@ -519,7 +519,7 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         reference: z.string().min(1).max(64),
         sha256: z.string().regex(/^[a-fA-F0-9]{64}$/),
       }).strict()).max(8).optional().default([]).describe("Evidence entries when verified=true (Brain rejects verified results without them)"),
-      decision_id: z.string().uuid().optional()
+      decision_id: z.string().uuid()
         .describe("Real decision_id from a tiny_brain.route response; Brain /v1/brain/experience requires it (422 without). Forwarded as-is — never fabricated"),
       tenant_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/).optional()
         .describe("Tenant scope for this experience; when absent, a tenant-bound caller's own tenant is auto-attached, and when supplied it must match that identity (fail-closed)"),
