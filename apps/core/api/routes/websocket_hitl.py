@@ -3,12 +3,11 @@ import json
 import os
 
 import jwt
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
-
 from core.config import settings
 from core.messaging.event_bus import ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
 from core.security import ALGORITHM, JWT_AUDIENCE, JWT_ISSUER
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
 router = APIRouter(prefix="/ws/hitl", tags=["hitl"])
 
