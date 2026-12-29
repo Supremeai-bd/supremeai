@@ -3,7 +3,6 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.cache.redis_manager import (
     IdempotencyUnavailableError,
     SecureRedisManager,
