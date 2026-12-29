@@ -1,12 +1,18 @@
 """Conversation ownership and fail-closed chat context regression tests."""
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
 from gateway.service import app as edge
 from gateway.service import context_compiler, memory_store
+
+# বাংলা: monorepo import-roots — repo root (`apps.*`) ও apps/ (`gateway.*`)।
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_APPS_DIR = Path(__file__).resolve().parents[2]
 
 
 def test_context_history_is_scoped_to_owner(tmp_path, monkeypatch):
@@ -227,8 +233,14 @@ def test_concurrent_processes_allocate_unique_sequences(tmp_path):
         "s=CanonicalMemoryStore(sys.argv[1]); "
         "[s.append_canonical_message('conv', 'user', str(i), user_id='alice') for i in range(8)]"
     )
+    # বাংলা: monorepo-তে `gateway.*` প্যাকেজ apps/gateway-তে — subprocess-এর
+    # PYTHONPATH-এ apps/ (ও repo root) না থাকলে import ব্যর্থ হয়।
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(_REPO_ROOT), str(_APPS_DIR)] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
+    )
     def run_worker(_):
-        subprocess.run([sys.executable, "-c", code, path], check=True, capture_output=True)
+        subprocess.run([sys.executable, "-c", code, path], check=True, capture_output=True, env=env)
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
         list(executor.map(run_worker, range(4)))
     messages = store.get_conversation("conv", user_id="alice")["messages"]

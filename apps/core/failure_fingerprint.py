@@ -1,8 +1,12 @@
-"""Backward-compatible imports for the relocated failure fingerprint policy.
+"""Legacy import alias for :mod:`core.errors.fingerprint`.
 
-New code should import from :mod:`core.errors.fingerprint`. The existing module
-remains for integrations using the historic path.
+বাংলা মন্তব্য: পুরনো import path ভাঙা যাবে না — thin alias, canonical কোড
+domain package-এ (core/errors/fingerprint.py)। আগে ছিল আংশিক re-export
+(শুধু make_fingerprint) — ফলে হিস্টরিক path ব্যবহারকারী integration-এর
+private helper (যেমন _normalize_message) নীরবে ভাঙত। sys.modules alias-এ
+পুরো মডিউল identity বজায় থাকে (repo-র নিজস্ব রীতি: core/execution_policy.py)।
 """
-from core.errors.fingerprint import make_fingerprint
+import importlib
+import sys
 
-__all__ = ["make_fingerprint"]
+sys.modules[__name__] = importlib.import_module("core.errors.fingerprint")

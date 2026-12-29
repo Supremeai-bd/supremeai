@@ -1,4 +1,15 @@
+import pytest
+
 from core.effective_policy import ConfigurablePolicyStore
+
+
+@pytest.fixture(autouse=True)
+def _isolated_policy_store(monkeypatch, tmp_path):
+    """বাংলা: ConfigurablePolicyStore ডিফল্টে repo-র config/effective_policy.json-এ
+    persist করে — প্যাচ না করলে `browser_tasks: False`-জাতীয় admin write টেস্ট-রানে
+    ট্র্যাক-করা runtime config-এ লিক করত এবং পরের টেস্ট (task_policy-র 'disabled'
+    verdict) নীরবে দূষিত হত। এখন সব persist tmp_path-এ যায়।"""
+    monkeypatch.setenv("POLICY_STORE_PATH", str(tmp_path / "effective_policy.json"))
 
 
 def test_user_rules_override_admin_values_without_changing_features():

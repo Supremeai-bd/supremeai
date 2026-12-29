@@ -36,7 +36,7 @@ def test_legacy_path_is_the_same_module_object(legacy, canonical):
     legacy_mod = importlib.import_module(legacy)
     canonical_mod = importlib.import_module(canonical)
     assert legacy_mod is canonical_mod
-    assert Path(canonical_mod.__file__).resolve().is_relative_to(ROOT / "core/agents/runtime")
+    assert Path(canonical_mod.__file__).resolve().is_relative_to(ROOT / "apps/core/agents/runtime")
 
 
 @pytest.mark.parametrize("module_name", list(PUBLIC_SYMBOLS))
@@ -50,7 +50,7 @@ def test_public_symbols_survive_relocation(module_name):
 
 def test_registry_default_path_points_at_canonical_yaml():
     mod = importlib.import_module("core.agents.runtime.agent_registry")
-    assert Path(mod.DEFAULT_REGISTRY_PATH).resolve() == (ROOT / "core/config/agent_roles.yaml").resolve()
+    assert Path(mod.DEFAULT_REGISTRY_PATH).resolve() == (ROOT / "apps/core/config/agent_roles.yaml").resolve()
     assert Path(mod.DEFAULT_REGISTRY_PATH).is_file()
 
 

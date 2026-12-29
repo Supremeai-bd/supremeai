@@ -263,14 +263,12 @@ const BASE64_ALPHABET_ONLY = /^[A-Za-z0-9+/=\r\n]+$/;
 function isStrictBase64(text: string): boolean {
   const compact = text.replace(/\s/g, "");
   if (compact.length === 0) return false;
-  try {
-    const decoded = Buffer.from(compact, "base64");
-    if (decoded.length === 0) return false;
-    // strict যাচাই: ডিকোড→পুনঃএনকোড round-trip হুবহু মিলতে হবে (প্যাডিং-অসামঞ্জস্য বাদ)
-    return decoded.toString("base64").replace(/=+$/, "") === compact.replace(/=+$/, "");
-  } catch {
-    return false;
-  }
+  // বাংলা: Buffer.from(str, "base64")/toString("base64") স্ট্রিং-ইনপুটে কখনো throw
+  // করে না (অবৈধ অক্ষর উপেক্ষিত হয়) — পুরনো defensive try/catch ছিল মৃত কোড।
+  const decoded = Buffer.from(compact, "base64");
+  if (decoded.length === 0) return false;
+  // strict যাচাই: ডিকোড→পুনঃএনকোড round-trip হুবহু মিলতে হবে (প্যাডিং-অসামঞ্জস্য বাদ)
+  return decoded.toString("base64").replace(/=+$/, "") === compact.replace(/=+$/, "");
 }
 
 /**
@@ -293,15 +291,12 @@ export function looksLikeDoubleEncodedBase64(content: string): boolean {
   if (compact.length < 64) return false;
   if (!BASE64_ALPHABET_ONLY.test(content)) return false;
   if (!isStrictBase64(compact)) return false;
-  try {
-    const decoded = Buffer.from(compact, "base64");
-    // ডিকোড-পরে বৈধ UTF-8 টেক্সট হলেই এটা এনকোড-করা টেক্সট ছিল — লিপি-নিরপেক্ষ
-    // (বাংলা কমেন্ট-সহ ফাইলও ধরা পড়বে; printable-ratio হিউরিস্টিক বাংলায় ভুল করে)।
-    // বাইনারি ডেটা প্রায় কখনোই বৈধ UTF-8 হয় না — U+FFFD রিপ্লেসমেন্ট চার ফিরে আসে।
-    return !decoded.toString("utf8").includes("\uFFFD");
-  } catch {
-    return false;
-  }
+  // বাংলা: আগের defensive try/catch মৃত ছিল — Buffer.from(str, "base64") throw করে না।
+  const decoded = Buffer.from(compact, "base64");
+  // ডিকোড-পরে বৈধ UTF-8 টেক্সট হলেই এটা এনকোড-করা টেক্সট ছিল — লিপি-নিরপেক্ষ
+  // (বাংলা কমেন্ট-সহ ফাইলও ধরা পড়বে; printable-ratio হিউরিস্টিক বাংলায় ভুল করে)।
+  // বাইনারি ডেটা প্রায় কখনোই বৈধ UTF-8 হয় না — U+FFFD রিপ্লেসমেন্ট চার ফিরে আসে।
+  return !decoded.toString("utf8").includes("\uFFFD");
 }
 
 /** Why a push needs human approval (empty = autonomous agent-branch write is allowed). */

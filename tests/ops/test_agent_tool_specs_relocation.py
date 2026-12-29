@@ -13,7 +13,7 @@ def test_legacy_path_is_the_same_module_object():
     legacy = importlib.import_module(LEGACY)
     canonical = importlib.import_module(CANONICAL)
     assert legacy is canonical
-    assert Path(canonical.__file__).resolve().is_relative_to(ROOT / "core/agents/runtime")
+    assert Path(canonical.__file__).resolve().is_relative_to(ROOT / "apps/core/agents/runtime")
 
 
 def test_public_contract_survives_relocation():

@@ -105,7 +105,7 @@ class StubGateway(CompletionMixin):
     def _get_or_create_circuit_breaker(self, model) -> RecordingBreaker:
         return self.breaker
 
-    async def _get_api_key_for_model(self, model):
+    async def _get_api_key_for_model(self, model, lane: str = "serving"):
         return "sk-resolved"
 
     async def _handle_rate_limit_error(self, model, exc):
@@ -1039,7 +1039,7 @@ async def test_streaming_spend_parity_with_usage_chunk(spend_recorder):
         def _get_or_create_circuit_breaker(self, model):
             return RecordingBreaker()
 
-        async def _get_api_key_for_model(self, model):
+        async def _get_api_key_for_model(self, model, lane: str = "serving"):
             return "sk-resolved"
 
     gw = StreamStubGateway()
@@ -1096,7 +1096,7 @@ async def test_streaming_without_usage_records_nothing(spend_recorder):
         def _get_or_create_circuit_breaker(self, model):
             return RecordingBreaker()
 
-        async def _get_api_key_for_model(self, model):
+        async def _get_api_key_for_model(self, model, lane: str = "serving"):
             return "sk-resolved"
 
     gw = StreamStubGateway()

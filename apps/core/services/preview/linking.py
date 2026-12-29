@@ -45,8 +45,9 @@ def _transform_module(source: str, path: str) -> str:
     code = _strip_ts_types(source) if is_js else source
     if "<" not in code:
         return code
-    from core.services.jsx_precompiler import JSXTransformError, precompile_jsx
 
+    # বাংলা: JSXTransformError/precompile_jsx মডিউল-টপে ইমপোর্ট করা —
+    # এখানে পুনরায় import করা হত না (F811 মৃত re-import ছিল)।
     try:
         return precompile_jsx(code)
     except JSXTransformError:
@@ -158,8 +159,6 @@ def _rewrite_exports(code: str) -> str:
     out = re.sub(r"\bexport\s+default\s+", "exports.default = ", out)
 
     # `export { a, b as c } [from '...']`
-    from_specs: list[str] = []
-
     def export_list(match: re.Match[str]) -> str:
         body = match.group(1)
         assigns = []

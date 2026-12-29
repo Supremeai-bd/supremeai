@@ -1,6 +1,5 @@
 # --- Merged from refactor_wiz.py ---
 
-#!/usr/bin/env python3
 """
 SupremeAI - RefactorWiz Agent 🧙
 =================================
