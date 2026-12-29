@@ -3,10 +3,9 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from core.database.tenant_db import TenantAwareFirestore
 from core.monitoring.logging_config import logger
 from core.security.cryptographic_ledger import CryptographicLedger
-
-from core.database.tenant_db import TenantAwareFirestore
 
 
 class HITLAuditLedger(CryptographicLedger):
