@@ -1,5 +1,4 @@
 import pytest
-
 from core.contracts.adapters import ArtifactKind
 from core.contracts.canonical import ExecutionContext
 from core.contracts.local_adapters import (
