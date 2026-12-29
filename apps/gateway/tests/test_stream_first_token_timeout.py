@@ -9,7 +9,6 @@ anything downstream.
 import asyncio
 
 import pytest
-
 from gateway.service.app import _aiter_stream_first_token
 
 
