@@ -10,7 +10,6 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
-
 from core.security.protection import safe_http
 from core.security.protection.safe_http import (
     BlockedDestinationError,
