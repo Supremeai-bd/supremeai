@@ -29,15 +29,14 @@ from collections.abc import Coroutine
 from typing import Any, Literal
 
 import uvicorn
+from core.automation.models import ExecutionEnvelope
+from core.deployment.release_identity import resolve_commit
+from core.middleware.security import SecurityHeadersMiddleware
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-
-from core.automation.models import ExecutionEnvelope
-from core.deployment.release_identity import resolve_commit
-from core.middleware.security import SecurityHeadersMiddleware
 
 try:
     from database.session import get_db_session_context
@@ -111,7 +110,7 @@ def _is_safe_scrape_url(url: str) -> bool:
             return False
     try:
         return bool(is_safe_url(url))
-    except Exception:  # noqa: BLE001 - any guard error rejects the URL
+    except Exception:
         logger.debug("_is_safe_scrape_url: exception suppressed", exc_info=True)
         return False
 
