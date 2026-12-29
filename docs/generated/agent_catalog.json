@@ -5,7 +5,7 @@
     "ops_cli": 330,
     "tower_tools": 212
   },
-  "generatedAt": "2026-12-29T04:58:44Z",
+  "generatedAt": "2026-12-29T09:07:34Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -2265,6 +2265,7 @@
       "flags": [
         "--strict",
         "--self-test",
+        "--json",
         "--registry"
       ],
       "has_format_flag": false,
@@ -2272,7 +2273,7 @@
       "manual": null,
       "path": "ops/ci/mirror_drift_guard.py",
       "purpose": "mirror_drift_guard.py — drift detection for the pairs declared in mirror_registry.json.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],
@@ -3516,14 +3517,15 @@
         "--check",
         "--regen",
         "--strict",
-        "--self-test"
+        "--self-test",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/secret_graph_regen.py",
       "purpose": "Secret graph regen guard (Phase 6 #30): verify secret_graph_nodes/edges are in sync with audit.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -4277,14 +4279,15 @@
     {
       "flags": [
         "--check",
-        "--self-test"
+        "--self-test",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/workflow_job_name_guard.py",
       "purpose": "Guard: every job in .github/workflows/*.yml must declare a `name:` field.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],

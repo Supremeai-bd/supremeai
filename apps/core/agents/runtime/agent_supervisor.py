@@ -30,6 +30,12 @@ from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
 
 
+#: বাংলা: heartbeat ticker প্রতি renewal-এ lease এগিয়ে দেয়; lease_expires_at
+#: পেরিয়ে গিয়েও heartbeat stale থাকলে monitor runaway task reap (cancel) করে।
+#: ২০২৬-১২-২৯ audit Cat16 P2 — আগে supervisor-এ lease pattern-ই ছিল না।
+DEFAULT_LEASE_SECONDS = 120.0
+
+
 @dataclass
 class AgentHealth:
     """Health status for a single agent."""
@@ -37,6 +43,7 @@ class AgentHealth:
     status: str = "initializing"  # initializing | running | failed | stopped
     started_at: float = 0.0
     last_heartbeat: float = 0.0
+    lease_expires_at: float = 0.0
     restart_count: int = 0
     last_error: str | None = None
     consecutive_failures: int = 0
@@ -247,6 +254,7 @@ class AgentSupervisor:
             try:
                 health.status = "running"
                 health.last_heartbeat = time.time()
+                health.lease_expires_at = time.time() + DEFAULT_LEASE_SECONDS
                 self._restart_events[name].set()
 
                 # বাংলা মন্তব্য: আগে last_heartbeat শুধু agent শুরু হওয়ার সময় একবার সেট হতো,
@@ -258,6 +266,8 @@ class AgentSupervisor:
                     while True:
                         await asyncio.sleep(10)
                         health.last_heartbeat = time.time()
+                        # Lease renewal: ticker যতক্ষণ বেঁচে আছে ততক্ষণ lease বৈধ।
+                        health.lease_expires_at = time.time() + DEFAULT_LEASE_SECONDS
 
                 heartbeat_ticker = asyncio.create_task(
                     _tick_heartbeat(), name=f"{name}-heartbeat-ticker"
@@ -369,6 +379,7 @@ class AgentSupervisor:
                 await asyncio.sleep(delay)
 
             finally:
+                health.lease_expires_at = 0.0
                 if heartbeat_ticker is not None and not heartbeat_ticker.done():
                     heartbeat_ticker.cancel()
                     try:
@@ -425,6 +436,26 @@ class AgentSupervisor:
                     elif not is_dead and was_dead:
                         logger.info(f"✅ Agent '{name}' heartbeat recovered.")
                         health._reported_dead = False
+                        health._reported_lease_expired = False
+                    # Lease reap: lease মেয়াদ শেষ + heartbeat-ও stale হলে runaway
+                    # task cancel করে failed mark করো (আগে শুধু log হতো, task ঝুলত)।
+                    lease_expired = (
+                        health.lease_expires_at > 0
+                        and time.time() > health.lease_expires_at
+                    )
+                    if (
+                        lease_expired
+                        and is_dead
+                        and not getattr(health, "_reported_lease_expired", False)
+                    ):
+                        logger.warning(
+                            f"⚠️ Agent '{name}' lease expired + heartbeat stale — reaping runaway task."
+                        )
+                        health._reported_lease_expired = True
+                        health.status = "failed"
+                        health.last_error = "lease expired (heartbeat stale) — reaped by supervisor"
+                        if task and not task.done():
+                            task.cancel()
 
     async def start_monitor(self, check_interval: int = 30) -> None:
         """Start the background health monitor."""

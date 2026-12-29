@@ -25,6 +25,12 @@ class DistributedTokenBudget:
         self.daily_limit = daily_limit
         self.max_input = max_input
         self.max_output = max_output
+        # বাংলা (২০২৬-১২-২৯ audit P1): Redis unavailable হলে আগের "permissive mode"
+        # (সবসময় True) বাদ — তার বদলে per-process conservative counter-এ degrade।
+        # Multi-worker-এ এই counter worker-ভেদে আলাদা হবে (Redis থাকলে সেটাই ঠিক),
+        # কিন্তু অন্তত এই process-এর নিজের সীমা বলবৎ থাকে, নীরবে বাজেট ফাঁকা হয় না।
+        self._local_day: str = ""
+        self._local_used: int = 0
 
     def _key(self) -> str:
         # বাংলা মন্তব্য: UTC তারিখ অনুযায়ী key rotate হয় — প্রতিদিন স্বয়ংক্রিয়ভাবে রিসেট
@@ -38,10 +44,16 @@ class DistributedTokenBudget:
 
         total = estimated_input + estimated_output
         if not redis_manager or not redis_manager.client:
-            # বাংলা মন্তব্য: Redis unavailable হলে fail-open না করে conservative fallback
             logger.warning(
-                "Redis unavailable for distributed budget — falling back to permissive mode"
+                "Redis unavailable for distributed budget — falling back to per-process counter (degraded)"
             )
+            day = time.strftime("%Y-%m-%d", time.gmtime())
+            if day != self._local_day:
+                self._local_day = day
+                self._local_used = 0
+            if self._local_used + total > self.daily_limit:
+                return False
+            self._local_used += total
             return True
 
         key = self._key()
@@ -58,6 +70,7 @@ class DistributedTokenBudget:
 
     async def used_today(self) -> int:
         if not redis_manager or not redis_manager.client:
-            return 0
+            day = time.strftime("%Y-%m-%d", time.gmtime())
+            return self._local_used if day == self._local_day else 0
         val = await redis_manager.get_cache(self._key())
         return int(val) if val else 0

@@ -367,6 +367,9 @@ firebase.json
 # public-mirror/ = supremeai-public-এর হুবহু মিরর (Bi-Directional File Mirror Sync) — supremeai-র কোনো ignore
 # নিয়মে এর ভেতরের ট্র্যাকড ফাইল বাদ যাবে না (সর্বশেষ নিয়ম জেতে)।
 !/public-mirror/**
+# mirror-এর node_modules কখনো core রেপোতে stage হবে না (local install artifact;
+# উপরের whitelist-এর পরের নিয়ম বলে এটাই জেতে)।
+public-mirror/node_modules/
 # Root runtime reports stay explicitly ignored (after `/*` so check-ignore matches `/reports/`).
 /reports/
 

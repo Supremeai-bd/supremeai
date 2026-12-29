@@ -90,12 +90,11 @@ def _truncate(text: str, limit: int = MAX_OBSERVATION_CHARS) -> str:
 
 
 def _spill_enabled() -> bool:
-    """Adoption spill flag — default OFF; OFF হলে history আচরণ আগের মতোই।"""
-    return os.environ.get("SUPREMEAI_CONTEXT_ENGINE_ENABLED", "").strip().lower() in (
-        "1",
-        "true",
-        "yes",
-    )
+    """Adoption spill flag — default ON (২০২৬-১২-২৯ audit P1); explicit
+    "0/false/no/off" দিলে বন্ধ, তখন history আচরণ আগের truncate-ই থাকে।"""
+    return os.environ.get(
+        "SUPREMEAI_CONTEXT_ENGINE_ENABLED", ""
+    ).strip().lower() not in ("0", "false", "no", "off")
 
 
 def _observation_for_history(text: str, tool_name: str) -> str:

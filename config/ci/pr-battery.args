@@ -82,3 +82,11 @@ infra/tiny-brain-distill/tests/test_pipeline_corpus.py
 infra/tiny-brain-distill/tests/test_security_corpus.py
 infra/tiny-brain-distill/tests/test_trace_dataset.py
 apps/core/tests/security/test_codegen_gate_fail_closed.py
+apps/core/tests/core/test_agent_supervisor_lease.py
+apps/core/tests/core/test_distributed_budget.py
+apps/core/tests/core/test_mcp_client.py
+apps/gateway/tests/test_metrics_p95_gauge.py
+tests/test_admin_swarm_queue.py
+tests/test_cloud_kill_switch.py
+tests/test_resilience_flag_defaults.py
+tests/test_restore_verify_guard.py

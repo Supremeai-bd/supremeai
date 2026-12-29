@@ -342,6 +342,38 @@ const MCP_MEMORY_TOOLS = [
   },
 ];
 
+/** বাংলা (২০২৬-১২-২৯ audit Cat9 P2): hybrid semantic search — Supabase
+ *  ``match_memories`` RPC (vector + FTS + recency fusion) সরাসরি ডাকা হয়।
+ *  আগে ``search_memories`` শুধু tenant-এর confirmed স্মৃতি list করে
+ *  substring গুনত — semantic প্রতিযোগিতা ছিল না।
+ *  Edge Workers-এ embedding endpoint নেই, তাই ``query_embedding`` = null
+ *  পাঠানো হয়: RPC তখন FTS + recency দিয়ে স্কোর করে (vector অংশ 0)।
+ *  Core embedding পাইপলাইন (memories.embedding) ভরলে vector অংশও সক্রিয়
+ *  হবে — RPC signature একই থাকে। ব্যর্থ হলে caller substring পথে fallback করে।
+ */
+async function searchTenantMemoriesHybrid(
+  env: Record<string, string | undefined> | undefined,
+  tenantId: string,
+  query: string,
+  limit: number,
+  fetchImpl: typeof fetch
+): Promise<ReturnType<typeof mapMemory>[] | null> {
+  if (!resolveSupabaseAdmin(env) || !UUID_RE.test(tenantId)) return null;
+  const res = await sbFetch(
+    env,
+    'rpc/match_memories',
+    {
+      method: 'POST',
+      body: { query_embedding: null, query_text: query, k: limit, owner: tenantId },
+    },
+    fetchImpl
+  );
+  if (!res.ok || !Array.isArray(res.data)) return null;
+  return (res.data as Array<Record<string, unknown>>)
+    .filter((row) => row.status === 'confirmed')
+    .map(mapMemory);
+}
+
 async function listTenantMemories(
   env: Record<string, string | undefined> | undefined,
   tenantId: string,
@@ -604,27 +636,41 @@ async function handleMcpJsonRpc(
           : {};
 
       if (toolName === 'list_memories' || toolName === 'search_memories') {
-        const all = await listTenantMemories(c.env, auth.tenantId, fetchImpl);
         const sourceFilter = typeof args.source === 'string' ? args.source.trim().toLowerCase() : '';
         const kindFilter = typeof args.kind === 'string' ? args.kind.trim().toLowerCase() : '';
         const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : '';
         const limit = Math.max(1, Math.min(100, Number(args.limit) || (query ? 15 : 25)));
 
-        const terms = query.split(/\s+/).filter((t) => t.length >= 2);
-        const filtered = all
-          .filter((m) => (!sourceFilter || m.source === sourceFilter) && (!kindFilter || m.kind === kindFilter))
-          .map((m) => {
-            const hay = `${m.content} ${m.kind} ${m.source}`.toLowerCase();
-            const score =
-              terms.length === 0
-                ? 1
-                : terms.reduce((acc, term) => acc + (hay.includes(term) ? 1 : 0), 0);
-            return { m, score };
-          })
-          .filter((entry) => entry.score > 0)
-          .sort((a, b) => b.score - a.score)
-          .slice(0, limit)
-          .map((entry) => entry.m);
+        // বাংলা (audit Cat9): query থাকলে প্রথমে hybrid RPC (match_memories)
+        // চেষ্টা; RPC অফলাইন/অনুপলব্ধ হলে আগের substring পথটাই fallback থাকে।
+        const hybrid = query
+          ? await searchTenantMemoriesHybrid(c.env, auth.tenantId, query, limit, fetchImpl).catch(
+              () => null
+            )
+          : null;
+        let filtered;
+        if (hybrid) {
+          filtered = hybrid
+            .filter((m) => (!sourceFilter || m.source === sourceFilter) && (!kindFilter || m.kind === kindFilter))
+            .slice(0, limit);
+        } else {
+          const all = await listTenantMemories(c.env, auth.tenantId, fetchImpl);
+          const terms = query.split(/\s+/).filter((t) => t.length >= 2);
+          filtered = all
+            .filter((m) => (!sourceFilter || m.source === sourceFilter) && (!kindFilter || m.kind === kindFilter))
+            .map((m) => {
+              const hay = `${m.content} ${m.kind} ${m.source}`.toLowerCase();
+              const score =
+                terms.length === 0
+                  ? 1
+                  : terms.reduce((acc, term) => acc + (hay.includes(term) ? 1 : 0), 0);
+              return { m, score };
+            })
+            .filter((entry) => entry.score > 0)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, limit)
+            .map((entry) => entry.m);
+        }
 
         const text =
           filtered.length === 0
