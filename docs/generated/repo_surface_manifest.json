@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T01:11:49Z",
+  "generatedAt": "2026-12-29T01:36:41Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -9,6 +9,8 @@
     "docs/generated/docs_garbage_baseline.txt",
     "docs/generated/domain_dependency_graph.json",
     "docs/generated/domain_dependency_graph.mmd",
+    "docs/generated/migration_inventory.json",
+    "docs/generated/migration_inventory.md",
     "docs/generated/module_capability_matrix.json",
     "docs/generated/tool_metadata.json"
   ],
@@ -306,6 +308,7 @@
     "semantic_verdict_cache.py",
     "semgrep_guard.py",
     "service_entrypoint_census.py",
+    "service_inventory_owner_guard.py",
     "service_latency_probe.py",
     "session_state.py",
     "silent_exception_ratchet.py",

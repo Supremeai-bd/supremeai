@@ -54,6 +54,7 @@ services:
     render_name: supremeai-api-blue
     blue_green_pair: api
     slot: blue
+    owner: platform-gateway
     role: "Public API Gateway & Multi-LLM Provider Router"
     platform: render
     plan: free
@@ -95,6 +96,7 @@ services:
     service_family:
       - worker_green
       - worker
+    owner: platform-workers
     role: "Async Background Task & Queue Worker (Blue-Green Slot B)"
     platform: render
     plan: free
@@ -130,6 +132,7 @@ services:
     blue_green_pair: null
     service_family:
       - browser
+    owner: browser-research
     role: "Dedicated Live Remote Browser & Stealth Web Automation Node"
     platform: render
     plan: free
@@ -167,6 +170,7 @@ services:
     render_name: supremeai-mcp-blue
     blue_green_pair: mcp
     slot: blue
+    owner: mcp-agents
     role: "MCP Control Plane & Governed Agent Single Door"
     platform: render
     plan: free
@@ -211,6 +215,7 @@ services:
     render_name: supremeai-mcp-green
     blue_green_pair: mcp
     slot: green
+    owner: mcp-agents
     role: "MCP Control Plane Blue-Green Standby Slot (Slot B)"
     blue_green_managed: true
     platform: render
@@ -246,6 +251,7 @@ services:
     render_name: supremeai-api-green
     blue_green_pair: api
     slot: green
+    owner: platform-gateway
     role: "Primary API Gateway & Multi-LLM Provider Router (Blue-Green Slot B)"
     platform: render
     plan: free
@@ -286,6 +292,7 @@ services:
     render_name: supremeai-worker-blue
     blue_green_pair: worker
     slot: blue
+    owner: platform-workers
     role: "Async Background Task & Queue Worker"
     platform: render
     plan: free
@@ -320,6 +327,7 @@ services:
   brain:
     render_name: supremeai-brain
     blue_green_pair: null
+    owner: brain-ai
     role: "Dedicated Tiny AI Brain & Model Routing Node"
     platform: render
     source_repo: "Supremeai-bd/supremeai"
@@ -349,6 +357,7 @@ services:
 
   cloudflare:
     render_name: cloudflare-studio-proxy
+    owner: platform-edge
     role: "Studio Edge Proxy, CORS Rewriter & Hourly Learning-Sync Cron"
     platform: cloudflare
     deploy_key: cloudflare
@@ -367,6 +376,7 @@ services:
 
   frontend:
     render_name: supremeai-studio
+    owner: frontend-web
     role: "User-Facing SvelteKit/Vite Studio & Mission Control Cockpit"
     status: retired
     retired_evidence: "Surface retired to Supremeai-bd/supremeai-studio per ECOSYSTEM_MAP.md:24 (commit fef2bbfcf). Reference client preserved for lineage."
@@ -396,6 +406,7 @@ services:
 
   firebase:
     render_name: supremeai-firebase
+    owner: frontend-web
     role: "Firebase Auth & Firestore Security Rules"
     platform: firebase
     # বাংলা মন্তব্য: rules/template surface এই repo-তে নেই (শুধু apps/core/firebase_auth.py

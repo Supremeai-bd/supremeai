@@ -1,0 +1,24 @@
+{
+  "files": {
+    "apps/core/agents/runtime/agent_mailbox.py": 2,
+    "apps/core/api/routes/chat.py": 1,
+    "apps/core/api/routes/kaggle.py": 2,
+    "apps/core/api/routes/onboarding.py": 1,
+    "apps/core/brain/parallel_cloud_router.py": 1,
+    "apps/core/cache/intelligent_cache.py": 1,
+    "apps/core/cache/predictive_cache_engine.py": 1,
+    "apps/core/cache/redis_manager.py": 2,
+    "apps/core/maintenance_pipeline.py": 1,
+    "apps/core/presence_registry.py": 1,
+    "apps/core/resilience/circuit_breaker.py": 5,
+    "apps/core/routing/kaggle_orchestrator.py": 4,
+    "apps/core/routing/task_router.py": 1,
+    "apps/core/security/protection/ssrf_protection.py": 1,
+    "apps/core/social_growth.py": 2,
+    "apps/core/state_store.py": 1,
+    "ops/backup/superai_backup_manager.py": 1,
+    "ops/orchestrator/auto_budget_guardian.py": 1
+  },
+  "policy": "shrink-only ratchet: counts may only decrease; update this file via --update after real fixes",
+  "schema_version": "1.0"
+}
