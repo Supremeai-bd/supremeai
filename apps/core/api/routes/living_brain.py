@@ -30,6 +30,7 @@ import time
 from datetime import datetime
 from typing import Any
 
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
@@ -42,7 +43,6 @@ from pydantic import BaseModel
 # used across the admin surface (decodes the Bearer token + enforces the admin
 # role) — use it so /api/living-brain/* behaves like the rest.
 from api.dependencies import get_current_admin
-from core.monitoring.logging_config import logger
 
 # Import brain components
 # UNIFY FIX: removed 'backend.' prefix from imports — they were silently
