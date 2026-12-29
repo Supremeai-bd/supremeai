@@ -6,10 +6,9 @@ from typing import Any
 import redis.asyncio as redis
 import yaml  # type: ignore
 
-from core.monitoring.logging_config import logger
-
 # Import the unified memory interface
 from core.knowledge.unified_memory import unified_memory
+from core.monitoring.logging_config import logger
 
 from .tools import (
     check_env_secrets_sync,
