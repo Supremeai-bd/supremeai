@@ -174,7 +174,14 @@ def main():
             "pr-lane = the same gate over config/ci/pr-battery.args, using policy pr_lane.*.floor"
         ),
     )
+    parser.add_argument("--json", action="store_true",
+                        help="stdout-এ JSON (agent contract); human log stderr-এই থাকে")
     args = parser.parse_args()
+
+    def _emit_json(payload: dict) -> None:
+        """--json সক্রিয় থাকলে stdout-এ payload (একবারই)।"""
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
 
     active_tiers = [t.strip().lower() for t in args.tiers.split(",") if t.strip()]
 
@@ -183,6 +190,7 @@ def main():
             policy = yaml.safe_load(f)
     except Exception as e:
         logger.error(f"Failed to load policy.yaml: {e}")
+        _emit_json({"ok": False, "reason": "failed to load policy file", "error": str(e)})
         sys.exit(1)
 
     try:
@@ -190,6 +198,7 @@ def main():
             coverage_data = json.load(f)
     except Exception as e:
         logger.error(f"Failed to load coverage JSON: {e}")
+        _emit_json({"ok": False, "reason": "failed to load coverage JSON", "error": str(e)})
         sys.exit(1)
 
     thresholds = policy.get("thresholds", {})
@@ -204,6 +213,7 @@ def main():
                     f"❌ pr_lane.{tier}.floor missing from policy — refusing to fall back "
                     "to the nightly threshold (it is unreachable on the PR battery)."
                 )
+                _emit_json({"ok": False, "reason": f"pr_lane.{tier}.floor missing", "tier": tier})
                 sys.exit(2)
             return float(value)
         return float(fallback)
@@ -213,11 +223,13 @@ def main():
         logger.error(
             "❌ coverage.json contains no file entries — combine failed or wrong file."
         )
+        _emit_json({"ok": False, "reason": "coverage.json contains no file entries"})
         sys.exit(1)
 
     overall_coverage = coverage_data.get("totals", {}).get("percent_covered", 0.0)
 
     failed = False
+    results: list[dict] = []
 
     logger.info("=========================================")
     logger.info("   SUPREMEAI MULTI-LAYER COVERAGE GATE   ")
@@ -240,6 +252,9 @@ def main():
             failed = True
         else:
             logger.info("✅ Overall coverage passed.")
+        results.append({"tier": "overall", "coverage_pct": overall_coverage,
+                        "threshold_pct": overall_pr_thresh,
+                        "passed": overall_coverage >= overall_pr_thresh})
 
     # Tiers 2-N: every named tier in --tiers (critical/important/gateway/...)
     # resolves its glob list from the policy by name — adding a tier is a
@@ -253,13 +268,24 @@ def main():
                 f"❌ tier '{tier}' has no glob list in policy — refusing to gate on a "
                 "missing tier (add it to coverage_policy.yaml)."
             )
+            _emit_json({"ok": False, "reason": "tier has no glob list in policy", "tier": tier})
             sys.exit(2)
         fallback = float((thresholds.get(tier) or {}).get("pr", 0.0) or 0.0)
         tier_thresh = _floor(tier, fallback)
         stats = _tier_stats(files, patterns)
-        failed = _evaluate_tier(tier.capitalize(), stats, tier_thresh, failed)
+        tier_failed = _evaluate_tier(tier.capitalize(), stats, tier_thresh, False)
+        failed = failed or tier_failed
+        _stmts = stats["stmts"]
+        results.append({"tier": tier,
+                        "coverage_pct": round(stats["covered"] / _stmts * 100, 2) if _stmts else 0.0,
+                        "threshold_pct": tier_thresh, "passed": not tier_failed,
+                        "files_matched": len(stats["matched"]),
+                        "statements": _stmts, "covered_lines": stats["covered"]})
 
     logger.info("=========================================")
+
+    _emit_json({"ok": not failed, "profile": args.profile,
+                "overall_coverage_pct": overall_coverage, "tiers": results})
 
     if failed:
         logger.error("Quality Gate FAILED. Please add tests for your changes.")
