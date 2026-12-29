@@ -2,7 +2,6 @@ import os
 from unittest.mock import patch
 
 import pytest
-
 from core.llm.token_budget import (
     TokenBudgetManager,
     estimate_tokens,
@@ -54,9 +53,9 @@ async def test_prepare_prompt_budget_exhaustion_raises_and_emits(monkeypatch):
 # CRITICAL-PATH COVERAGE (final-test hardening-2): core/llm/** is tier-critical
 # in coverage_policy.yaml; these tests lock the remaining sync + Redis contracts.
 # ─────────────────────────────────────────────────────────────────────────────
-from unittest.mock import AsyncMock, MagicMock  # noqa: E402
+from unittest.mock import AsyncMock, MagicMock
 
-from core.llm.token_budget import (  # noqa: E402
+from core.llm.token_budget import (
     PROVIDER_TOKEN_BUDGETS,
     TokenBudgetStats,
 )
@@ -396,7 +395,6 @@ class TestRemainingTokenBudgetBranches:
 
     @pytest.mark.anyio
     async def test_get_redis_uses_settings_url_and_caches_client(self, monkeypatch):
-        from core.llm import token_budget
 
         manager = TokenBudgetManager()
         redis_client = MagicMock()
