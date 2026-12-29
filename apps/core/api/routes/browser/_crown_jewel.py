@@ -23,15 +23,14 @@ from typing import Any, Literal
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import HTTPException, Response
-from pydantic import BaseModel, ConfigDict, field_validator
-
 from core.security.protection.safe_http import (
     BlockedDestinationError,
     fetch_public,
     guard_playwright_route_sync,
     url_is_public,
 )
+from fastapi import HTTPException, Response
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
 from ._render_proxy import _host_is_blocked
@@ -90,7 +89,7 @@ def _scan_headers(url: str, headers: httpx.Headers) -> dict[str, Any]:
     # Cookie security flags (Set-Cookie rows)
     try:
         raw_cookies = headers.get_list("set-cookie")
-    except Exception:  # noqa: BLE001 — httpx version differences
+    except Exception:
         raw_cookies = []
     for raw_cookie in raw_cookies:
         low = raw_cookie.lower()
@@ -307,7 +306,7 @@ def ai_action(body: AIActionRequest):
         from core.brain.model_router import ModelRouter
 
         result = ModelRouter().route_and_generate(prompt, task_type="browser_ai_action")
-    except Exception as exc:  # noqa: BLE001 — honest error propagation
+    except Exception as exc:
         raise HTTPException(status_code=503, detail=f"AI action failed: {exc}") from exc
 
     if not result.get("success"):
@@ -424,7 +423,7 @@ def capture_screenshot(body: ScreenshotRequest):
                 browser.close()
     except BlockedDestinationError as exc:
         raise HTTPException(status_code=400, detail="Blocked or unresolvable host.") from exc
-    except Exception as exc:  # noqa: BLE001 — honest error propagation
+    except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Screenshot capture failed: {exc}") from exc
 
     return Response(content=png_bytes, media_type="image/png")
