@@ -22,8 +22,6 @@ import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastapi import HTTPException
-
 from core.api.routes.admin_dashboard import (
     RouterOverrideRequest,
     UserUpdate,
@@ -49,6 +47,7 @@ from core.api.routes.admin_dashboard import (
     trigger_deploy,
     update_cost_caps,
 )
+from fastapi import HTTPException
 
 # ── Helpers ────────────────────────────────────────────────────────────
 
