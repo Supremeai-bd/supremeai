@@ -11,19 +11,18 @@ Admin-auth is enforced by ``get_current_admin`` on every endpoint.
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
 
+from core.utils.environment import supabase_service_key, supabase_url
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
 from ops.ci.supabase_rest import rest_json
+from pydantic import BaseModel, Field
 
 from api.dependencies import get_current_admin
-from core.utils.environment import supabase_service_key, supabase_url
 
 _logger = logging.getLogger(__name__)
 
