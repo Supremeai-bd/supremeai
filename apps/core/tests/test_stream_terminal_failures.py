@@ -1,9 +1,8 @@
 """The SSE stream must not duplicate or falsely complete failed responses."""
 from unittest.mock import AsyncMock
 
-import pytest
-
 import core.api.routes.stream_chat_sse as sse
+import pytest
 from core.memory.auto_rag_injector import auto_rag_injector
 
 
