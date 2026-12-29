@@ -22,12 +22,13 @@ except ImportError:
     # Core image-এ না থাকলে module import ক্র্যাশ না করে Any-তে fallback হয়।
     Page = Any  # type: ignore[assignment,misc]
 
-from brain.model_router import ModelRouter
 from browser.action_cascade import execute_click_cascade
 from core.security.secure_credential_store import (
     CredentialEncryptionUnavailableError,
     SecureCredentialStore,
 )
+
+from brain.model_router import ModelRouter
 from database.supabase_client import db
 from memory.long_term_memory import MemoryManager
 from tools.browser.browser_stealth import BrowserStealth
