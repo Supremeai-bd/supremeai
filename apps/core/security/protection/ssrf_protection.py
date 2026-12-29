@@ -36,6 +36,11 @@ from dataclasses import dataclass
 from urllib.parse import urlparse
 
 from core.monitoring.logging_config import logger
+from core.url_policy import (
+    BLOCKED_HOSTNAME_SUFFIXES,
+    BLOCKED_METADATA_IPS,
+    ip_is_blocked,
+)
 
 # ── Policy ────────────────────────────────────────────────────────────────────
 # 2026-11-24 (audit item ⑮): these tables used to be a fourth, quietly weaker
@@ -43,13 +48,8 @@ from core.monitoring.logging_config import logger
 # no IPv4-mapped unwrapping. They now live in `core.url_policy`, the platform's
 # single policy source; the names below stay importable from this module for
 # backward compatibility.
-from core.url_policy import (  # noqa: E402  (kept after the imports above)
+from core.url_policy import (
     BLOCKED_HOSTS as DEFAULT_BLOCKLIST_HOSTNAMES,
-)
-from core.url_policy import (  # noqa: E402
-    BLOCKED_HOSTNAME_SUFFIXES,
-    BLOCKED_METADATA_IPS,
-    ip_is_blocked,
 )
 
 # DNS cache TTL (seconds)
