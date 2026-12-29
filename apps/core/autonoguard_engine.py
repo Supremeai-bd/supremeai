@@ -18,8 +18,6 @@ import secrets
 import time
 from typing import Any
 
-from pydantic import BaseModel
-
 from core.cache.redis_manager import redis_manager
 from core.config import settings
 from core.errors.error_remediation import error_remediator
@@ -30,6 +28,7 @@ from core.monitoring.logging_config import logger
 # Standardize on core.resilience CircuitBreaker
 from core.resilience.circuit_breaker import CircuitBreaker
 from core.security.ast_security_scanner import ImmuneSystemScanner
+from pydantic import BaseModel
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 
