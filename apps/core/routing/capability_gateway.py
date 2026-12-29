@@ -11,7 +11,7 @@ from core.circles.contracts import (
     ExecutionContext,
     ExecutionResult,
     ExecutionStatus,
-    PolicyDecision,
+    CirclePolicyDecision,
     RiskLevel,
 )
 from core.circles.registry import circle_registry
@@ -22,16 +22,16 @@ CHAT_CAPABILITY = "conversation.orchestrate"
 CUSTOMER_SUPPORT_CAPABILITY = "customer_support.resolve"
 
 
-def _policy(request: CapabilityRequest) -> PolicyDecision:
+def _policy(request: CapabilityRequest) -> CirclePolicyDecision:
     """Small central policy boundary for the first migrated capability."""
     if not request.context.actor_id.strip() or not request.context.tenant_id.strip():
-        return PolicyDecision(allowed=False, reason="actor_context_invalid")
+        return CirclePolicyDecision(allowed=False, reason="actor_context_invalid")
     if (
         request.capability.name == HEALTH_CAPABILITY
         and request.capability.risk_level is not RiskLevel.LOW
     ):
-        return PolicyDecision(allowed=False, reason="health_read_must_be_low_risk")
-    return PolicyDecision(allowed=True)
+        return CirclePolicyDecision(allowed=False, reason="health_read_must_be_low_risk")
+    return CirclePolicyDecision(allowed=True)
 
 
 async def _chat_orchestrate(request: CapabilityRequest) -> Mapping[str, Any]:
