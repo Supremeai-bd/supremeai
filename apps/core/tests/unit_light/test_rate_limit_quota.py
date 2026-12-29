@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock
 
 import pytest
-
 from core.limits.rate_limit_quota import DailyQuotaLimiter
 
 
