@@ -8,9 +8,8 @@ import uuid
 from datetime import UTC
 from typing import Any
 
-from supabase import create_client
-
 from core.monitoring.logging_config import logger
+from supabase import create_client
 
 
 def _coerce_uuid(raw: str) -> str:
