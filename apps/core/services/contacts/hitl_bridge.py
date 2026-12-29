@@ -95,7 +95,7 @@ def _resolve_engine(engine: Any | None) -> Any:
         from services.storage.gcp_firestore import get_firestore_client
 
         client = get_firestore_client()
-    except Exception as exc:  # noqa: BLE001 — লাউড fail-closed, নীরব [] নয়
+    except Exception as exc:
         raise RuntimeError(f"HITL store unavailable ({type(exc).__name__})") from exc
     if client is None:
         raise RuntimeError("HITL store unavailable (Firestore client not configured).")
