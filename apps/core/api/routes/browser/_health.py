@@ -18,9 +18,8 @@ preserved verbatim.
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
-
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter
 
 # Dependency-free by design (see module docstring): NO router-level auth
 # dependency here, unlike the package's main ``router``.
