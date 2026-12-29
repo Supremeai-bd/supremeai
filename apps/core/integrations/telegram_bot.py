@@ -30,7 +30,6 @@ import time
 from typing import Any
 
 import httpx
-
 from core.integrations.telegram_config import MeshTelegramConfig, load_mesh_telegram_config
 from core.integrations.telegram_handlers import (
     CB_APPROVE,
