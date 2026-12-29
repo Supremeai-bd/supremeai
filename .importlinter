@@ -143,3 +143,9 @@ source_modules =
 forbidden_modules =
     apps.core.security.authentication
 allow_indirect_imports = true
+# একটাই declared exception: gateway-এর pytest RBAC-override টেস্ট production-এর
+# dependency-object (core.security.authentication.rbac.get_current_user_token)-কেই
+# override করে — facade-অবজেক্ট দিয়ে override করলে টেস্ট অর্থহীন হয়ে যেত। production
+# gateway-এ শূন্য deep-import (verified: grep)।
+ignored_imports =
+    apps.gateway.tests.routes.test_connections -> apps.core.security.authentication.rbac

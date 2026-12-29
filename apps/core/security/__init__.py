@@ -41,11 +41,6 @@ from fastapi import HTTPException, status
 
 # Fixed import path - using relative import instead of absolute
 from .enhanced_ast_scanner import SecurityIssue, SecurityScanner
-# বাংলা মন্তব্য (D5, 2026-12-30): gateway-ডোমেইন TOTP/RBAC টোকেনগুলো এখন 
-# এই পাবলিক facade দিয়ে যাবে — গভীর private সাবপ্যাকেজ import (core.security.authentication.rbac)
-# নিষিদ্ধ করা হবে .importlinter Contract-5-এ।
-from .authentication.rbac import Role as Role, check_totp as check_totp
-
 from .intelligence.behavioral_analyzer import AnomalyAlert, BehavioralAnalyzer, get_analyzer
 
 # Version info
@@ -674,3 +669,17 @@ def is_safe_url(url: str) -> bool:
         except (ValueError, socket.gaierror, OSError) as e:
             logger.warning(f"URL safety check failed for '{url}': {e}")
             return False
+
+
+# বাংলা মন্তব্য (D5, 2026-12-30): gateway-ডোমেইন TOTP/RBAC টোকেনগুলো PEP 562 lazy
+# facade দিয়ে রফতানি — যাতে apps.core.security ↔ authentication.rbac স্ট্যাটিক সাইকেল না হয়।
+_LAZY_RBAC_EXPORTS = frozenset({"Role", "check_totp"})
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_RBAC_EXPORTS:
+        import importlib
+
+        mod = importlib.import_module(f"{__name__}.authentication.rbac")
+        return getattr(mod, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
