@@ -144,6 +144,39 @@ class TestStorageAndEndpoints(unittest.TestCase):
         self.assertNotIn("card-browser", p3["preferences"]["hidden_tool_cards"])
         self.assertIn("card-deployer", p3["preferences"]["hidden_tool_cards"])
 
+    def test_02b_corrupt_json_fallback(self):
+        user_id = f"usr-pref-corrupt-{time.time()}"
+        key = f"setting-corrupt-{time.time()}"
+
+        storage.save_user_preferences(user_id, {"theme": "valid"})
+        storage.set_setting(key, {"valid": True})
+
+        def cleanup():
+            with storage.get_db() as conn:
+                if conn is not None:
+                    conn.execute("DELETE FROM user_preferences WHERE user_id = ?;", (user_id,))
+                    conn.execute("DELETE FROM app_settings WHERE key = ?;", (key,))
+                    conn.commit()
+
+        self.addCleanup(cleanup)
+
+        with storage.get_db() as conn:
+            self.assertIsNotNone(conn)
+            conn.execute(
+                "UPDATE user_preferences SET preferences_json = ? WHERE user_id = ?;",
+                ("{not-json", user_id),
+            )
+            conn.execute(
+                "UPDATE app_settings SET value_json = ? WHERE key = ?;",
+                ("{not-json", key),
+            )
+            conn.commit()
+
+        # Corrupt preferences must fall back to defaults, not raise/leak the bad JSON.
+        self.assertEqual(storage.get_user_preferences(user_id)["preferences"], storage._default_prefs())
+        # Corrupt settings JSON must also fall back to the default.
+        self.assertEqual(storage.get_setting(key, "fallback"), "fallback")
+
     def test_03_livelogs_ring_buffer(self):
         logger = logging.getLogger("supremeai.gateway")
         logger.setLevel(logging.INFO)
