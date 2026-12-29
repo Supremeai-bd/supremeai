@@ -560,3 +560,11 @@ tools:
     command: python ops/ops/guard_test_gen.py --help
     requires: Python 3.11+
     help_safe: true
+
+  - path: ops/monitoring/slo_catalog.py
+    category: ops
+    purpose: SLI/SLO catalog SSOT and error-budget evaluation for core services (Roadmap v4 O4).
+    when: Checking service SLO targets and error-budget verdicts.
+    command: python ops/monitoring/slo_catalog.py --help
+    requires: Python 3.11+
+    help_safe: true

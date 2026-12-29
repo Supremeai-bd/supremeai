@@ -1,11 +1,11 @@
 {
   "counts": {
     "manual_missing_on_disk": 0,
-    "manual_tools": 76,
+    "manual_tools": 77,
     "ops_cli": 329,
     "tower_tools": 211
   },
-  "generatedAt": "2026-12-29T00:34:16Z",
+  "generatedAt": "2026-12-29T01:00:06Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
