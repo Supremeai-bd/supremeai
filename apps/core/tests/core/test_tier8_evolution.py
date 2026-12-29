@@ -3,7 +3,6 @@
 # ==============================================================================
 
 import pytest
-
 from core.failure_fingerprint import make_fingerprint
 from core.services.auto_healer import AutoHealer
 from core.tools.learning.model_trainer import ModelTrainer
