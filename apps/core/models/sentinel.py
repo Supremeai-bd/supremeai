@@ -1,8 +1,7 @@
-from sqlalchemy import Boolean, Column, DateTime, Integer, Text
-from sqlalchemy.sql import func
-
 from core.models.base import Base
 from core.utils.uuid_gen import UUIDv7, generate_uuid7
+from sqlalchemy import Boolean, Column, DateTime, Integer, Text
+from sqlalchemy.sql import func
 
 
 class SystemDependency(Base):
