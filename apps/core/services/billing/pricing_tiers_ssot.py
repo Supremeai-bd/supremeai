@@ -27,15 +27,21 @@ def pricing_tiers_path() -> Path:
     return _DEFAULT_PATH
 
 
-def load_pricing_tiers() -> dict[str, Any]:
-    """Load + validate pricing_tiers.json. Returns {} only if truly absent."""
-    path = pricing_tiers_path()
-    if not path.exists():
+def load_pricing_tiers(path: Path | None = None) -> dict[str, Any]:
+    """Load + validate pricing_tiers.json. Returns {} only if truly absent.
+
+    বাংলা মন্তব্য (Rule 16 — Single Shared Capability, #3074): ঐচ্ছিক ``path``
+    শুধু ops CLI override-এর জন্য (quota_enforcer --pricing-path) — এটা path
+    *resolution*-এর SSOT-কে বদলায় না: সাধারণ consumer-রা কোনো আর্গুমেন্ট দেবে না,
+    PRICING_TIERS_PATH env override একমাত্র pricing_tiers_path()ই resolve করে।
+    """
+    resolved = path or pricing_tiers_path()
+    if not resolved.exists():
         return {}
-    with open(path, encoding="utf-8") as f:
+    with open(resolved, encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict) or "tiers" not in data:
-        raise ValueError(f"Invalid pricing_tiers.json at {path}: missing 'tiers'")
+        raise ValueError(f"Invalid pricing_tiers.json at {resolved}: missing 'tiers'")
     return data
 
 
