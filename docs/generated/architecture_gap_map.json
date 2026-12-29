@@ -289,6 +289,7 @@
       "ops.billing.",
       "ops.ci.",
       "ops.ci.secret_tools.",
+      "ops.compute.",
       "ops.db.",
       "ops.deploy.",
       "ops.dev.",
@@ -402,10 +403,10 @@
     ]
   },
   "graph": {
-    "modules": 2231,
-    "edges": 5922,
+    "modules": 2232,
+    "edges": 5923,
     "edge_kinds": {
-      "dispatch": 388,
+      "dispatch": 389,
       "dynamic": 61,
       "import": 4558,
       "shell": 18,
@@ -448,7 +449,6 @@
       "@.github/workflows/cross-repo-issue-sync.yml",
       "@.github/workflows/ops-maintenance.yml",
       "@.github/workflows/pr-ai-review.yml",
-      "@.github/workflows/tiny-brain-stage2-compare.yml",
       "@.github/workflows/unified-pipeline.yml",
       "@.pre-commit-config.yaml",
       "@Makefile",
@@ -475,7 +475,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2219,
+    "reachable": 2220,
     "unreachable": 12,
     "reachable_pct": 99.5
   },
@@ -789,11 +789,11 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2219,
+    "reachable_total": 2220,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1895,
+      "import": 1896,
       "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
@@ -824,12 +824,11 @@
       "@.github/workflows/ops-maintenance.yml": 1757,
       "@.github/workflows/_cd-deploy.yml": 1697,
       "@.github/workflows/_ci-mirror-sync.yml": 1690,
-      "@.github/workflows/brain-dataset-refresh.yml": 1686,
+      "@.github/workflows/brain-dataset-refresh.yml": 1689,
       "@.github/workflows/_cd-rollback.yml": 7,
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
       "@.pre-commit-config.yaml": 4,
-      "@.github/workflows/tiny-brain-stage2-compare.yml": 3,
       "@.github/actions/live-smoke/action.yml": 2,
       "@.github/actions/select-gh-token/action.yml": 2,
       "@skills/ai-knowledge-acquisition/SKILL.md": 2
@@ -67771,11 +67770,11 @@
     },
     "infra.tiny-brain-distill.compare_stage2_models": {
       "entrypoints": [
-        "@.github/workflows/tiny-brain-stage2-compare.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
         "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
-        "@.github/workflows/tiny-brain-stage2-compare.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
         "@docs/runbooks/manual_tools.yml"
       ],
       "kind": "import"
@@ -67855,7 +67854,6 @@
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/tiny-brain-stage2-compare.yml",
         "@.github/workflows/unified-pipeline.yml",
         "@.pre-commit-config.yaml",
         "@Makefile",
@@ -68243,6 +68241,7 @@
         "ops.ci.workflow_hardening_census_guard",
         "ops.ci.workflow_job_name_guard",
         "ops.ci.workflow_validity_guard",
+        "ops.compute.colab_runner",
         "ops.db",
         "ops.db.auto_migrate",
         "ops.db.generate_migration_inventory",
@@ -75404,7 +75403,6 @@
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/tiny-brain-stage2-compare.yml",
         "@.github/workflows/unified-pipeline.yml"
       ],
       "via": [
@@ -75412,7 +75410,6 @@
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/tiny-brain-stage2-compare.yml",
         "@.github/workflows/unified-pipeline.yml"
       ],
       "kind": "import"
@@ -75482,6 +75479,15 @@
         "@.github/workflows/unified-pipeline.yml",
         "@ops/ci/run_pr_checks_retry.sh",
         "ops.ci.run_all_guards"
+      ],
+      "kind": "import"
+    },
+    "ops.compute.colab_runner": {
+      "entrypoints": [
+        "@.github/workflows/brain-dataset-refresh.yml"
+      ],
+      "via": [
+        "@.github/workflows/brain-dataset-refresh.yml"
       ],
       "kind": "import"
     },
@@ -76697,6 +76703,7 @@
         "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review.yml",
@@ -76707,6 +76714,7 @@
       "via": [
         "@.github/workflows/_cd-deploy.yml",
         "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review.yml",
         "ops.ci.tiny_brain_pr_guard"

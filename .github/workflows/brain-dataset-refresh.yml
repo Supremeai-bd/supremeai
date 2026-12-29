@@ -1,15 +1,48 @@
-# Tiny Brain PR-review dataset refresh (monthly schedule + manual dispatch) — TINY-BRAIN-PR-REVIEW-PLAN P1/P2/P4.
-# মাইনার historical AI-review verdicts থেকে dataset বানায়, trainer NB + gate report
-# তৈরি করে — দুটোই artifact হিসেবে ওঠে, কোনো gate/verdict বদলায় না।
-name: Brain Dataset Refresh
+# Unified Tiny Brain Pipeline (Dataset Refresh · Stage-2 Compare · Colab Hosted MCP GPU)
+# বাংলা মন্তব্য (Rule 8 DRY): ৩টি আলাদা Tiny Brain রানকে ১টি পাইপলাইনে একত্রিত করা হয়েছে।
+# - প্রতি ৬ ঘণ্টায় schedule শুধু হালকা Dataset Refresh চালায় (ফ্রি ও সেফ)।
+# - ম্যানুয়াল workflow_dispatch-এ ৩টি boolean সুইচ দিয়ে যেকোনো ১টা, ২টা, বা ৩টাই একসাথে চালানো যায়।
+name: Tiny Brain Pipeline (Dataset · Compare · Colab)
 
 on:
   schedule:
-    # বাংলা (P4 flywheel): মাসের ১ তারিখ 03:00 UTC — dataset/shadow মাসিক refresh;
-    # artifact 30 দিন retention-এ আগের মাসেরটা download করে রাখতে হয়।
-    - cron: "0 3 1 * *"
+    - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
+      run_dataset_refresh:
+        description: "Run Dataset Refresh (mine PR reviews + train NB + shadow report)"
+        required: false
+        default: true
+        type: boolean
+      run_stage2_compare:
+        description: "Run Stage-2 base model compare trial on GitHub CPU"
+        required: false
+        default: false
+        type: boolean
+      run_colab_gpu:
+        description: "Run Google Colab Hosted MCP job (T4 GPU / TPU / CPU with guaranteed cleanup)"
+        required: false
+        default: false
+        type: boolean
+      colab_spec:
+        description: "Colab runtime spec (used when run_colab_gpu=true)"
+        required: false
+        default: "t4"
+        type: choice
+        options:
+          - t4
+          - cpu
+          - v5e1
+      models:
+        description: "Comma-separated HF model ids for Stage-2 compare (max 2, ≤1B)"
+        required: false
+        default: "Qwen/Qwen2.5-0.5B-Instruct,Qwen/Qwen3.5-0.8B"
+        type: string
+      limit:
+        description: "dynamic_plan case count for Stage-2 compare (empty = all 18)"
+        required: false
+        default: ""
+        type: string
       augment_per_class:
         description: "trainer synthetic train-only rows per class (eval/gate-এ নয়)"
         required: false
@@ -33,6 +66,7 @@ concurrency:
 jobs:
   refresh:
     name: Mine dataset + train NB (advisory artifacts)
+    if: ${{ github.event_name == 'schedule' || inputs.run_dataset_refresh }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -68,7 +102,6 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python3 ops/ci/brain_shadow_report.py --limit 1000 > shadow_report.json || true
-      # বাংলা (v13): gate/CV/calibration সারাংশ job page-এ — মাসিক trend এক ক্লিকে। Advisory।
       - name: Gate summary on job page
         if: always()
         continue-on-error: true
@@ -99,20 +132,82 @@ jobs:
             brain_pr_triage_report.json
             shadow_report.json
           if-no-files-found: error
-          retention-days: 90  # বাংলা (v13): মাসিক trend-এর জন্য আগের run ধরে রাখা
+          retention-days: 90
       - name: Upload NB model artifact (only when trainer wrote it)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: brain-pr-triage-model-${{ github.run_id }}
           path: brain_pr_triage_model.json
           if-no-files-found: ignore
-          retention-days: 90  # বাংলা (v13): মাসিক trend-এর জন্য আগের run ধরে রাখা
+          retention-days: 90
+
+  compare:
+    name: Compare Stage-2 base models (trial, no deploy)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_stage2_compare }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+      - name: Install CPU torch + transformers (bounded trial deps)
+        run: |
+          python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet "transformers>=4.50" accelerate safetensors
+      - name: Run compare trial
+        env:
+          MODELS: ${{ inputs.models }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          ARGS=(--run --confirm-models "$MODELS" --models "$MODELS" --out stage2_compare_report.json)
+          if [ -n "$LIMIT" ]; then ARGS+=(--limit "$LIMIT"); fi
+          python infra/tiny-brain-distill/compare_stage2_models.py "${ARGS[@]}"
+      - name: Upload compare report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: tiny-brain-stage2-compare-${{ github.run_id }}
+          path: stage2_compare_report.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  colab-run:
+    name: Run on Google Colab Hosted MCP (T4 / TPU / CPU)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_colab_gpu }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+      - name: Run Colab Hosted MCP job (guaranteed runtime cleanup)
+        env:
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+          COLAB_SPEC: ${{ inputs.colab_spec || 't4' }}
+        run: |
+          python3 ops/runtime/infisical_bootstrap.py python3 ops/compute/colab_runner.py \
+            --spec "$COLAB_SPEC" \
+            --out colab_run_report.json
+      - name: Upload Colab run report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: tiny-brain-colab-report-${{ github.run_id }}
+          path: colab_run_report.json
+          retention-days: 30
+          if-no-files-found: warn
 
   warning-summary:
     name: "Summarize Workflow Warnings"
     if: always()
     continue-on-error: true
-    needs: [refresh]
+    needs: [refresh, compare, colab-run]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
