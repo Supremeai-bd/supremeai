@@ -137,7 +137,7 @@ class SandboxService:
                 return None
             config = SandboxConfig(timeout_seconds=self.timeout)
             result = await provider.execute(code, language=language, config=config)
-        except Exception as exc:  # noqa: BLE001 - accurate honest FAILED (কারণসহ)
+        except Exception as exc:
             logger.warning(f"Cloud sandbox fallback failed: {exc}")
             return {
                 "status": "FAILED",
