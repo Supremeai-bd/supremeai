@@ -8,10 +8,9 @@ from typing import Any
 
 from core.cache.redis_manager import redis_manager
 from core.monitoring.logging_config import logger
+from core.services.config_service import ConfigService
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
-
-from core.services.config_service import ConfigService
 
 GLOBAL_HEALTH_CONFIG = {"health_threshold": 0.8}
 
