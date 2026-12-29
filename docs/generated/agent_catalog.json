@@ -2,10 +2,10 @@
   "counts": {
     "manual_missing_on_disk": 0,
     "manual_tools": 77,
-    "ops_cli": 332,
+    "ops_cli": 333,
     "tower_tools": 212
   },
-  "generatedAt": "2026-12-29T10:16:15Z",
+  "generatedAt": "2026-12-29T11:35:36Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -83,14 +83,15 @@
         "--changed-since",
         "--budget",
         "--write-report",
-        "--pytest-cmd"
+        "--pytest-cmd",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/advisory_fast_preflight.py",
       "purpose": "Task 9 Phase 6 (issue #1872) — ADVISORY fast-preflight (পরীক্ষামূলক)।",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -409,14 +410,15 @@
         "--pr-num",
         "--title",
         "--dry-run",
-        "--self-test"
+        "--self-test",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/bisect_lesson_feed.py",
       "purpose": "Task 9 Phase 5 (issue #1872) — bisect/revert lesson feed → ingest_pr_knowledge।",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -1262,6 +1264,19 @@
     },
     {
       "flags": [
+        "--json",
+        "--skip-labs",
+        "--lab-timeout"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/dev_verify.py",
+      "purpose": "dev_verify — এক command-এ local read-only health gate।",
+      "supports_json": true
+    },
+    {
+      "flags": [
         "--coverage",
         "--threshold",
         "--diff-base",
@@ -1293,14 +1308,15 @@
     {
       "flags": [
         "--list",
-        "--regen"
+        "--regen",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/docs_garbage_tree_sweep.py",
       "purpose": "docs_garbage_tree_sweep — tree-level Zero-Garbage Docs check (#4176).",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
