@@ -112,8 +112,8 @@ ENVIRONMENT=development
 LOG_LEVEL=INFO
 
 # Security & Passkey Authentication
-ADMIN_PASSKEY=admin_local_secret_2026
-JWT_SECRET=super_secret_jwt_key_local_only
+ADMIN_PASSKEY=<YOUR_LOCAL_ADMIN_PASSKEY>
+JWT_SECRET=<YOUR_LOCAL_JWT_SECRET>  <!-- বাংলা (D6): স্যাম্পল ভ্যালু placeholder-এ বদলানো হল — copy-paste মিসকনফিগ ঝুঁকি শূন্য -->
 
 # GitHub GitOps Control Plane
 GITHUB_TOKEN=ghp_yourPersonalAccessTokenHere

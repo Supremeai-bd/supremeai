@@ -128,3 +128,24 @@ source_modules =
 forbidden_modules =
     apps.core._monitoring_legacy
 allow_indirect_imports = true
+
+
+# --- Contract 5: gateway must reach core.security via the public facade only ------
+# বাংলা মন্তব্য (D5, অডিট 2026-12-30): gateway-এর সমান্তরাল auth ডোমেইন core-এর গভীর
+# private সিকিউরিটি সাবপ্যাকেজ (authentication.*) সরাসরি import করছিল (check_totp,
+# Role — দুটোই এখন facade-এ export করা)। deep-import ban + facade route = আজকের
+# boundary-lock; ৪টি circuit-breaker-এর consolidation পরের ধাপ।
+[importlinter:contract:gateway-no-core-security-private]
+name = gateway consumes core.security only through the public facade
+type = forbidden
+source_modules =
+    apps.gateway
+forbidden_modules =
+    apps.core.security.authentication
+allow_indirect_imports = true
+# একটাই declared exception: gateway-এর pytest RBAC-override টেস্ট production-এর
+# dependency-object (core.security.authentication.rbac.get_current_user_token)-কেই
+# override করে — facade-অবজেক্ট দিয়ে override করলে টেস্ট অর্থহীন হয়ে যেত। production
+# gateway-এ শূন্য deep-import (verified: grep)।
+ignored_imports =
+    apps.gateway.tests.routes.test_connections -> apps.core.security.authentication.rbac
