@@ -63,7 +63,7 @@ VALID_SKILL_PAYLOAD = {"skill_name": "contract_skill", "code": "def run():\n    
 
 # The fake store contract moved to the shared testing module (anti-duplication
 # guard fix): both this suite and the stateful-actions T2 tests use it.
-from core.testing.hitl_fake_store import (  # noqa: E402  (module-level re-export)
+from core.testing.hitl_fake_store import (
     FakeClient as _FakeClient,
 )
 from core.testing.hitl_fake_store import (
@@ -71,9 +71,6 @@ from core.testing.hitl_fake_store import (
 )
 from core.testing.hitl_fake_store import (
     FakeDocument as _FakeDocument,
-)
-from core.testing.hitl_fake_store import (
-    FakeQuery as _FakeQuery,
 )
 from core.testing.hitl_fake_store import (
     FakeShim as _FakeShim,
@@ -406,4 +403,4 @@ def test_unknown_target_fails_closed_before_flip(
 
 def _store_of(engine: HITLEngine) -> _FakeStore:
     """Recover the backing fake store from the engine's db shim."""
-    return engine.db.client._store  # noqa: SLF001 — test introspection
+    return engine.db.client._store
