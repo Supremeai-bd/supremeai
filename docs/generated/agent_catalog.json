@@ -1,11 +1,11 @@
 {
   "counts": {
     "manual_missing_on_disk": 0,
-    "manual_tools": 79,
-    "ops_cli": 334,
+    "manual_tools": 80,
+    "ops_cli": 335,
     "tower_tools": 215
   },
-  "generatedAt": "2026-12-30T00:32:16Z",
+  "generatedAt": "2026-12-30T07:27:46Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -1069,6 +1069,27 @@
       "manual": null,
       "path": "ops/ci/core_gateway_parity_guard.py",
       "purpose": "ops/ci/core_gateway_parity_guard.py — Parity & Split-Brain Prevention Guard (#761).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--dispatch",
+        "--check",
+        "--pr-number",
+        "--sha",
+        "--base-sha",
+        "--head-repo",
+        "--target"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/core_workflow_dispatch.py --check --pr-number 0 --sha 0000000",
+        "help_safe": true
+      },
+      "path": "ops/ci/core_workflow_dispatch.py",
+      "purpose": "core_workflow_dispatch.py — lightweight core -> public CI dispatch (Plan Phase 1).",
       "supports_json": false
     },
     {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T00:32:16Z",
+  "generatedAt": "2026-12-30T07:27:46Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -116,6 +116,7 @@
     "contract_fuzz_guard.py",
     "contract_parity_guard.py",
     "core_gateway_parity_guard.py",
+    "core_workflow_dispatch.py",
     "coverage_baseline.py",
     "coverage_quality_gate.py",
     "create_cross_repo_patch.py",
@@ -497,9 +498,7 @@
     {
       "file": "brain-dataset-refresh.yml",
       "name": "Tiny Brain Pipeline (Dataset · Compare · Colab)",
-      "schedules": [
-        "0 */6 * * *"
-      ]
+      "schedules": []
     },
     {
       "file": "ci-pr.yml",
