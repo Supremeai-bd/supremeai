@@ -20,6 +20,8 @@ Usage:
 """
 from __future__ import annotations
 
+import json
+
 import argparse
 import os
 import re
@@ -166,7 +168,7 @@ SELF_TEST_BODIES = {
 }
 
 
-def self_test() -> int:
+def self_test(as_json: bool = False) -> int:
     checks = [
         ("clean", []),
         ("duplicate_id", ["duplicate task id OA-001"]),
@@ -174,15 +176,20 @@ def self_test() -> int:
         ("no_marker", ["missing marker"]),
         ("entry_outside_marker", ["OUTSIDE the marker block"]),
     ]
+    dest = sys.stderr if as_json else sys.stdout
     failed = False
+    results = []
     for name, expected in checks:
         problems = lint_queue(SELF_TEST_BODIES[name])
         ok = len(problems) == len(expected) and all(
             any(exp in problem for problem in problems) for exp in expected
         )
-        print(f"[{'PASS' if ok else 'FAILED'}] self-test {name}")
+        print(f"[{'PASS' if ok else 'FAILED'}] self-test {name}", file=dest)
+        results.append({"name": name, "ok": ok})
         failed = failed or not ok
-    print(f"[{'PASS' if not failed else 'FAILED'}] owner-action-queue self-test")
+    print(f"[{'PASS' if not failed else 'FAILED'}] owner-action-queue self-test", file=dest)
+    if as_json:
+        print(json.dumps({"ok": not failed, "mode": "self-test", "checks": results}, ensure_ascii=False, indent=2))
     return 1 if failed else 0
 
 
@@ -192,22 +199,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--issue", type=int, default=DEFAULT_ISSUE)
     parser.add_argument("--stdin", action="store_true", help="lint a body from stdin")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--json", action="store_true", help="stdout JSON (agent contract; human lines to stderr)")
     args = parser.parse_args(argv)
+    dest = sys.stderr if args.json else sys.stdout
+    mode = "stdin" if args.stdin else "check"
+    issue_ref = None if args.stdin else args.issue
 
     if args.self_test:
-        return self_test()
+        return self_test(as_json=args.json)
     try:
         body = sys.stdin.read() if args.stdin else _fetch_issue_body(args.issue)
     except subprocess.CalledProcessError as exc:
-        print(f"::warning::Could not fetch issue #{args.issue}: {exc.stderr[:200]}")
+        print(f"::warning::Could not fetch issue #{args.issue}: {exc.stderr[:200]}", file=dest)
+        if args.json:
+            print(json.dumps({"ok": False, "mode": mode, "issue": issue_ref, "error": (exc.stderr or "")[:200]}, ensure_ascii=False, indent=2))
         return 2
     problems = lint_queue(body)
     if problems:
-        print(f"[FAILED] Owner Action Queue lint - {len(problems)} problem(s):")
+        print(f"[FAILED] Owner Action Queue lint - {len(problems)} problem(s):", file=dest)
         for problem in problems:
-            print(f"  - {problem}")
+            print(f"  - {problem}", file=dest)
+        if args.json:
+            print(json.dumps({"ok": False, "mode": mode, "issue": issue_ref, "problems": problems}, ensure_ascii=False, indent=2))
         return 1
-    print(f"[PASS] Owner Action Queue #{args.issue} is well-formed (unique ids, admin-only done)")
+    print(f"[PASS] Owner Action Queue #{args.issue} is well-formed (unique ids, admin-only done)", file=dest)
+    if args.json:
+        print(json.dumps({"ok": True, "mode": mode, "issue": issue_ref, "problems": []}, ensure_ascii=False, indent=2))
     return 0
 
 

@@ -400,7 +400,7 @@
 | `ops/ci/line_budget_guard.py` | line_budget_guard.py — Mechanical Anti-Bloat Guard for SupremeAI Core Scripts. | no | - |
 | `ops/ci/llm_vendor_pool.py` | Vendor-diverse LLM pool for the advisory AI PR review (owner request, 2026-12-11). | no | - |
 | `ops/ci/lockfile_promise_guard.py` | SupremeAI — Lockfile Promise Guard (U6 tripwire for the #1745/#3481 doc-plane class). | no | - |
-| `ops/ci/manifest_parity_guard.py` | manifest_parity_guard.py — তিন ম্যানিফেস্টের সমতা ও অঘোষিত-আমদানি র্যাচেট। | no | - |
+| `ops/ci/manifest_parity_guard.py` | manifest_parity_guard.py — তিন ম্যানিফেস্টের সমতা ও অঘোষিত-আমদানি র্যাচেট। | yes | - |
 | `ops/ci/manifest_parity_helpers.py` | manifest_parity_helpers — ম্যানিফেস্ট পার্সার ও অঘোষিত-আমদানি স্ক্যানার (manifest_parity_g | no | - |
 | `ops/ci/mark_branch_state.py` | Branch State Manager — lightweight label transitions (#4200). | no | - |
 | `ops/ci/master_secret_shield.py` | ops/ci/master_secret_shield.py — Dynamic Universal Secret Leak Shield. | no | - |
@@ -433,8 +433,8 @@
 | `ops/ci/open_core_sync_staleness_watchdog.py` | open_core_sync_staleness_watchdog.py — open→core sync staleness guard (#2756). | no | - |
 | `ops/ci/openapi_breaking_guard.py` | openapi_breaking_guard.py — machine revision-diff gate for the stable external contract (# | no | - |
 | `ops/ci/openapi_servers.py` | স্পেকের `servers` — এক জায়গায়, দুই ইঞ্জিনের জন্য (#2080 Phase 3)। | no | - |
-| `ops/ci/openapi_spec_parity_guard.py` | OpenAPI spec parity — committed `core/openapi.json` কোডের সাথে মেলে কি না (#2080)। | no | - |
-| `ops/ci/owner_action_queue_guard.py` | Lint the Owner Action Queue issue (owner-action-queue v1) - admin-only done edits. | no | - |
+| `ops/ci/openapi_spec_parity_guard.py` | OpenAPI spec parity — committed `core/openapi.json` কোডের সাথে মেলে কি না (#2080)। | yes | - |
+| `ops/ci/owner_action_queue_guard.py` | Lint the Owner Action Queue issue (owner-action-queue v1) - admin-only done edits. | yes | - |
 | `ops/ci/owner_approval.py` | Owner-approval lane: out-of-queue hold, single bundle PR, release on owner Approve (#1420) | no | - |
 | `ops/ci/owner_approval_reconcile.py` | বাংলা: হারানো owner-approval event-এর safety net (`owner_approval.py reconcile`)। | no | - |
 | `ops/ci/ownership_check.py` | CODEOWNERS ownership verification (P1). | no | - |
@@ -490,7 +490,7 @@
 | `ops/ci/repo_paths.py` | Single source of truth for resolving repo-relative paths. | no | - |
 | `ops/ci/repo_surface_manifest.py` | Repo surface manifest — workflow/lockfile/script surface-এর snapshot ও drift। | yes | yes |
 | `ops/ci/repo_sync_router.py` | Diff-gated 4-zone repo sync router (SSOT: ops/ci/repo_sync_manifest.yml). | no | - |
-| `ops/ci/resolve_execution_tier.py` | Evaluate runner availability and compute the execution target for CI/CD and Audits. | no | - |
+| `ops/ci/resolve_execution_tier.py` | Evaluate runner availability and compute the execution target for CI/CD and Audits. | yes | - |
 | `ops/ci/resolve_production_targets.py` | Canonical production target resolution (issue #1132 — single contract). | no | - |
 | `ops/ci/rls_rbac_auditor.py` | rls_rbac_auditor.py | yes | - |
 | `ops/ci/root_layout_guard.py` | 9-Folder Canonical Root Allowlist Guard (#2567). | no | yes |
@@ -507,7 +507,7 @@
 | `ops/ci/satellite_residue_guard.py` | satellite_residue_guard.py — Satellite Nested-Anchor Residue Guard (#1676, detection half) | yes | - |
 | `ops/ci/satellite_trigger_integrity_guard.py` | satellite_trigger_integrity_guard.py — preventive tripwire for satellite | yes | - |
 | `ops/ci/scan_secret_logs.py` | Pre-commit secret-pattern scanner for the browser runtime (WO #1361). | no | - |
-| `ops/ci/schedule_watchdog.py` | Schedule Watchdog — visibility-flip cron self-heal (#58, Plan-B of #52). | no | - |
+| `ops/ci/schedule_watchdog.py` | Schedule Watchdog — visibility-flip cron self-heal (#58, Plan-B of #52). | yes | - |
 | `ops/ci/schema_contract.py` | Schema contract guard — verifies required tables have corresponding migrations. | yes | - |
 | `ops/ci/scope_intake.py` | Scope intake — Tower/agent task-এর আগে লিখিত scope, পরে enforce। | yes | yes |
 | `ops/ci/secondary_service_probes.py` | Secondary-service runtime evidence probes (issue #1100). | no | - |
@@ -541,7 +541,7 @@
 | `ops/ci/sync_to_public_repo.py` | ops/ci/sync_to_public_repo.py | no | - |
 | `ops/ci/sync_versions.py` | sync_versions.py — ভার্সন-এক-উৎস (SSOT) গেট (Q2 quick-win)। | no | - |
 | `ops/ci/telemetry_attr_guard.py` | telemetry_attr_guard.py — span-attribute call-site census guard (issue #1012, AC5). | no | - |
-| `ops/ci/tenant_negative_battery.py` | Tenant isolation negative-test battery (#1343) — bridge-20261027-tenant-dogfood. | no | - |
+| `ops/ci/tenant_negative_battery.py` | Tenant isolation negative-test battery (#1343) — bridge-20261027-tenant-dogfood. | yes | - |
 | `ops/ci/test_apply_cross_repo_patch.py` |  | no | - |
 | `ops/ci/test_date_guard.py` | Hardcoded-date test fixture guard (Issue #996 P0.3) — WARNING-ONLY. | no | - |
 | `ops/ci/test_parity_guard.py` | Test parity guard (plan §7 / §10.4) — SELF-ADAPTING (v2). | yes | - |
@@ -572,4 +572,4 @@
 | `ops/ci/workflow_annotation_summary.py` | Summarize completed-run GitHub annotations without copying untrusted messages. | no | - |
 | `ops/ci/workflow_hardening_census_guard.py` | workflow_hardening_census_guard.py — closure-integrity tripwire for the CI | yes | - |
 | `ops/ci/workflow_job_name_guard.py` | Guard: every job in .github/workflows/*.yml must declare a `name:` field. | yes | - |
-| `ops/ci/workflow_validity_guard.py` | Workflow structural validity guard. | no | - |
+| `ops/ci/workflow_validity_guard.py` | Workflow structural validity guard. | yes | - |

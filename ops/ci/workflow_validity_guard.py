@@ -62,6 +62,8 @@ Exit codes: 0 clean, 1 problems found, 2 usage/parse error.
 
 from __future__ import annotations
 
+import json
+
 import re
 import sys
 from pathlib import Path
@@ -378,23 +380,31 @@ _CASES: list[tuple[str, str, bool]] = [
 ]
 
 
-def self_test() -> int:
+def self_test(as_json: bool = False) -> int:
+    dest = sys.stderr if as_json else sys.stdout
     failures = 0
+    failed_titles: list[str] = []
     for title, text, should_pass in _CASES:
         found = validate("<case>", text)
         ok = (not found) if should_pass else bool(found)
-        print(f"  [{'ok  ' if ok else 'FAIL'}] {title}")
+        print(f"  [{'ok  ' if ok else 'FAIL'}] {title}", file=dest)
         if not ok:
             failures += 1
-            print(f"        expected {'clean' if should_pass else 'problems'}, got {found}")
+            failed_titles.append(title)
+            print(f"        expected {'clean' if should_pass else 'problems'}, got {found}", file=dest)
     total = len(_CASES)
-    print(f"\n--self-test: {total - failures}/{total} passed")
+    print(f"\n--self-test: {total - failures}/{total} passed", file=dest)
+    if as_json:
+        print(json.dumps({"ok": failures == 0, "mode": "self-test", "total": total, "passed": total - failures, "failures": failed_titles}, ensure_ascii=False, indent=2))
     return 0 if failures == 0 else 1
 
 
 def main(argv: list[str]) -> int:
+    as_json = "--json" in argv
+    argv = [a for a in argv if a != "--json"]
+    dest = sys.stderr if as_json else sys.stdout
     if "--self-test" in argv:
-        return self_test()
+        return self_test(as_json=as_json)
 
     if "--check" in argv or len(argv) == 1:
         root = Path(__file__).resolve().parents[2]
@@ -405,6 +415,8 @@ def main(argv: list[str]) -> int:
 
     if not targets:
         print("ERROR: no workflow files found", file=sys.stderr)
+        if as_json:
+            print(json.dumps({"ok": False, "reason": "no workflow files found", "files": 0, "problems": ["no workflow files found"]}, ensure_ascii=False, indent=2))
         return 2
 
     problems: list[str] = []
@@ -424,12 +436,16 @@ def main(argv: list[str]) -> int:
     problems.extend(check_reusable_permissions(workflows))
 
     if problems:
-        print(f"FAIL: {len(problems)} problem(s)")
+        print(f"FAIL: {len(problems)} problem(s)", file=dest)
         for problem in problems:
-            print(f"  - {problem}")
+            print(f"  - {problem}", file=dest)
+        if as_json:
+            print(json.dumps({"ok": False, "files": len(targets), "problems": problems}, ensure_ascii=False, indent=2))
         return 1
 
-    print(f"OK: {len(targets)} workflow/action file(s) structured correctly")
+    print(f"OK: {len(targets)} workflow/action file(s) structured correctly", file=dest)
+    if as_json:
+        print(json.dumps({"ok": True, "files": len(targets), "problems": []}, ensure_ascii=False, indent=2))
     return 0
 
 

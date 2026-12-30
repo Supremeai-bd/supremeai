@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 from dataclasses import dataclass, field
@@ -205,7 +206,7 @@ def write_baseline(root: Path, path: Path) -> int:
     return 0
 
 
-def self_test() -> int:
+def self_test(as_json: bool = False) -> int:
     """গার্ডের যুক্তি ফিক্সচার দিয়ে যাচাই — রেপোর বর্তমান অবস্থার উপর নির্ভর করে না।"""
     failures: list[str] = []
 
@@ -251,12 +252,17 @@ def self_test() -> int:
         check("conftest imports are ignored", "pytest" not in v.undeclared_imports)
         check("stdlib is never flagged", "json" not in v.undeclared_imports)
 
+    dest = sys.stderr if as_json else sys.stdout
     if failures:
-        print("SELF-TEST FAIL:")
+        print("SELF-TEST FAIL:", file=dest)
         for label in failures:
-            print(f"   - {label}")
+            print(f"   - {label}", file=dest)
+        if as_json:
+            print(json.dumps({"ok": False, "mode": "self-test", "failures": failures}, ensure_ascii=False, indent=2))
         return 1
-    print("manifest_parity_guard self-test: OK (15 checks)")
+    print("manifest_parity_guard self-test: OK (15 checks)", file=dest)
+    if as_json:
+        print(json.dumps({"ok": True, "mode": "self-test", "failures": []}, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -266,28 +272,52 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--self-test", action="store_true", help="গার্ডের নিজের যুক্তি যাচাই")
     parser.add_argument("--write-baseline", action="store_true", help="baseline-এ লেখো")
     parser.add_argument("--baseline", default=None, help=f"বিকল্প baseline ফাইল (ডিফল্ট: {BASELINE})")
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract; human লাইন stderr-এ)")
     args = parser.parse_args(argv)
+    dest = sys.stderr if args.json else sys.stdout
 
     if args.self_test:
-        return self_test()
+        return self_test(as_json=args.json)
     if args.write_baseline:
         target = Path(args.baseline) if args.baseline else REPO_ROOT / BASELINE
+        if args.json:
+            with contextlib.redirect_stdout(sys.stderr):
+                rc = write_baseline(REPO_ROOT, target)
+            print(json.dumps({"ok": rc == 0, "mode": "write-baseline", "path": str(target)}, ensure_ascii=False, indent=2))
+            return rc
         return write_baseline(REPO_ROOT, target)
 
     baseline = Path(args.baseline) if args.baseline else None
     violations = evaluate(REPO_ROOT, baseline_path=baseline)
     if violations.total == 0:
-        print("✅ manifest parity: lock ↔ pyproject ↔ আমদানি — সব মিলে আছে।")
+        print("✅ manifest parity: lock ↔ pyproject ↔ আমদানি — সব মিলে আছে।", file=dest)
+        if args.json:
+            print(json.dumps({"ok": True, "mode": "check", "total": 0, "missing_from_lock": [], "version_conflicts": [], "downgrades": [], "undeclared_imports": {}}, ensure_ascii=False, indent=2))
         return 0
 
-    _print_report(violations)
+    if args.json:
+        with contextlib.redirect_stdout(sys.stderr):
+            _print_report(violations)
+    else:
+        _print_report(violations)
     print(
         f"\n❌ manifest parity guard: {violations.total} লঙ্ঘন "
         f"(lock-এ অনুপস্থিত {len(violations.missing_from_lock)}, "
         f"ভার্সন-সাংঘর্ষিক {len(violations.version_conflicts)}, "
         f"ডাউনগ্রেড {len(violations.downgrades)}, "
-        f"অঘোষিত আমদানি {len(violations.undeclared_imports)})।"
+        f"অঘোষিত আমদানি {len(violations.undeclared_imports)})।",
+        file=dest,
     )
+    if args.json:
+        print(json.dumps({
+            "ok": False,
+            "mode": "check",
+            "total": violations.total,
+            "missing_from_lock": list(violations.missing_from_lock),
+            "version_conflicts": list(violations.version_conflicts),
+            "downgrades": list(violations.downgrades),
+            "undeclared_imports": {k: list(vf) for k, vf in violations.undeclared_imports.items()},
+        }, ensure_ascii=False, indent=2))
     return 1
 
 

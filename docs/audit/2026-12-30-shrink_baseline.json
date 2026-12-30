@@ -1,5 +1,5 @@
 {
- "def_total": 16736,
+ "def_total": 16747,
  "def_excl_tests_ci": 14598,
  "dead_ops": [],
  "note": "Shrink Batch-0 baseline (AST import-graph closure). Regenerate with: python3 ops/ci/shrink_closure_check.py --write-baseline"
