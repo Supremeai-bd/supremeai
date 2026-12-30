@@ -124,24 +124,32 @@ def api(method: str, path: str, token: str, body: dict | None = None) -> tuple[i
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="report only — কোনো লেখা নয়")
+    ap.add_argument("--json", action="store_true", help="stdout JSON (agent contract; human lines to stderr)")
     args = ap.parse_args()
+    dest = sys.stderr if args.json else sys.stdout
 
     token = os.environ.get("GH_TOKEN", "").strip()
     repo = os.environ.get("GH_REPO", "").strip()
     if not token or "/" not in repo:
         print("WATCHDOG: GH_TOKEN/GH_REPO missing — fail-closed (non-zero)", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"ok": False, "reason": "GH_TOKEN/GH_REPO missing", "dry_run": args.dry_run}, ensure_ascii=False, indent=2))
         return 2
 
     _owner, _name = repo.split("/", 1)
     code, repo_info = api("GET", f"/repos/{repo}", token)
     if code != 200:
         print(f"WATCHDOG: repo lookup failed ({code})", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"ok": False, "reason": "repo lookup failed", "code": code, "dry_run": args.dry_run}, ensure_ascii=False, indent=2))
         return 2
     default_branch = repo_info["default_branch"]
 
     code, tree = api("GET", f"/repos/{repo}/contents/.github/workflows", token)
     if code != 200:
         print(f"WATCHDOG: workflows listing failed ({code})", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"ok": False, "reason": "workflows listing failed", "code": code, "dry_run": args.dry_run}, ensure_ascii=False, indent=2))
         return 2
 
     import yaml  # runner: pip install pyyaml (workflow step)
@@ -149,6 +157,8 @@ def main() -> int:
     code, wfs = api("GET", f"/repos/{repo}/actions/workflows?per_page=100", token)
     if code != 200:
         print(f"WATCHDOG: workflows api failed ({code})", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"ok": False, "reason": "workflows api failed", "code": code, "dry_run": args.dry_run}, ensure_ascii=False, indent=2))
         return 2
     wf_by_path = {w["path"]: w for w in wfs.get("workflows", [])}
 
@@ -292,10 +302,12 @@ def main() -> int:
                 line += " | comp=skipped(recent-activity)"
         report.append(line)
 
-    print("WATCHDOG sweep report (UTC {})".format(now.isoformat(timespec="seconds")))
+    print("WATCHDOG sweep report (UTC {})".format(now.isoformat(timespec="seconds")), file=dest)
     for ln in report:
-        print("  " + ln)
-    print(f"WATCHDOG summary: re_armed={re_armed} compensated={compensated} dry_run={args.dry_run}")
+        print("  " + ln, file=dest)
+    print(f"WATCHDOG summary: re_armed={re_armed} compensated={compensated} dry_run={args.dry_run}", file=dest)
+    if args.json:
+        print(json.dumps({"ok": not evidence_missing, "dry_run": args.dry_run, "re_armed": re_armed, "compensated": compensated, "evidence_missing": evidence_missing, "report": report}, ensure_ascii=False, indent=2))
     if evidence_missing:
         print("WATCHDOG: evidence unavailable or self-heal failed; inspect the report", file=sys.stderr)
         return 1
