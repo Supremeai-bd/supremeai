@@ -58,9 +58,11 @@ def resolve_tier() -> str:
     return "github-ubuntu-emergency"
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    as_json = "--json" in raw
     tier = resolve_tier()
-    print(f"SELECTED_EXECUTION_TIER={tier}")
+    print(f"SELECTED_EXECUTION_TIER={tier}", file=sys.stderr if as_json else sys.stdout)
 
     github_output = os.environ.get("GITHUB_OUTPUT")
     if github_output:
@@ -69,6 +71,13 @@ def main() -> int:
             f.write(f"is_local_online={'true' if tier == 'local-self-hosted' else 'false'}\n")
             f.write(f"render_quota_exhausted={'true' if tier == 'github-ubuntu-emergency' else 'false'}\n")
 
+    if as_json:
+        print(json.dumps({
+            "ok": True,
+            "tier": tier,
+            "is_local_online": tier == "local-self-hosted",
+            "render_quota_exhausted": tier == "github-ubuntu-emergency",
+        }, ensure_ascii=False, indent=2))
     return 0
 
 
