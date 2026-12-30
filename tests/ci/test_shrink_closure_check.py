@@ -27,6 +27,6 @@ def test_relative_import_resolves():
 
 
 def test_ops_subdir_bare_import_resolves():
-    known = {"tests/test_x.py", "ops/tower/work_queue_query_reference.py"}
-    assert M._resolve("tests/test_x.py", "work_queue_query_reference", 0,
-                      known) == "ops/tower/work_queue_query_reference.py"
+    known = {"tests/test_x.py", "ops/orchestrator/auto_budget_guardian.py"}
+    assert M._resolve("tests/test_x.py", "auto_budget_guardian", 0,
+                      known) == "ops/orchestrator/auto_budget_guardian.py"

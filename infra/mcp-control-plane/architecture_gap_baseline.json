@@ -30,8 +30,7 @@
     "infra.zero_cost",
     "ops.ci.apply_cross_repo_patch",
     "ops.orchestrator",
-    "ops.orchestrator.auto_budget_guardian",
-    "ops.tower.work_queue_query_reference"
+    "ops.orchestrator.auto_budget_guardian"
   ],
   "dispositions": {
     "infra.hf-tiny-brain-space.app": {
@@ -73,10 +72,6 @@
     "ops.orchestrator.auto_budget_guardian": {
       "disposition": "standalone_ops_tooling",
       "evidence": "Standalone budget-guardian daemon script (module docstring: periodic free-tier quota checks, pause providers over 80%); run as script, not imported."
-    },
-    "ops.tower.work_queue_query_reference": {
-      "disposition": "test_only_entrypoint",
-      "evidence": "Reachable only from tests/test_s05_unified_queue.py (see _entry_unreachable_modules_note); spec/reference implementation, not deployed."
     }
   },
   "_dispositions_note": "Audit P0-3 dispositions (2026-12-28): every frozen unreachable module carries an explicit class + evidence above — externally_invoked_entrypoint/tooling = script/CI/external invocation is the entrypoint; test_only_entrypoint = reachable only from tests; frozen_legacy* = superseded but retained frozen; standalone_ops_tooling/ci_tooling_entrypoint = operator/CI script-mode entrypoints. No module here is an unexplained orphan (guardian category intentional_isolated for all 12). The baseline stamp (ops/ci/_arch_baseline_stamp.py) preserves unknown keys; a future deliberate re-baseline must carry dispositions over for still-unreachable modules.",
