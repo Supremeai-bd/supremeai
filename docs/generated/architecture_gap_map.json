@@ -475,9 +475,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2226,
-    "unreachable": 11,
-    "reachable_pct": 99.5
+    "reachable": 2228,
+    "unreachable": 9,
+    "reachable_pct": 99.6
   },
   "cycles": {
     "count": 14,
@@ -789,42 +789,42 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2226,
+    "reachable_total": 2228,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1902,
+      "import": 1904,
       "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
-      "apps.gateway.service.app": 1748,
-      "apps.browser.main": 1682,
-      "apps.core.services.brain.main": 1682,
-      "apps.core.worker": 1682,
+      "apps.gateway.service.app": 1750,
+      "apps.browser.main": 1684,
+      "apps.core.services.brain.main": 1684,
+      "apps.core.worker": 1684,
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2107,
-      "@.github/constitution/rules.yml": 2054,
-      "@.github/workflows/ci-pr.yml": 2049,
-      "@.github/workflows/_nightly-audits.yml": 2045,
-      "@.github/actions/deep-audit/action.yml": 2036,
-      "@.github/workflows/_nightly-registries.yml": 2036,
-      "@.github/workflows/pr-ai-review.yml": 2032,
-      "@.github/workflows/unified-pipeline.yml": 2031,
-      "@.github/workflows/_nightly-tests.yml": 2028,
-      "@.github/actions/sync-pr-queue/action.yml": 2027,
-      "@Makefile": 1999,
-      "@.githooks/pre-push": 1997,
-      "@.github/workflows/_nightly-db-security.yml": 1997,
-      "@.github/workflows/_ci-ops-sync.yml": 1776,
-      "@.github/workflows/_nightly-governance.yml": 1766,
-      "@.github/workflows/_nightly-hygiene.yml": 1759,
-      "@.github/workflows/_nightly-monitors.yml": 1759,
-      "@.github/workflows/ops-maintenance.yml": 1758,
-      "@.github/workflows/_cd-deploy.yml": 1698,
-      "@.github/workflows/brain-dataset-refresh.yml": 1695,
-      "@.github/workflows/_ci-mirror-sync.yml": 1691,
+      "@docs/runbooks/manual_tools.yml": 2109,
+      "@.github/constitution/rules.yml": 2056,
+      "@.github/workflows/ci-pr.yml": 2051,
+      "@.github/workflows/_nightly-audits.yml": 2047,
+      "@.github/actions/deep-audit/action.yml": 2038,
+      "@.github/workflows/_nightly-registries.yml": 2038,
+      "@.github/workflows/pr-ai-review.yml": 2034,
+      "@.github/workflows/unified-pipeline.yml": 2033,
+      "@.github/workflows/_nightly-tests.yml": 2030,
+      "@.github/actions/sync-pr-queue/action.yml": 2029,
+      "@Makefile": 2001,
+      "@.githooks/pre-push": 1999,
+      "@.github/workflows/_nightly-db-security.yml": 1999,
+      "@.github/workflows/_ci-ops-sync.yml": 1778,
+      "@.github/workflows/_nightly-governance.yml": 1768,
+      "@.github/workflows/_nightly-hygiene.yml": 1761,
+      "@.github/workflows/_nightly-monitors.yml": 1761,
+      "@.github/workflows/ops-maintenance.yml": 1760,
+      "@.github/workflows/_cd-deploy.yml": 1700,
+      "@.github/workflows/brain-dataset-refresh.yml": 1697,
+      "@.github/workflows/_ci-mirror-sync.yml": 1693,
       "@.github/workflows/_cd-rollback.yml": 7,
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
@@ -835,11 +835,11 @@
     }
   },
   "unreachable_summary": {
-    "total": 11,
+    "total": 9,
     "by_category": {
-      "intentional_isolated": 11
+      "intentional_isolated": 9
     },
-    "frozen_in_baseline": 11,
+    "frozen_in_baseline": 9,
     "actionable_orphans": 0
   },
   "unreachable_modules": [
@@ -851,8 +851,6 @@
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
     "ops.ci.apply_cross_repo_patch",
-    "ops.orchestrator",
-    "ops.orchestrator.auto_budget_guardian",
     "ops.tower.work_queue_query_reference"
   ],
   "unreachable_classification": {
@@ -892,16 +890,6 @@
       "frozen_in_baseline": true
     },
     "ops.ci.apply_cross_repo_patch": {
-      "category": "intentional_isolated",
-      "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
-      "frozen_in_baseline": true
-    },
-    "ops.orchestrator": {
-      "category": "intentional_isolated",
-      "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
-      "frozen_in_baseline": true
-    },
-    "ops.orchestrator.auto_budget_guardian": {
       "category": "intentional_isolated",
       "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
       "frozen_in_baseline": true
@@ -76692,6 +76680,72 @@
       ],
       "via": [
         "@.github/workflows/_nightly-monitors.yml"
+      ],
+      "kind": "import"
+    },
+    "ops.orchestrator": {
+      "entrypoints": [
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/_cd-deploy.yml",
+        "@.github/workflows/_ci-mirror-sync.yml",
+        "@.github/workflows/_ci-ops-sync.yml",
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-governance.yml",
+        "@.github/workflows/_nightly-hygiene.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/ops-maintenance.yml",
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml",
+        "apps.browser.main",
+        "apps.core.services.brain.main",
+        "apps.core.worker",
+        "apps.gateway.service.app"
+      ],
+      "via": [
+        "ops.orchestrator.auto_budget_guardian"
+      ],
+      "kind": "import"
+    },
+    "ops.orchestrator.auto_budget_guardian": {
+      "entrypoints": [
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/_cd-deploy.yml",
+        "@.github/workflows/_ci-mirror-sync.yml",
+        "@.github/workflows/_ci-ops-sync.yml",
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-governance.yml",
+        "@.github/workflows/_nightly-hygiene.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/ops-maintenance.yml",
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml",
+        "apps.browser.main",
+        "apps.core.services.brain.main",
+        "apps.core.worker",
+        "apps.gateway.service.app"
+      ],
+      "via": [
+        "apps.core.orchestration.periodic_task_scheduler"
       ],
       "kind": "import"
     },
