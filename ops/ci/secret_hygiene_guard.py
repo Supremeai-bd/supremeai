@@ -43,7 +43,8 @@ def parse_audit(path):
 def check_test_secret_isolation():
     findings = []
     forbidden = re.compile(r"TEST_ONLY_|MOCK_TOKEN|PLACEHOLDER_PAT|TOTALLY_UNKNOWN_SECRET|MISSING_SECRET")
-    targets = ["core/config_classification.py", "core/config_fields.py", "apps/core/config.py"]
+    # বাংলা মন্তব্য (#2631): মৃত core/ পাথ → লাইভ apps/core/configuration/ পাথ।
+    targets = ["apps/core/configuration/config_classification.py", "apps/core/configuration/config_fields.py", "apps/core/config.py"]
     for t in targets:
         if not os.path.exists(t):
             continue
