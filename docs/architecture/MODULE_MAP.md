@@ -203,10 +203,10 @@
 |---|---|
 | `logging_config` | 644 |
 | `config` | 243 |
-| `base` | 100 |
+| `base` | 101 |
 | `db` | 68 |
 | `http_client` | 21 |
-| `degraded_mode` | 17 |
+| `degraded_mode` | 18 |
 | `embeddings` | 13 |
 | `secret_utils` | 13 |
 | `main` | 11 |

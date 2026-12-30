@@ -3,9 +3,9 @@
     "manual_missing_on_disk": 0,
     "manual_tools": 81,
     "ops_cli": 338,
-    "tower_tools": 218
+    "tower_tools": 222
   },
-  "generatedAt": "2026-12-30T18:43:48Z",
+  "generatedAt": "2026-12-30T19:13:16Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -37,16 +37,14 @@
       "supports_json": false
     },
     {
-      "flags": [
-        "--dry-run",
-        "--json"
-      ],
+      "flags": [],
       "has_format_flag": false,
-      "has_main": true,
+      "has_main": false,
       "manual": null,
+      "parse_error": true,
       "path": "ops/ci/active_slot_status.py",
-      "purpose": "Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summary.",
-      "supports_json": true
+      "purpose": "",
+      "supports_json": false
     },
     {
       "flags": [
@@ -4474,6 +4472,13 @@
       "wire_name": "action_render_deploy"
     },
     {
+      "description": "Set one env var on a Render service (WRITE-ONLY: the value is never returned, logged, or audited — only its SHA-256 hash). HITL-gated (R2): first call returns PENDING_APPROVAL; an admin approves via policy.approve, then retry with confirm=true + overrideRequestId and the SAME value. dry_run=true ret",
+      "domain": "action",
+      "name": "action.render_set_env_var",
+      "source_file": "action.tools.ts",
+      "wire_name": "action_render_set_env_var"
+    },
+    {
       "description": "Instantly bootstrap an AI agent with SupremeAI's core architecture, 5 Universal Invariants, 2-repository topology, active endpoints, and PR submission rules in a single call.",
       "domain": "misc",
       "name": "agent_context_bootstrap",
@@ -4817,6 +4822,13 @@
       "wire_name": "github_approve_workflow_run"
     },
     {
+      "description": "List live branch-ownership claims (branch → agentId, expiry) registered via github.create_branch/push_file. Read-only: check before writing to a branch another agent may own. Pass agentId to see only your own claims.",
+      "domain": "github",
+      "name": "github.branch_claims",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "github_branch_claims"
+    },
+    {
       "description": "Cancel a running GitHub Actions workflow run (admin-only; same guard class as rerun/approve).",
       "domain": "github",
       "name": "github.cancel_workflow_run",
@@ -4964,7 +4976,7 @@
       "wire_name": "github_merge_pr"
     },
     {
-      "description": "Create or update a file in an authorized GitHub repository via Contents API (main branch direct-push blocked).",
+      "description": "Create or update a file in an authorized GitHub repository via Contents API (main branch direct-push blocked). Content larger than TOWER_PUSH_FILE_OVERSIZE_BYTES (default 256KB) requires admin HITL approval bound to the exact content hash; content above the GitHub Contents API ceiling (default 1MB) ",
       "domain": "github",
       "name": "github.push_file",
       "source_file": "integrations.tools.ts",
@@ -5123,6 +5135,13 @@
       "name": "infisical.list_secret_keys",
       "source_file": "integrations.tools.ts",
       "wire_name": "infisical_list_secret_keys"
+    },
+    {
+      "description": "Request rotation for aging Infisical secret(s) by NAME (metadata only — values are never read or returned). Without `key`, lists secrets older than maxAgeDays (default 90, oldest first, max 20) and creates an admin HITL request; with `key`, requests that one secret. First call creates the approval r",
+      "domain": "infisical",
+      "name": "infisical.request_rotation",
+      "source_file": "infisical.tools.ts",
+      "wire_name": "infisical_request_rotation"
     },
     {
       "description": "Create or update a secret in Infisical v3 API.",
@@ -5914,6 +5933,13 @@
       "name": "tool_policy_list",
       "source_file": "tool-policy.tools.ts",
       "wire_name": "tool_policy_list"
+    },
+    {
+      "description": "Mine the HITL approval history (process-memory store) for repeated approvals: groups with >= minApprovals APPROVED and zero REJECTED become one-click DB-grant proposals (apply via tool_policy_set). Also reports per-action error budgets. Read-only; admin scope required.",
+      "domain": "misc",
+      "name": "tool_policy_mining_report",
+      "source_file": "tool-policy.tools.ts",
+      "wire_name": "tool_policy_mining_report"
     },
     {
       "description": "Set a dynamic tool-access grant: (scope_type, scope_value) → tool_name allow/deny. Write-through cache invalidate + audit.",

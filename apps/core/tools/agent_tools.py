@@ -290,6 +290,9 @@ async def execute_python_code(code: str) -> str:
 # সৎ সীমা: LocalSandboxRunner process-local policy enforcement (cwd-জেল +
 # env-scrub + dangerous-pattern screen + timeout + output cap)। OS-স্তরের
 # network/process confinement নয় — সেটা Docker/E2B provider-এর কাজ (R5 পথ)।
+# বাংলা (২০২৬-১২-৩০, P1-8): production-এ lane এখন Docker→E2B chain ডিফল্ট
+# (_sandbox_lane_mode); local শুধু dev/opt-in fallback — কোন পথে চলল তা
+# output-এর isolation= লাইনে স্পষ্ট (docker|e2b|process-local)।
 # Kill-switch: SUPREMEAI_SANDBOX_LANE_DISABLED=1 সঙ্গে সঙ্গে lane বন্ধ করে।
 _SANDBOX_LANE_MAX_TIMEOUT_S = 60.0
 _SANDBOX_LANE_MAX_CODE_CHARS = 20_000
@@ -300,6 +303,127 @@ def _sandbox_lane_root() -> Path:
     if env_root:
         return Path(env_root).expanduser().resolve()
     return (_WORKSPACE_ROOT / ".sandbox-lane").resolve()
+
+
+def _sandbox_lane_mode() -> str:
+    """Lane নির্বাচন (plan P1-8): স্পষ্ট env > production chain > local।
+
+    ``SUPREMEAI_SANDBOX_PROVIDER`` (docker|e2b|codesandbox|local) থাকলে সেটাই;
+    নইলে production-এ Docker→cloud chain, dev-এ process-local। কোনো পথেই
+    lane মিথ্যা দাবি করে না — output-এ সবসময় ``isolation=`` লেবেল থাকে।
+    """
+    explicit = os.getenv("SUPREMEAI_SANDBOX_PROVIDER", "").strip().lower()
+    if explicit:
+        return explicit
+    try:
+        from core.degraded_mode import is_production
+
+        if is_production():
+            return "production"
+    except Exception:
+        pass
+    return "local"
+
+
+def _sandbox_gate_code(code: str) -> str | None:
+    """Remote/docker dispatch-এর আগের host-side gate (cloud পথের সমান): AST + firewall।"""
+    try:
+        from core.security.scanning.ast_scanner import validate_code_for_sandbox
+
+        is_safe, reason = validate_code_for_sandbox(code)
+        if not is_safe:
+            return f"Execution blocked by sandbox policy: {reason}"
+    except Exception:
+        return "Execution blocked: sandbox validator unavailable."
+    lowered = code.lower()
+    if any(kw in lowered for kw in ("rm -rf", "mkfs", "dd if=", "shutdown", "reboot")):
+        return "Execution blocked: Security Firewall — forbidden patterns in code."
+    return None
+
+
+def _format_sandbox_lane_result(
+    isolation: str, stdout: str, stderr: str, exit_code: int, error: str | None = None
+) -> str:
+    parts = [f"isolation={isolation}", f"exit_code={exit_code}"]
+    if stdout:
+        parts.append(f"stdout:\n{stdout}")
+    if stderr:
+        parts.append(f"stderr:\n{stderr}")
+    if error:
+        parts.append(f"error: {error}")
+    return "\n".join(parts)
+
+
+async def _sandbox_execute_via_docker(code: str, timeout_s: float) -> str | None:
+    """Docker lane (execute_python_code-এর একই DockerSandbox)। None = docker অনুপলব্ধ।"""
+    try:
+        from core.tools.devops.docker_sandbox import DockerSandbox
+
+        sandbox = await asyncio.to_thread(DockerSandbox, image="python:3.11-slim")
+    except Exception:
+        return None
+    if sandbox is None or not getattr(sandbox, "docker_available", False):
+        return None
+    try:
+        result = await asyncio.to_thread(sandbox.run_secure, code, int(max(1, timeout_s)))
+    except Exception as exc:
+        logger.warning(f"sandbox_execute docker lane failed: {exc}")
+        return None
+    if not isinstance(result, dict):
+        return None
+    success = bool(result.get("success"))
+    return _format_sandbox_lane_result(
+        "docker",
+        str(result.get("stdout") or ""),
+        str(result.get("stderr") or ""),
+        0 if success else 1,
+        (str(result.get("error") or "") or None) if not success else None,
+    )
+
+
+async def _sandbox_execute_via_cloud_provider(
+    code: str, timeout_s: float, lane: str
+) -> str | None:
+    """Registry cloud provider (e2b/codesandbox) lane। None = unconfigured/unhealthy।"""
+    try:
+        import core.sandbox as sandbox_pkg
+        from core.sandbox.base import SandboxConfig
+
+        provider = sandbox_pkg.sandbox_registry.get(lane)
+        if provider is None or not await provider.health_check():
+            return None
+        result = await provider.execute(
+            code,
+            language="python",
+            config=SandboxConfig(timeout_seconds=int(max(1, timeout_s))),
+        )
+    except Exception as exc:
+        logger.warning(f"sandbox_execute cloud lane ({lane}) failed: {exc}")
+        return None
+    return _format_sandbox_lane_result(
+        provider.provider_name,
+        result.stdout or "",
+        result.stderr or "",
+        result.exit_code,
+    )
+
+
+async def _sandbox_execute_routed(code: str, timeout_s: float, mode: str) -> str | None:
+    """Docker/cloud dispatch: gate → lane chain। None = সব lane অনুপলব্ধ।"""
+    blocked = _sandbox_gate_code(code)
+    if blocked is not None:
+        return blocked
+    candidates = ["docker", "e2b"] if mode == "production" else [mode]
+    for lane in candidates:
+        if lane == "docker":
+            rendered = await _sandbox_execute_via_docker(code, timeout_s)
+        elif lane in ("e2b", "codesandbox"):
+            rendered = await _sandbox_execute_via_cloud_provider(code, timeout_s, lane)
+        else:
+            rendered = None
+        if rendered is not None:
+            return rendered
+    return None
 
 
 async def sandbox_execute(code: str, timeout_s: float = 30.0) -> str:
@@ -323,6 +447,33 @@ async def sandbox_execute(code: str, timeout_s: float = 30.0) -> str:
         timeout = max(1.0, min(float(timeout_s or 30.0), _SANDBOX_LANE_MAX_TIMEOUT_S))
     except (TypeError, ValueError):
         timeout = 30.0
+    # বাংলা (২০২৬-১২-৩০, plan P1-8): production-এ Docker/cloud lane ডিফল্ট;
+    # local শুধু dev-এ (বা operator-এর স্পষ্ট opt-in fallback)। স্পষ্ট
+    # SUPREMEAI_SANDBOX_PROVIDER হলে সেটাই — অনুপলব্ধ হলে নীরব fallback নয়।
+    mode = _sandbox_lane_mode()
+    if mode != "local":
+        routed = await _sandbox_execute_routed(code, timeout, mode)
+        if routed is not None:
+            logger.info(f"🧪 [TOOL] sandbox_execute via {mode} lane (timeout={timeout}s, {len(code)} chars)")
+            return routed
+        if mode == "production":
+            if os.getenv("SUPREMEAI_SANDBOX_ALLOW_LOCAL_FALLBACK", "").strip().lower() in (
+                "1", "true", "yes",
+            ):
+                logger.warning(
+                    "sandbox_execute: production Docker/cloud lanes unavailable — "
+                    "operator-enabled process-local fallback (SUPREMEAI_SANDBOX_ALLOW_LOCAL_FALLBACK=1)."
+                )
+            else:
+                return (
+                    "Refused: production sandbox lanes unavailable (no Docker daemon and no healthy cloud provider). "
+                    "Process-local fallback stays disabled in production; set SUPREMEAI_SANDBOX_ALLOW_LOCAL_FALLBACK=1 to allow it explicitly."
+                )
+        else:
+            return (
+                f"Refused: requested sandbox provider '{mode}' is unavailable or unconfigured "
+                "(SUPREMEAI_SANDBOX_PROVIDER)."
+            )
     try:
         from core.policy.capability_seam import SandboxTier
         from core.sandbox.runner import LocalSandboxRunner, SandboxViolation
@@ -346,7 +497,8 @@ async def sandbox_execute(code: str, timeout_s: float = 30.0) -> str:
         return f"Sandbox execution timed out after {timeout:.0f}s (killed)."
     except Exception as exc:  # fail-honest: ভুয়া success কখনোই নয়
         return f"Sandbox execution failed: {exc}"
-    parts = [f"exit_code={result.returncode}"]
+    # সৎ লেবেল: এই পথ process-local policy enforcement (OS confinement নয়)।
+    parts = ["isolation=process-local", f"exit_code={result.returncode}"]
     if result.stdout:
         parts.append(f"stdout:\n{result.stdout}")
     if result.stderr:
@@ -395,6 +547,24 @@ def _is_agent_namespace_delete(tool: str, arguments: dict | None) -> bool:
     if branch.startswith("refs/heads/"):
         branch = branch[len("refs/heads/"):]
     return any(branch.startswith(p) for p in _AGENT_NAMESPACE_PREFIXES)
+
+
+def _is_deploy_preview(tool: str, arguments: dict | None) -> bool:
+    """Argument-aware ব্যতিক্রম (plan P1-6): action.render_deploy dry_run preview।
+
+    কঠোর শর্ত: ``dry_run is True`` (string "true" নয়), arguments-এ confirm=True
+    নেই, overrideRequestId নেই (approval smuggling বন্ধ)। Tower dry_run কিছুই
+    execute করে না — live service/deploy সারসংক্ষেপ ফেরত দেয় (agent+ স্তরে);
+    execute এখনো fragment-block + Tower R2 HITL-এই থাকে।
+    """
+    if tool.lower() not in ("action.render_deploy", "action_render_deploy"):
+        return False
+    args = arguments or {}
+    return (
+        args.get("dry_run") is True
+        and args.get("confirm") is not True
+        and not args.get("overrideRequestId")
+    )
 
 
 async def _call_tower_tool(name: str, arguments: dict | None = None) -> dict:
@@ -532,9 +702,10 @@ async def mcp_tower_invoke(tool: str, arguments: dict | None = None, confirm: bo
         return "Refused: the agent bridge never forwards 'confirm: true'. Destructive Tower tools require an admin/human approval flow."
     low = tool.lower()
     if any(frag in low for frag in _TOWER_DESTRUCTIVE_FRAGMENTS):
-        # বাংলা: agent-namespace delete_file একমাত্র ব্যতিক্রম (উপরে helper) —
-        # অন্য সব fragment (merge/rollback/deploy/...) আগের মতোই fail-closed block।
-        if not _is_agent_namespace_delete(tool, arguments):
+        # বাংলা: agent-namespace delete_file + deploy dry_run preview — দুটি
+        # argument-aware ব্যতিক্রম (উপরে helpers); অন্য সব fragment
+        # (merge/rollback/deploy-execute/...) আগের মতোই fail-closed block।
+        if not (_is_agent_namespace_delete(tool, arguments) or _is_deploy_preview(tool, arguments)):
             return (
                 f"Refused: target tool '{tool}' looks destructive and is blocked by the "
                 "agent bridge (fail-closed). Route through an admin approval flow."

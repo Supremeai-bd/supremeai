@@ -137,3 +137,59 @@ P0 তিনটিই সম্পন্ন:
 বাকি: P1 (migration dry-run/apply, env-set HITL, bridge deploy-preview,
 Python servers dynamic wiring, sandbox Docker default) ও P2 (approval mining,
 error-budget autonomy) — §৩-তেই পরিকল্পনা অক্ষত আছে।
+
+---
+
+## বাস্তবায়ন অগ্রগতি (২০২৬-১২-৩০, weapon round 2 — PR #3116-এর পরের PR)
+
+PR #3116 merge-এর পর বাকি P1/P2 (migration টুলটি owner-নির্দেশে বাদ) + একটি
+field incident থেকে আসা payload-cap পুনর্নকশা সম্পন্ন:
+
+**Payload-cap পুনর্নকশা (lockfile incident থেকে)** — 520K `package-lock.json` Tower
+দিয়ে push করা যাচ্ছিল না: আসল বাধা ছিল dispatch-এর `MCP_TOOL_PAYLOAD_MAX_BYTES`
+ডিফল্ট **256KB hard-refuse** (transport ছিল আগেই 1MB)। এখন স্তরবদ্ধ:
+dispatch hard-cap 2MB (env-টিউনযোগ্য) → transport 2MB (+ chunked-encoding
+streaming byte-count guard, আগে bypass ছিল) → tool-স্তরে `push_file`-এর
+decoded আকার >256KB (`TOWER_PUSH_FILE_OVERSIZE_BYTES`) হলে **content-hash-bound
+HITL** (refusal নয় — admin approve করলেই একই push যায়), >1MB
+(`TOWER_PUSH_FILE_MAX_CONTENT_BYTES`, GitHub Contents API ceiling) হলে honest
+refusal। Workflow ফাইল যাচাই: owner সিদ্ধান্তে (২০২৬-১২-২৬) agent-namespace
+branch-এ `.github/` সহ সব ফাইল autonomous — বাধা ছিল শুধু payload cap-টাই।
+
+**P1 সম্পন্ন:**
+5. **Env var SET ✅** — `action.render_set_env_var` executor-action (R2 HITL):
+   মান শুধু closure-তে; parameters/audit-এ শুধু SHA-256 hash; presence-verify;
+   ব্যর্থ হলে rollback আগের মান ফেরত/নতুন key মুছে দেয়; override-এ
+   service/key/value-hash binding (deploy-এর চেয়ে শক্ত)।
+6. **Bridge deploy-preview ✅** — argument-aware ব্যতিক্রম: `dry_run is True`
+   (confirm/overrideRequestId ছাড়া) হলে `action.render_deploy` chat থেকে
+   preview পায় (live service + latest deploy সারসংক্ষেপ, agent+ স্তরে);
+   execute fragment-block-ই থাকে।
+7. **Python MCP servers dynamic policy ✅** — `tools/mcp` ও `memory/mcp`
+   এখন `evaluate_tool_with_dynamic_policy` (একই Supabase `tool_access_policy`,
+   ~15s cache); DB না থাকলে static canonical-এ fail-open।
+8. **Sandbox Docker default ✅** — production-এ `sandbox_execute` Docker→E2B
+   chain ডিফল্ট (host-side AST+firewall gate-সহ); local শুধু dev-এ বা operator
+   opt-in (`SUPREMEAI_SANDBOX_ALLOW_LOCAL_FALLBACK=1`); সব output-এ
+   `isolation=` সৎ লেবেল। Render-এ Docker নেই বলে cloud chain-ই বাস্তব পথ।
+
+**P2 সম্পন্ন:**
+9. **Approval mining ✅** — `tool_policy_mining_report` (admin, read-only):
+   একই tool/target বারবার (>N, zero reject) approve হলে DB grant প্রস্তাব
+   (প্রয়োগ `tool_policy_set`-এ admin-ই করে; mining কখনো লেখে না)।
+10. **Error-budget autonomy ✅** — per-action সাম্প্রতিক ব্যর্থতার হার budget
+    (ডিফল্ট: ≥5 samples, ≥3 failures, rate >0.34, window 20) cross করলে
+    R0/R1 auto-allow → REQUIRE_APPROVAL (PolicyEngine); সাফল্য জমলে সারে;
+    admin off-switch `ERROR_BUDGET_AUTONOMY_ENABLED=0`। পরিধি: executor-action
+    (audit যেখানে লেখা হয়)।
+11. **Branch-claim visibility ✅** — `github.branch_claims` read tool (R0):
+    লাইভ claim তালিকা + agentId filter (push-এর আগে conflict দেখা)।
+12. **Secret rotation request ✅** — `infisical.request_rotation`: age-based
+    candidate (metadata-only) → admin HITL → audited confirmation; মান বদলানো
+    admin dashboard-এই (Tower-এ value-write পথ ইচ্ছাকৃতভাবে নেই)।
+    সাথে P0-2-এর বাকি **rerun loop-guard** ✅ (একই run-এ agent-tier rerun
+    ডিফল্ট সর্বোচ্চ ২/window, `GITHUB_RERUN_LOOP_CAP`; admin exempt)।
+
+**বাকি (ভবিষ্যৎ):** P1-4 migration dry-run/apply টুল (owner পরে করবেন),
+>1MB ফাইলের git-blob push/read flow, dashboard-এ mining প্রস্তাবের one-click
+UI (এখন API/report), direct-tool failure audit (error-budget-এর পরিধি বাড়াতে)।

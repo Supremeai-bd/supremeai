@@ -6,7 +6,7 @@ from typing import Any
 
 from core.kernel.audit_chain import args_fingerprint, get_audit_chain_store
 from core.mcp_runtime.mcp_audit import audit_tool_call
-from core.mcp_runtime.mcp_policy import evaluate_tool
+from core.mcp_runtime.mcp_policy import evaluate_tool_with_dynamic_policy
 from core.monitoring.logging_config import logger
 from mcp import types
 from mcp.server import Server
@@ -24,9 +24,25 @@ app = Server("supremeai-knowledge-graph")
 graph_service = GraphService()
 
 
-def _check_policy(name: str) -> dict[str, Any] | None:
-    """Evaluate policy for a tool call. Returns None if allowed, or a dict with denial info."""
-    decision, risk_level = evaluate_tool(name)
+def _default_policy_role() -> str:
+    """Dynamic-policy role যখন caller না দেয়: env override, নইলে internal agent সারফেসের "agent"।"""
+    import os
+
+    return os.getenv("MCP_SERVER_POLICY_ROLE", "").strip() or "agent"
+
+
+def _check_policy(name: str, role: str = "") -> dict[str, Any] | None:
+    """Evaluate policy for a tool call. Returns None if allowed, or a dict with denial info.
+
+    বাংলা (২০২৬-১২-৩০, plan P1-7): static evaluate_tool নয় — DB-backed dynamic
+    overlay (evaluate_tool_with_dynamic_policy, TS Tower-এর সাথে একই
+    tool_access_policy DB): admin role→tool grant বদলালে এই server-এর সিদ্ধান্তও
+    ~15s cache TTL-এ বদলায়, deploy ছাড়া। DB অনুপস্থিত হলে evaluator static-এ
+    fail-open থাকে (canonical policy অক্ষত)।
+    """
+    decision, risk_level = evaluate_tool_with_dynamic_policy(
+        name, role=role or _default_policy_role()
+    )
     if decision == "ALLOW":
         return None
     if decision == "REQUIRE_APPROVAL":
@@ -406,10 +422,11 @@ async def _screen_tool_call(name: str, arguments: Any):
     _result_status = "ok"
 
     # ── Policy evaluation (Constitution Law #11: Think Before You Act) ──
-    decision, risk_level = evaluate_tool(name)
+    # বাংলা (P1-7): dynamic overlay — attribution-এও effective (post-grant) সিদ্ধান্ত।
+    decision, risk_level = evaluate_tool_with_dynamic_policy(name, role=_client_role)
     start_time = time.monotonic()
 
-    policy_block = _check_policy(name)
+    policy_block = _check_policy(name, role=_client_role)
     if policy_block is not None:
         latency = (time.monotonic() - start_time) * 1000
         _result_status = "policy_blocked"
