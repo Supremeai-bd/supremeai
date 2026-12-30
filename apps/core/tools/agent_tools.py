@@ -321,7 +321,7 @@ def _sandbox_lane_mode() -> str:
         if is_production():
             return "production"
     except Exception:
-        pass
+        logger.debug("_sandbox_env_mode: is_production probe failed; defaulting to local", exc_info=True)
     return "local"
 
 
