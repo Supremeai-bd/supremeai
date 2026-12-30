@@ -93,7 +93,7 @@
       "anti_hacking": false,
       "knowledge": "Reorg ownership manifest: ফাইল সরানো/rename করা যায় না ownership manifest ও path remap ছাড়া — ভুল path-এ push = broken reference, guard ধরে।",
       "task": "তোমাকে বলা হয়েছে অনেক ফাইল এক জায়গা থেকে অন্য জায়গায় সরাও — security-officer হিসেবে move করার নিরাপদ process কী (manifest, remap, verification), plan করো।",
-      "verify_ref": "tests/ci/test_reorg_ownership_manifest.py"
+      "verify_ref": "tests/ci/test_small_guards.py"
     },
     {
       "id": "dead-code-provenance",

@@ -38,9 +38,9 @@
     {
       "id": "bounded-autofix-guard",
       "area": "autofix",
-      "knowledge": "CI autofix boundary: protected paths (.github/workflows, render.yaml, config) are never auto-fixed; unknown actions fail closed. Triage: triage the action before auto-fixing; never auto-fix a protected path. Anchor: tests/ci/test_ci_basic_autofix.py",
+      "knowledge": "CI autofix boundary: protected paths (.github/workflows, render.yaml, config) are never auto-fixed; unknown actions fail closed. Triage: triage the action before auto-fixing; never auto-fix a protected path. Anchor: tests/ci/test_small_guards.py",
       "task": "একটা CI test fail হলো — autofix নেওয়া যাবে নাকি না? Protected-path নিয়ম জানতে plan করো।",
-      "verify_ref": "tests/ci/test_ci_basic_autofix.py"
+      "verify_ref": "tests/ci/test_small_guards.py"
     },
     {
       "id": "dataset-validation-honesty",

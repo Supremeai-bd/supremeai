@@ -12,7 +12,7 @@ pytest -n auto -q \
   tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py apps/browser/tests/test_relay_session_state.py \
   apps/browser/tests/test_relay_streaming.py apps/browser/tests/test_relay_kill_switch.py apps/gateway/tests/test_web_engine_stream.py apps/gateway/tests/test_injury_hysteresis.py \
   tests/test_web_surfaces_controls.py apps/core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py \
-  tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py \
+  tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_small_guards.py \
   tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_pr_auto_merge_freshness.py tests/ci/test_beneficial_recovery.py \
   tests/ci/test_writer_conflict_invariants.py
 
