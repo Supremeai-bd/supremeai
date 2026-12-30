@@ -17,7 +17,9 @@ from typing import Any
 
 def _post_row(table: str, row: dict[str, Any]) -> bool:
     url_base = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
-    key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+    # Plan Phase 2: public brain pipeline uses the insert-only writer key
+    # (BRAIN_REPORT_WRITER_KEY) — never the service-role key outside core.
+    key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("BRAIN_REPORT_WRITER_KEY") or "").strip()
     if not (url_base and key):
         print(f"[brain_report_writer] skipped {table}: SUPABASE_URL/KEY not set")
         return False
