@@ -584,3 +584,11 @@ tools:
     command: python ops/maintenance/backfill_memories_embeddings.py --help
     requires: Python 3.11+
     help_safe: true
+
+  - path: ops/ci/core_workflow_dispatch.py
+    category: ops
+    purpose: Private-Core/Free-Compute Phase 1 lightweight dispatcher - posts repository_dispatch (core-pr-ci) to supremeai-public so heavy PR CI runs on public free minutes; payload validated, honest-skip (rc=2) without PUBLIC_DISPATCH_TOKEN.
+    when: ci-pr.yml dispatch-core-ci job (Rank-1 fresh PRs); manual re-dispatch with --dispatch; offline payload check with --check.
+    command: python3 ops/ci/core_workflow_dispatch.py --check --pr-number 0 --sha 0000000
+    requires: Python 3.11+; network + PUBLIC_DISPATCH_TOKEN only for --dispatch
+    help_safe: true
