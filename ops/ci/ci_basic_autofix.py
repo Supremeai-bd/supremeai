@@ -27,7 +27,7 @@ except ModuleNotFoundError:  # package-import lane
 
 PROTECTED_PREFIXES = (
     ".github/workflows/",
-    "core/secrets/",
+    # বাংলা মন্তব্য (#2631): মৃত "core/secrets/" এন্ট্রি সরানো হয়েছে — লাইভ ট্রিতে কোনো secrets/ ডিরেক্টরি নেই (only-shrink)।
     "ops/ci/tiny_brain_pr_guard.py",
     "ops/ci/base_refresh_reuse.py",
     "config/service_registry.yaml",
