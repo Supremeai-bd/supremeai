@@ -25,7 +25,7 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 SPEC_MAP: dict[str, dict[str, str]] = {
     "t4": {"variant": "VARIANT_GPU", "accelerator": "T4", "shape": "SHAPE_STANDARD"},
     "v5e1": {"variant": "VARIANT_TPU", "accelerator": "V5E1", "shape": "SHAPE_STANDARD"},
-    "cpu": {"variant": "VARIANT_CPU", "shape": "SHAPE_STANDARD"},
+    "cpu": {"variant": "VARIANT_CPU", "accelerator": "NONE", "shape": "SHAPE_STANDARD"},
 }
 
 
@@ -81,8 +81,12 @@ def _mcp_call(token: str, tool_name: str, arguments: dict[str, Any], timeout: in
             "Accept": "application/json, text/event-stream",
         },
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read().decode("utf-8", errors="replace")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="replace")[:400]
+        raise RuntimeError(f"Colab MCP HTTP {exc.code} on {tool_name}: {err_body}") from None
     # Handle either direct JSON or SSE `data: {...}` framing
     for line in reversed(raw.splitlines()):
         line = line.strip()
@@ -121,14 +125,14 @@ def run_on_colab(code: str, spec_key: str = "t4", fallback_cpu: bool = True) -> 
     try:
         try:
             rt = _extract_json_payload(
-                _mcp_call(token, "create_runtime", {"requestId": str(uuid.uuid4()), "spec": spec})
+                _mcp_call(token, "create_runtime", {"requestId": str(uuid.uuid4()), "runtime": {"runtimeSpec": spec}})
             )
         except RuntimeError:
             if not fallback_cpu or spec_key.lower() == "cpu":
                 raise
             # বাংলা মন্তব্য: ফ্রি-টিয়ারে T4 ক্যাপাসিটি না থাকলে CPU fallback।
             rt = _extract_json_payload(
-                _mcp_call(token, "create_runtime", {"requestId": str(uuid.uuid4()), "spec": SPEC_MAP["cpu"]})
+                _mcp_call(token, "create_runtime", {"requestId": str(uuid.uuid4()), "runtime": {"runtimeSpec": SPEC_MAP["cpu"]}})
             )
         runtime_name = str(rt.get("name") or "")
         if not runtime_name:
