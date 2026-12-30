@@ -403,10 +403,10 @@
     ]
   },
   "graph": {
-    "modules": 2232,
-    "edges": 5925,
+    "modules": 2233,
+    "edges": 5926,
     "edge_kinds": {
-      "dispatch": 391,
+      "dispatch": 392,
       "dynamic": 61,
       "import": 4558,
       "shell": 18,
@@ -475,7 +475,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2220,
+    "reachable": 2221,
     "unreachable": 12,
     "reachable_pct": 99.5
   },
@@ -789,11 +789,11 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2220,
+    "reachable_total": 2221,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1896,
+      "import": 1897,
       "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
@@ -823,7 +823,7 @@
       "@.github/workflows/_nightly-monitors.yml": 1758,
       "@.github/workflows/ops-maintenance.yml": 1757,
       "@.github/workflows/_cd-deploy.yml": 1697,
-      "@.github/workflows/brain-dataset-refresh.yml": 1691,
+      "@.github/workflows/brain-dataset-refresh.yml": 1692,
       "@.github/workflows/_ci-mirror-sync.yml": 1690,
       "@.github/workflows/_cd-rollback.yml": 7,
       "@.github/actions/render-deploy-status/action.yml": 4,
@@ -67944,6 +67944,7 @@
         "ops.ci.boundary_sanitization_guard",
         "ops.ci.brain_benchmark",
         "ops.ci.brain_pr_triage",
+        "ops.ci.brain_report_writer",
         "ops.ci.brain_shadow_report",
         "ops.ci.build_secret_registry",
         "ops.ci.bump_candidate_probe",
@@ -69649,6 +69650,15 @@
         "ops.ci.ai_pr_review",
         "ops.ci.mine_pr_review_dataset",
         "ops.ci.train_brain_pr_triage"
+      ],
+      "kind": "import"
+    },
+    "ops.ci.brain_report_writer": {
+      "entrypoints": [
+        "@.github/workflows/brain-dataset-refresh.yml"
+      ],
+      "via": [
+        "@.github/workflows/brain-dataset-refresh.yml"
       ],
       "kind": "import"
     },

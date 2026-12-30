@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T23:39:40Z",
+  "generatedAt": "2026-12-30T00:32:16Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -64,6 +64,7 @@
     "boundary_sanitization_guard.py",
     "brain_benchmark.py",
     "brain_pr_triage.py",
+    "brain_report_writer.py",
     "brain_shadow_report.py",
     "build_secret_registry.py",
     "bump_candidate_probe.py",
