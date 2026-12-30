@@ -580,3 +580,119 @@ def test_pr_ci_runs_json_contract(monkeypatch, capsys):
     # legacy text mode unchanged
     assert runs.main(["--repo", "o/r", "--after-update", "7", "--old-head", "abc123"]) == 0
     assert "PR #7 after update: dispatched" in capsys.readouterr().out
+
+
+# --- Shrink Batch 3a (B1): --json contracts for read-only backlog guards ---
+
+def _b1__run(script, *args, env_extra=None, input_text=None):
+    env = {k: v for k, v in os.environ.items() if k not in {
+        "GH_TOKEN", "GH_REPO", "SUPREMEAI_API_URL", "CUSTOMER_TOKEN",
+        "ADMIN_ENDPOINT_TOKEN", "GITHUB_OUTPUT"}}
+    if env_extra:
+        env.update(env_extra)
+    return subprocess.run(
+        [sys.executable, str(ROOT / "ops/ci" / script), *args],
+        cwd=str(ROOT), capture_output=True, text=True, timeout=300,
+        env=env, input=input_text)
+
+
+def test_b1_resolve_execution_tier_json():
+    proc = _b1__run("resolve_execution_tier.py", "--json")
+    payload = json.loads(proc.stdout)
+    assert proc.returncode == 0
+    assert payload["ok"] is True
+    assert payload["tier"] in {"local-self-hosted", "render-ci-runner", "github-ubuntu-render-backend", "github-ubuntu-emergency"}
+    plain = _b1__run("resolve_execution_tier.py")
+    assert plain.returncode == 0
+    assert plain.stdout.startswith("SELECTED_EXECUTION_TIER=")
+
+
+def test_b1_tenant_negative_battery_misconfigured_json():
+    proc = _b1__run("tenant_negative_battery.py", "--json")
+    payload = json.loads(proc.stdout)
+    assert proc.returncode == 2
+    assert payload["ok"] is False
+    assert "misconfigured" in payload["reason"]
+    plain = _b1__run("tenant_negative_battery.py")
+    assert plain.returncode == 2
+    assert "misconfigured" in plain.stdout
+
+
+def test_b1_manifest_parity_self_test_json():
+    proc = _b1__run("manifest_parity_guard.py", "--self-test", "--json")
+    payload = json.loads(proc.stdout)
+    assert proc.returncode == 0
+    assert payload == {"ok": True, "mode": "self-test", "failures": []}
+
+
+def test_b1_manifest_parity_check_json_schema():
+    proc = _b1__run("manifest_parity_guard.py", "--check", "--json")
+    payload = json.loads(proc.stdout)
+    assert payload["mode"] == "check"
+    assert payload["ok"] == (proc.returncode == 0)
+    for key in ("total", "missing_from_lock", "version_conflicts", "downgrades", "undeclared_imports"):
+        assert key in payload
+
+
+def test_b1_openapi_self_test_json():
+    proc = _b1__run("openapi_spec_parity_guard.py", "--self-test", "--json")
+    payload = json.loads(proc.stdout)
+    assert proc.returncode == 0
+    assert payload["ok"] is True
+
+
+def test_b1_openapi_check_json_schema():
+    proc = _b1__run("openapi_spec_parity_guard.py", "--check", "--json")
+    payload = json.loads(proc.stdout)
+    assert payload["mode"] == "check"
+    assert payload["ok"] == (proc.returncode == 0)
+    assert "spec_operations" in payload
+
+
+def test_b1_owner_action_self_test_json():
+    proc = _b1__run("owner_action_queue_guard.py", "--self-test", "--json")
+    payload = json.loads(proc.stdout)
+    assert proc.returncode == 0
+    assert payload["ok"] is True
+    assert len(payload["checks"]) == 5
+
+
+def test_b1_owner_action_stdin_json():
+    import owner_action_queue_guard as oqg
+
+    bad = _b1__run("owner_action_queue_guard.py", "--stdin", "--json",
+                   input_text=oqg.SELF_TEST_BODIES["no_marker"])
+    payload = json.loads(bad.stdout)
+    assert bad.returncode == 1
+    assert payload["ok"] is False
+    assert payload["problems"]
+    good = _b1__run("owner_action_queue_guard.py", "--stdin", "--json",
+                    input_text=oqg.SELF_TEST_BODIES["clean"])
+    payload2 = json.loads(good.stdout)
+    assert good.returncode == 0
+    assert payload2["ok"] is True
+
+
+def test_b1_workflow_validity_self_test_json():
+    proc = _b1__run("workflow_validity_guard.py", "--self-test", "--json")
+    payload = json.loads(proc.stdout)
+    assert proc.returncode == 0
+    assert payload["ok"] is True
+    assert payload["passed"] == payload["total"]
+
+
+def test_b1_workflow_validity_check_json():
+    proc = _b1__run("workflow_validity_guard.py", "--check", "--json")
+    payload = json.loads(proc.stdout)
+    assert proc.returncode == 0
+    assert payload["ok"] is True
+    assert payload["files"] >= 30
+    assert payload["problems"] == []
+
+
+def test_b1_schedule_watchdog_missing_token_json():
+    proc = _b1__run("schedule_watchdog.py", "--json")
+    payload = json.loads(proc.stdout)
+    assert proc.returncode == 2
+    assert payload["ok"] is False
+    assert "GH_TOKEN" in payload["reason"]
