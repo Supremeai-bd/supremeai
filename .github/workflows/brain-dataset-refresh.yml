@@ -15,10 +15,18 @@ on:
         default: true
         type: boolean
       run_stage2_compare:
-        description: "Run Stage-2 base model compare trial on GitHub CPU"
+        description: "Run Stage-2 model compare trial (defaults to Colab T4 GPU, CPU fallback)"
         required: false
         default: false
         type: boolean
+      compare_target:
+        description: "Where to run Stage-2 compare: colab-t4 (fast GPU default) or github-cpu"
+        required: false
+        default: "colab-t4"
+        type: choice
+        options:
+          - colab-t4
+          - github-cpu
       run_colab_gpu:
         description: "Run Google Colab Hosted MCP job (T4 GPU / TPU / CPU with guaranteed cleanup)"
         required: false
@@ -82,10 +90,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  refresh:
-    name: Mine dataset + train NB (advisory artifacts)
+  resolve-tier:
+    name: Resolve execution tier (Local PC vs GitHub)
     if: ${{ github.event_name == 'schedule' || inputs.run_dataset_refresh }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runner_label: ${{ steps.tier.outputs.runner_label || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: "false"
+      - id: tier
+        name: Resolve execution tier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOW_LOCAL_CI: "true"
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 ops/ci/resolve_execution_tier.py || true
+          if [ "${TIER:-4}" = "1" ]; then
+            echo 'runner_label=["self-hosted", "local-pc"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'runner_label="ubuntu-24.04"' >> "$GITHUB_OUTPUT"
+          fi
+
+  refresh:
+    name: Mine dataset + train NB (advisory artifacts)
+    needs: [resolve-tier]
+    if: ${{ github.event_name == 'schedule' || inputs.run_dataset_refresh }}
+    runs-on: ${{ fromJSON(needs.resolve-tier.outputs.runner_label || '"ubuntu-24.04"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -160,7 +199,7 @@ jobs:
           retention-days: 90
 
   compare:
-    name: Compare Stage-2 base models (trial, no deploy)
+    name: Compare Stage-2 models (Colab T4 default, CPU fallback)
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_stage2_compare }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -169,11 +208,47 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/python-setup
-      - name: Install CPU torch + transformers + peft (bounded trial deps)
+      - name: Run Stage-2 compare on Colab T4 GPU (fast path)
+        id: colab_compare
+        if: ${{ inputs.compare_target != 'github-cpu' }}
+        continue-on-error: true
+        env:
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+          TINY_BRAIN_MODEL: ${{ inputs.tiny_brain_model }}
+          CANDIDATE_MODELS: ${{ inputs.candidate_models }}
+          ADAPTER: ${{ inputs.adapter }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          MODELS="$TINY_BRAIN_MODEL"
+          if [ -n "$CANDIDATE_MODELS" ]; then MODELS="${MODELS},${CANDIDATE_MODELS}"; fi
+          cat <<PY > /tmp/colab_compare.py
+          import subprocess, sys
+          def sh(cmd):
+              r = subprocess.run(cmd, shell=True, text=True, capture_output=True)
+              if r.stdout: print(r.stdout[-1500:])
+              if r.stderr: print(r.stderr[-800:], file=sys.stderr)
+              if r.returncode != 0: raise SystemExit(r.returncode)
+          sh("pip install -q 'transformers>=4.50' peft accelerate safetensors")
+          sh("rm -rf /tmp/repo && git clone --depth 1 https://github.com/Supremeai-bd/supremeai.git /tmp/repo")
+          args = "--run --confirm-models '${MODELS}' --models '${MODELS}' --out /tmp/stage2_compare_report.json"
+          if "${ADAPTER}": args += " --adapter '${ADAPTER}'"
+          if "${LIMIT}": args += " --limit '${LIMIT}'"
+          sh(f"python3 /tmp/repo/infra/tiny-brain-distill/compare_stage2_models.py {args}")
+          print("REPORT_JSON:", open("/tmp/stage2_compare_report.json").read())
+          PY
+          python3 ops/runtime/infisical_bootstrap.py python3 ops/compute/colab_runner.py \
+            --spec t4 --script /tmp/colab_compare.py --out stage2_compare_report.json
+      - name: Install CPU torch + transformers + peft (fallback)
+        if: ${{ inputs.compare_target == 'github-cpu' || steps.colab_compare.outcome != 'success' }}
         run: |
           python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --quiet "transformers>=4.50" peft accelerate safetensors
-      - name: Run compare trial
+      - name: Run compare trial on GitHub CPU (fallback)
+        if: ${{ inputs.compare_target == 'github-cpu' || steps.colab_compare.outcome != 'success' }}
         env:
           TINY_BRAIN_MODEL: ${{ inputs.tiny_brain_model }}
           CANDIDATE_MODELS: ${{ inputs.candidate_models }}
@@ -277,7 +352,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always()
     continue-on-error: true
-    needs: [refresh, compare, colab-run]
+    needs: [resolve-tier, refresh, compare, colab-run]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
