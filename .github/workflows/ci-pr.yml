@@ -1001,7 +1001,7 @@ jobs:
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, trivy, osv-pr, rank-gate]
+    needs: [fast-preflight, priority-retry, autofix-preflight, checks, tests, battery-coverage, codeql, edge-gateway, trivy, osv-pr, rank-gate]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
@@ -1087,10 +1087,10 @@ jobs:
           CURRENT_RUN_ID: ${{ github.run_id }}
           HEAD_BRANCH: ${{ github.head_ref }}
         run: |
-          # বাংলা মন্তব্য: একই PR ব্রাঞ্চের আগের পুরনো সম্পন্ন PR CI রানগুলো মুছে দাও,
-          # যাতে Actions ট্যাবে এই PR-এর জন্য সবসময় শুধু ১টাই (লেটেস্ট) রান থাকে।
+          # বাংলা মন্তব্য: একই PR ব্রাঞ্চের আগের পুরনো সফল (success) PR CI রানগুলো মুছে দাও;
+          # failure/cancelled রান রেখে দাও যাতে ব্যর্থতার লগ হারিয়ে না যায়।
           OLD_IDS=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --branch "$HEAD_BRANCH" --limit 20 \
-            --json databaseId,status --jq ".[] | select(.databaseId != ${CURRENT_RUN_ID} and .status == \"completed\") | .databaseId" 2>/dev/null || true)
+            --json databaseId,status,conclusion --jq ".[] | select(.databaseId != ${CURRENT_RUN_ID} and .status == \"completed\" and .conclusion == \"success\") | .databaseId" 2>/dev/null || true)
           for rid in $OLD_IDS; do
             gh run delete "$rid" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
           done
@@ -1103,8 +1103,8 @@ jobs:
             sleep 8
           fi
           NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
-            --json number,isDraft,headRefName,headRefOid,statusCheckRollup \
-            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.name != \"Dynamic Rank-1 Gate\") | select((.conclusion // \"\") | IN(\"FAILURE\", \"ERROR\", \"CANCELLED\", \"TIMED_OUT\", \"ACTION_REQUIRED\", \"STARTUP_FAILURE\"))] | length) == 0)] | sort_by(.number) | .[0] // empty")
+            --json number,isDraft,headRefName,headRefOid,labels,mergeable,statusCheckRollup \
+            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.labels[]?.name] | index(\"hold:owner-review\")) == null) | select(.mergeable != \"CONFLICTING\") | select(([.statusCheckRollup[]? | select(.name != \"Dynamic Rank-1 Gate\") | select((.conclusion // \"\") | IN(\"FAILURE\", \"ERROR\", \"CANCELLED\", \"TIMED_OUT\", \"ACTION_REQUIRED\", \"STARTUP_FAILURE\"))] | length) == 0)] | sort_by(.number) | .[0] // empty")
           if [ -z "$NEXT_JSON" ]; then
             echo "No other eligible open PR found."
             exit 0
