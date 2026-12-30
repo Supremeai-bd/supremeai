@@ -8,6 +8,7 @@ import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.con
 import { scopeAllows } from "../policy/client-registry.js";
 import { taskStepUpDenial } from "../policy/task_step_up.js";
 import { buildAccountRegistry } from "../registry/account.registry.js";
+import { env } from "../lib/env.js";
 
 /**
  * #110 Part 1.2 — Repository isolation policy for GitHub read tools.
@@ -148,6 +149,38 @@ export function assertWorkflowRunMutator(
     return `Forbidden: '${toolName}' is restricted to the Supremeai-bd organization (got '${ownerRepo}').`;
   }
   return null;
+}
+
+// ── Rerun loop-guard (plan P0-2 বাকি অংশ, ২০২৬-১২-৩০) ──────────────────────
+// বাংলা: agent-tier rerun (rank>=1) চালু হওয়ার পর একই run বারবার rerun করে
+// CI minutes পোড়ানোর loop সম্ভব — একই run-এ window-ভিত্তিক cap (ডিফল্ট ২/ঘণ্টা,
+// GITHUB_RERUN_LOOP_CAP/_WINDOW_MS)। admin (rank>=2) exempt — সে ইতিমধ্যে
+// approve/cancel-এর operator। state process-memory (branch_claim-এর একই সৎ সীমা)।
+const rerunAttemptsByRun = new Map<string, number[]>();
+
+export function checkRerunLoopGuard(key: string, nowMs: number = Date.now()): string | null {
+  const cap = env.runtime.githubRerunLoopCap;
+  const windowMs = env.runtime.githubRerunLoopWindowMs;
+  const stamps = (rerunAttemptsByRun.get(key) ?? []).filter((t) => nowMs - t < windowMs);
+  rerunAttemptsByRun.set(key, stamps);
+  if (stamps.length >= cap) {
+    return (
+      `Rerun loop-guard: '${key}' was already rerun ${stamps.length} time(s) within ${Math.round(windowMs / 1000)}s ` +
+      `(cap ${cap} per window, GITHUB_RERUN_LOOP_CAP). Let the current run finish; an admin can rerun immediately if needed.`
+    );
+  }
+  return null;
+}
+
+export function recordRerunAttempt(key: string, nowMs: number = Date.now()): void {
+  const stamps = rerunAttemptsByRun.get(key) ?? [];
+  stamps.push(nowMs);
+  rerunAttemptsByRun.set(key, stamps);
+}
+
+/** টেস্ট-হুক: loop-guard state খালি (প্রতি-টেস্ট আইসোলেশন)। */
+export function resetRerunLoopGuard(): void {
+  rerunAttemptsByRun.clear();
 }
 
 /** Resolves the account or target repo base URL exactly as the adapter does (no I/O). */
@@ -877,6 +910,16 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
     if (deny) {
       return { isError: true, content: [{ type: "text" as const, text: deny }] };
     }
+    // Loop-guard (P0-2): agent-tier rerun-এ একই run-এর পুনরাবৃত্তি cap; admin exempt।
+    const isRerun = action === "rerun" || action === "rerun-failed-jobs";
+    const loopKey = `${ownerRepo}#${runId}`;
+    const belowAdmin = roleRank(RequestContextStore.getRole()) < 2;
+    if (isRerun && belowAdmin) {
+      const loopDeny = checkRerunLoopGuard(loopKey);
+      if (loopDeny) {
+        return { isError: true, content: [{ type: "text" as const, text: loopDeny }] };
+      }
+    }
     const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
     if (!token) {
       return {
@@ -884,6 +927,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
         content: [{ type: "text" as const, text: "GITHUB_TOKEN or GH_TOKEN is not configured on MCP Tower." }],
       };
     }
+    if (isRerun && belowAdmin) recordRerunAttempt(loopKey);
     const url = `https://api.github.com/repos/${ownerRepo}/actions/runs/${runId}/${action}`;
     const res = await fetch(url, {
       method: "POST",

@@ -1,4 +1,5 @@
 import { ActionContext, globalRiskEngine, RiskLevel } from "./risk.engine.js";
+import { errorBudgetDenial } from "./error-budget.js";
 
 export type PolicyDecision = "ALLOW" | "DENY" | "REQUIRE_APPROVAL";
 
@@ -25,8 +26,19 @@ export class PolicyEngine {
     }
 
 
-    // Rule 2: R0 and R1 are generally safe and Auto-Allowed
+    // Rule 2: R0 and R1 are generally safe and Auto-Allowed — unless the
+    // per-action error budget is breached (plan P2-10): flaky actions lose
+    // autonomy automatically and return to human approval until successes
+    // restore the budget (admin off-switch: ERROR_BUDGET_AUTONOMY_ENABLED=0).
     if (riskLevel === "R0" || riskLevel === "R1") {
+      const budgetDenial = errorBudgetDenial(context.provider, context.action);
+      if (budgetDenial) {
+        return {
+          decision: "REQUIRE_APPROVAL",
+          riskLevel,
+          reason: budgetDenial
+        };
+      }
       return {
         decision: "ALLOW",
         riskLevel,

@@ -139,6 +139,13 @@ INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level,
   -- বাংলা (২০২৬-১২-৩০): agent redeploy initiate করতে পারে; executor-এ R2 HITL
   -- approval ছাড়া execute হয় না (approval_required নিচের UPDATE block-এ true করা হয়)।
   ('exact','action_render_deploy','restricted','R2','internal',NULL,200,'render deploy (executor HITL gated)'),
+  -- বাংলা (২০২৬-১২-৩০ weapon round 2): env-set executor HITL (deploy-সমতুল্য R2;
+  -- approval_required নিচের UPDATE block-এ true), branch-claims read R0,
+  -- rotation-request metadata-only R1, approval-mining admin read R2।
+  ('exact','action_render_set_env_var','restricted','R2','internal',NULL,200,'render env var set (executor HITL gated, value never exposed)'),
+  ('exact','github_branch_claims','safe','R0','internal',NULL,200,'branch claim visibility (read-only)'),
+  ('exact','infisical_request_rotation','restricted','R1','internal',NULL,200,'secret rotation request (metadata only, admin HITL)'),
+  ('exact','tool_policy_mining_report','restricted','R2','internal',NULL,200,'approval mining report (admin, read-only)'),
   ('exact','policy_approve','restricted','R4','secret',NULL,200,'#2295 Tier-2 policy approve'),
   ('exact','remote_call','restricted','R4','secret',NULL,200,'#2295 Tier-2 remote call'),
   ('exact','system_execute','restricted','R4','secret',NULL,200,'#2295 Tier-2 system execute'),
@@ -201,3 +208,17 @@ INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level,
   ('exact','infisical_audit_secrets','restricted','R1','internal',NULL,200,'secret inventory names/metadata (no values)'),
   ('exact','infisical_sync_status','restricted','R1','internal',NULL,200,'infisical sync status')
 ON CONFLICT (pattern_type, pattern) DO NOTHING;
+
+-- বাংলা (২০২৬-১২-৩০ weapon round 2): নতুন exact rows existing DB-র জন্য +
+-- env-set-এর approval_required=true (deploy UPDATE-এর একই প্যাটার্ন)।
+INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level, data_class, required_scope, priority, description) VALUES
+  ('exact','action_render_set_env_var','restricted','R2','internal',NULL,200,'render env var set (executor HITL gated, value never exposed)'),
+  ('exact','github_branch_claims','safe','R0','internal',NULL,200,'branch claim visibility (read-only)'),
+  ('exact','infisical_request_rotation','restricted','R1','internal',NULL,200,'secret rotation request (metadata only, admin HITL)'),
+  ('exact','tool_policy_mining_report','restricted','R2','internal',NULL,200,'approval mining report (admin, read-only)')
+ON CONFLICT (pattern_type, pattern) DO NOTHING;
+
+UPDATE public.tool_capabilities
+   SET risk_level = 'R2', data_class = 'internal', approval_required = true,
+       description = 'render env var set (executor HITL gated, value never exposed)', updated_at = now()
+ WHERE pattern_type = 'exact' AND pattern = 'action_render_set_env_var';

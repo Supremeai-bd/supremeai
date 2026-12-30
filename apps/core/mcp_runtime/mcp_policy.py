@@ -51,7 +51,10 @@ class RiskEngine:
         if provider == "render":
             # rollback (২০২৬-১২-৩০): পূর্ব deploy-এ ফেরত — deploy-এর সমকক্ষ R2
             # (schema providers.render.rollback-এর সাথে parity)।
+            # set_env_var (২০২৬-১২-৩০): env SET executor-action — deploy-এর সমকক্ষ
+            # R2 HITL (মান কখনো audit/echo নয়; executor closure-তেই থাকে)।
             return {"restart": "R2", "deploy": "R2", "rollback": "R2",
+                    "set_env_var": "R2",
                     "suspend": "R4", "delete": "R6"}.get(action)
         if provider == "supabase":
             if action == "restart":
@@ -78,6 +81,10 @@ class RiskEngine:
                 return "R1"
             if action == "merge_pr":
                 return "R2"
+            # branch_claims (২০২৬-১২-৩০): read-only claim তালিকা — conflict এড়াতে
+            # যেকোনো এজেন্ট দেখতে পারে (R0); claim বদলানো নয়, শুধু পড়া।
+            if action == "branch_claims":
+                return "R0"
             if action == "delete_repo":
                 return "R6"
         return None
@@ -173,6 +180,15 @@ class RiskEngine:
             if action in ("create", "update", "read", "list"):
                 return "R1"
             return "R2"
+
+        if provider == "infisical":
+            # request_rotation (২০২৬-১২-৩০): metadata-only rotation *request*
+            # (key names + age) — মান কখনো এজেন্টের হাতে নয়; আসল rotation
+            # admin HITL-এ। অন্য infisical_* (get/set secret) prefix-ভিত্তিক
+            # secret স্তরেই থাকে — এখানে শুধু এই একটি action R1।
+            if action == "request_rotation":
+                return "R1"
+            return "R3"
 
         # Default fallback for unknown writes
         return "R3"

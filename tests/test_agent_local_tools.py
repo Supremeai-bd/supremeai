@@ -345,6 +345,47 @@ def test_sandbox_execute_workspace_write_confined(tmp_path, monkeypatch):
     assert (tmp_path / ".sandbox-lane" / "made.txt").exists()
 
 
+def test_sandbox_lane_isolation_label_and_routing(tmp_path, monkeypatch):
+    # বাংলা (২০২৬-১২-৩০, plan P1-8): local পথে সৎ isolation= লেবেল; production-এ
+    # Docker/cloud অনুপলব্ধ হলে local fallback নয় (operator opt-in ছাড়া);
+    # স্পষ্ট provider অনুরোধ অনুপলব্ধ হলে নীরব fallback নয়।
+    monkeypatch.setattr(at, "_WORKSPACE_ROOT", tmp_path)
+    monkeypatch.delenv("SUPREMEAI_SANDBOX_LANE_DISABLED", raising=False)
+    monkeypatch.delenv("SUPREMEAI_SANDBOX_PROVIDER", raising=False)
+    monkeypatch.delenv("SUPREMEAI_SANDBOX_ALLOW_LOCAL_FALLBACK", raising=False)
+    monkeypatch.setattr(at, "_sandbox_lane_mode", lambda: "local")
+    out = asyncio.run(at.sandbox_execute("print('hi')"))
+    assert "isolation=process-local" in out and "exit_code=0" in out
+
+    async def _none(code, timeout_s, mode):
+        return None
+
+    monkeypatch.setattr(at, "_sandbox_execute_routed", _none)
+    monkeypatch.setattr(at, "_sandbox_lane_mode", lambda: "production")
+    refused = asyncio.run(at.sandbox_execute("print('hi')"))
+    assert "production sandbox lanes unavailable" in refused
+    assert "isolation=" not in refused.splitlines()[0] if refused else True
+
+    # operator opt-in fallback → local runs, honestly labelled
+    monkeypatch.setenv("SUPREMEAI_SANDBOX_ALLOW_LOCAL_FALLBACK", "1")
+    fallback = asyncio.run(at.sandbox_execute("print('hi2')"))
+    assert "isolation=process-local" in fallback and "hi2" in fallback
+    monkeypatch.delenv("SUPREMEAI_SANDBOX_ALLOW_LOCAL_FALLBACK", raising=False)
+
+    # explicit provider unavailable → refused (no silent local fallback)
+    monkeypatch.setattr(at, "_sandbox_lane_mode", lambda: "docker")
+    explicit = asyncio.run(at.sandbox_execute("print('hi')"))
+    assert "requested sandbox provider 'docker' is unavailable" in explicit
+
+
+def test_sandbox_remote_gate_blocks_os_and_firewall():
+    # remote/docker dispatch-এর host gate: AST (os import) + shell firewall —
+    # local lane-এর চেয়ে কঠোর, cloud পথের সমান।
+    assert "blocked by sandbox policy" in (at._sandbox_gate_code("import os\nprint(1)") or "")
+    assert "blocked" in (at._sandbox_gate_code("import subprocess; subprocess.run(['rm','-rf','/'])") or "")
+    assert at._sandbox_gate_code("print('sum', 2 + 3)") is None
+
+
 def test_file_write_refuses_key_material_and_oversize(tmp_path, monkeypatch):
     monkeypatch.setattr(at, "_WORKSPACE_ROOT", tmp_path)
     for bad in ("certs/server.pem", ".ssh/authorized_keys", "keys/api.key",
@@ -382,6 +423,27 @@ def test_tower_bridge_delete_file_agent_namespace_exception(tmp_path, monkeypatc
     assert "destructive" in out
 
 
+def test_tower_bridge_deploy_preview_exception(tmp_path, monkeypatch):
+    # বাংলা (২০২৬-১২-৩০, plan P1-6): action.render_deploy dry_run=true preview
+    # fragment gate পেরোয় (Tower কিছুই execute করে না); execute-আকৃতির কল
+    # (confirm/overrideRequestId/সাধারণ কল) আগের মতোই fail-closed block।
+    monkeypatch.setattr(at, "_WORKSPACE_ROOT", tmp_path)
+    ok = asyncio.run(at.mcp_tower_invoke(
+        "action.render_deploy", {"serviceId": "srv-x", "dry_run": True}))
+    assert "destructive" not in ok, ok  # authz-এ আটকাবে (DB নেই), fragment-এ নয়
+    ok_alias = asyncio.run(at.mcp_tower_invoke(
+        "action_render_deploy", {"serviceId": "srv-x", "dry_run": True}))
+    assert "destructive" not in ok_alias, ok_alias
+    for args in (
+        {"serviceId": "srv-x"},
+        {"serviceId": "srv-x", "confirm": True},
+        {"serviceId": "srv-x", "dry_run": True, "overrideRequestId": "REQ-x"},
+        {"serviceId": "srv-x", "dry_run": "true"},
+    ):
+        out = asyncio.run(at.mcp_tower_invoke("action.render_deploy", args))
+        assert "destructive" in out and "blocked by the agent bridge" in out, (args, out)
+
+
 def test_policy_levels_for_new_lanes():
     from core.mcp_runtime.mcp_policy import evaluate_tool
 
@@ -397,6 +459,11 @@ def test_policy_levels_for_new_lanes():
     assert evaluate_tool("github.merge_pr") == ("REQUIRE_APPROVAL", "R2")
     assert evaluate_tool("render.rollback") == ("REQUIRE_APPROVAL", "R2")
     assert evaluate_tool("render.list_deploys") == ("ALLOW", "R0")
+    # weapon round 2 (২০২৬-১২-৩০): env-set executor R2 / branch-claims read R0 /
+    # rotation-request metadata-only R1 — TS RiskEngine-এর সাথে parity-সমান।
+    assert evaluate_tool("render.set_env_var") == ("REQUIRE_APPROVAL", "R2")
+    assert evaluate_tool("github.branch_claims") == ("ALLOW", "R0")
+    assert evaluate_tool("infisical.request_rotation") == ("ALLOW", "R1")
 
 
 def test_dynamic_policy_overlay_allow_and_deny():

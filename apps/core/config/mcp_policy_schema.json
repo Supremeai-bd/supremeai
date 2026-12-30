@@ -40,6 +40,7 @@
       "deploy": "R2",
       "rollback": "R2",
       "list_deploys": "R0",
+      "set_env_var": "R2",
       "suspend": "R4",
       "delete": "R6"
     },
@@ -63,7 +64,11 @@
       "create_pr": "R1",
       "update_pr": "R1",
       "merge_pr": "R2",
+      "branch_claims": "R0",
       "delete_repo": "R6"
+    },
+    "infisical": {
+      "request_rotation": "R1"
     },
     "agent_tools": {
       "execute": "R5",
@@ -147,8 +152,11 @@
     "github.create_pr": ["github", "create_pr"],
     "github.update_pr": ["github", "update_pr"],
     "github.merge_pr": ["github", "merge_pr"],
+    "github.branch_claims": ["github", "branch_claims"],
     "render.rollback": ["render", "rollback"],
     "render.list_deploys": ["render", "list_deploys"],
+    "render.set_env_var": ["render", "set_env_var"],
+    "infisical.request_rotation": ["infisical", "request_rotation"],
     "cot_verify_math": ["agent_tools", "verify"],
     "create_entities": ["memory", "create"],
     "create_relations": ["memory", "create"],

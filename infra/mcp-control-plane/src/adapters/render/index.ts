@@ -547,3 +547,94 @@ export async function getServiceEnvVars(
   return keysOnly ? names.map((n) => n.key) : names;
 }
 
+/**
+ * বাংলা (২০২৬-১২-৩০, env-set HITL): একটি env var-এর RAW মান — শুধু adapter-এর
+ * ভিতরে rollback capture-এর জন্য (actions.ts-এর executeFn closure)। কোনো tool
+ * এই ফাংশন সরাসরি ডাকে না / মান ফেরত দেয় না — owner policy (মান কখনো Tower-এর
+ * বাইরে নয়) অক্ষত। undefined = key সেট নেই।
+ */
+export async function getServiceEnvVarValue(
+  accountId: string,
+  serviceId: string,
+  key: string,
+): Promise<string | undefined> {
+  const apiKey = getApiKey(accountId);
+  const res = await httpRequest(`${BASE_URL}/services/${encodeURIComponent(serviceId)}/env-vars?limit=100`, {
+    headers: bearerAuth(apiKey),
+  });
+  if (!res.ok || !Array.isArray(res.data)) {
+    throw new Error(`Render API error fetching env vars (HTTP ${res.status})`);
+  }
+  for (const item of res.data as any[]) {
+    if (item?.envVar?.key === key) {
+      return typeof item.envVar.value === "string" ? item.envVar.value : undefined;
+    }
+  }
+  return undefined;
+}
+
+/** Set (create-or-update) one env var. Value goes to Render only — never logged/returned here. */
+export async function setServiceEnvVar(
+  accountId: string,
+  serviceId: string,
+  key: string,
+  value: string,
+): Promise<void> {
+  const apiKey = getApiKey(accountId);
+  const res = await httpRequest(
+    `${BASE_URL}/services/${encodeURIComponent(serviceId)}/env-vars/${encodeURIComponent(key)}`,
+    { method: "PUT", headers: bearerAuth(apiKey), body: { value } },
+  );
+  if (!res.ok) {
+    const errorMsg =
+      res.data && typeof res.data === "object" && "message" in (res.data as Record<string, unknown>)
+        ? String((res.data as Record<string, unknown>).message)
+        : `Failed to set env var (HTTP ${res.status})`;
+    throw new Error(redactSecretsInText(errorMsg));
+  }
+}
+
+/** Delete one env var (rollback path). 404 = already absent — idempotent success. */
+export async function deleteServiceEnvVar(
+  accountId: string,
+  serviceId: string,
+  key: string,
+): Promise<void> {
+  const apiKey = getApiKey(accountId);
+  const res = await httpRequest(
+    `${BASE_URL}/services/${encodeURIComponent(serviceId)}/env-vars/${encodeURIComponent(key)}`,
+    { method: "DELETE", headers: bearerAuth(apiKey) },
+  );
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Failed to delete env var (HTTP ${res.status})`);
+  }
+}
+
+/**
+ * বাংলা (deploy-preview, ২০২৬-১২-৩০): dry_run preview-এর জন্য হালকা service সারসংক্ষেপ —
+ * নাম/type/branch/repo/raw ফিল্ড থেকে defensively বাছাই (Render-এর shape account অনুযায়ী
+ * বদলায়)। কোনো secret/env ফিল্ড কখনো অন্তর্ভুক্ত নয়।
+ */
+export async function getServiceSummary(
+  accountId: string,
+  serviceId: string,
+): Promise<{ id: string; name: string | null; type: string | null; branch: string | null; repo: string | null; autoDeploy: string | null }> {
+  const apiKey = getApiKey(accountId);
+  const res = await httpRequest(`${BASE_URL}/services/${encodeURIComponent(serviceId)}`, {
+    headers: bearerAuth(apiKey),
+  });
+  if (!res.ok || !res.data || typeof res.data !== "object") {
+    throw new Error(`Render service lookup failed (HTTP ${res.status})`);
+  }
+  const svc = res.data as Record<string, unknown>;
+  const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+  return {
+    id: serviceId,
+    name: str(svc.name),
+    type: str(svc.type),
+    branch: str(svc.branch),
+    repo: str(svc.repo),
+    autoDeploy: str(svc.autoDeploy),
+  };
+}
+

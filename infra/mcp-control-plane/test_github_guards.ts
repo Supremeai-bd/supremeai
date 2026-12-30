@@ -348,4 +348,23 @@ hitlTests().catch((e) => {
   console.log("✅ workflow mutator tiers (agent rerun / admin approve+cancel) passed");
 }
 
+// ── rerun loop-guard (plan P0-2 বাকি অংশ, ২০২৬-১২-৩০) ──────────────────────
+// বাংলা: একই run-এ agent-tier rerun cap (ডিফল্ট ২/window) — তৃতীয় চেষ্টা
+// loop-guard বার্তায় আটকায়; window পেরোলে আবার অনুমোদিত; অন্য run আলাদা key।
+{
+  const { checkRerunLoopGuard, recordRerunAttempt, resetRerunLoopGuard } = await import("./src/tools/github.tools.js");
+  resetRerunLoopGuard();
+  const key = "Supremeai-bd/supremeai#4242";
+  const t0 = 1_700_000_000_000;
+  assert.equal(checkRerunLoopGuard(key, t0), null, "first rerun allowed");
+  recordRerunAttempt(key, t0);
+  assert.equal(checkRerunLoopGuard(key, t0 + 1000), null, "second rerun allowed (cap 2)");
+  recordRerunAttempt(key, t0 + 1000);
+  assert.match(checkRerunLoopGuard(key, t0 + 2000) ?? "", /loop-guard/, "third rerun inside window blocked");
+  assert.equal(checkRerunLoopGuard("Supremeai-bd/supremeai#7777", t0 + 2000), null, "different run unaffected");
+  assert.equal(checkRerunLoopGuard(key, t0 + 3_600_001), null, "window expired → allowed again (default 1h window)");
+  resetRerunLoopGuard();
+  console.log("✅ rerun loop-guard (cap 2/window, per-run) passed");
+}
+
 console.log("✅ All MCP Tower GitHub Security Guards PASSED!");

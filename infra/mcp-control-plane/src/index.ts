@@ -77,7 +77,9 @@ import {
 } from "./tasks/task-registry.js";
 
 import { startHttpServer } from "./http_server.js";
-const MAX_REQUEST_BYTES = 1_048_576;
+// বাংলা (২০২৬-১২-৩০): http/common.ts-এর সাথে সমতুল্য (2MB) — dispatch payload
+// cap-এর tiered redesign-এর অংশ; বড় payload tool-স্তরে HITL পায়, এখানে নয়।
+const MAX_REQUEST_BYTES = 2_097_152;
 const MCP_MANIFEST_URI = "control-tower://server/manifest";
 
 

@@ -61,7 +61,7 @@ import time
 from typing import Any
 
 from core.mcp_runtime.mcp_audit import audit_tool_call
-from core.mcp_runtime.mcp_policy import evaluate_tool
+from core.mcp_runtime.mcp_policy import evaluate_tool_with_dynamic_policy
 from core.monitoring.logging_config import logger
 
 try:
@@ -307,9 +307,25 @@ class KnowledgeGraph:
 # =============================================================================
 
 
-def _check_policy(name: str) -> dict[str, Any] | None:
-    """Evaluate policy for a tool call. Returns None if allowed, or a dict with denial info."""
-    decision, risk_level = evaluate_tool(name)
+def _default_policy_role() -> str:
+    """Dynamic-policy role যখন caller না দেয়: env override, নইলে internal agent সারফেসের "agent"।"""
+    import os
+
+    return os.getenv("MCP_SERVER_POLICY_ROLE", "").strip() or "agent"
+
+
+def _check_policy(name: str, role: str = "") -> dict[str, Any] | None:
+    """Evaluate policy for a tool call. Returns None if allowed, or a dict with denial info.
+
+    বাংলা (২০২৬-১২-৩০, plan P1-7): static evaluate_tool নয় — DB-backed dynamic
+    overlay (evaluate_tool_with_dynamic_policy, TS Tower-এর সাথে একই
+    tool_access_policy DB): admin role→tool grant বদলালে এই server-এর সিদ্ধান্তও
+    ~15s cache TTL-এ বদলায়, deploy ছাড়া। DB অনুপস্থিত হলে evaluator static-এ
+    fail-open থাকে (canonical policy অক্ষত)।
+    """
+    decision, risk_level = evaluate_tool_with_dynamic_policy(
+        name, role=role or _default_policy_role()
+    )
     if decision == "ALLOW":
         return None
     if decision == "REQUIRE_APPROVAL":
@@ -1014,7 +1030,9 @@ def build_server() -> Server:
     async def _call_tool_impl(name: str, arguments: dict[str, Any]) -> list[TextContent]:
         """সকল tool call এখানে route হয়।"""
         # ── Policy evaluation (Constitution Law #11: Think Before You Act) ──
-        decision, risk_level = evaluate_tool(name)
+        # বাংলা (P1-7): dynamic overlay (role caller-argument/env থেকে, default agent)।
+        _policy_role = str((arguments or {}).get("role") or _default_policy_role())
+        decision, risk_level = evaluate_tool_with_dynamic_policy(name, role=_policy_role)
         start_time = time.monotonic()
         tenant_id = str((arguments or {}).get("tenant_id") or "").strip()
         if not tenant_id or tenant_id == "default":
@@ -1038,7 +1056,7 @@ def build_server() -> Server:
                 )
             ]
 
-        policy_block = _check_policy(name)
+        policy_block = _check_policy(name, role=_policy_role)
         if policy_block is not None:
             _audit(name, decision, risk_level, start_time, tenant_id, error="policy_blocked")
             logger.warning(f"MCP tool '{name}' blocked by policy: {risk_level}")

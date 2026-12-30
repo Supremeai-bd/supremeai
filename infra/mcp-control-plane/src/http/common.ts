@@ -14,7 +14,11 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { UserRole } from "../policy/auth.context.js";
 import type { ExternalClient } from "../policy/client-registry.js";
 
-export const MAX_REQUEST_BYTES = 1_048_576;
+// বাংলা (২০২৬-১২-৩০): 1MB → 2MB — 256KB dispatch cap-এর সাথে মিলিয়ে বড় legit
+// payload (lockfile ইত্যাদি) transport-এ আটকাত; এখন >256KB tool-স্তরে HITL পায়,
+// transport শুধু abuse-এর hard ceiling (2MB) রক্ষা করে। env.ts-এর
+// MCP_TOOL_PAYLOAD_MAX_BYTES-এর সাথে সমতুল্য রাখা হয়েছে।
+export const MAX_REQUEST_BYTES = 2_097_152;
 
 let currentReqAcceptsGzip = false;
 
@@ -32,6 +36,38 @@ export function readUtf8Body(req: IncomingMessage, onEnd: (body: string) => void
   req.setEncoding("utf8");
   req.on("data", (chunk) => { body += chunk.toString(); });
   req.on("end", () => onEnd(body));
+}
+
+/**
+ * বাংলা (২০২৬-১২-৩০): bounded UTF-8 body reader — Content-Length pre-check-এর
+ * পাশাপাশি chunked request-এর streaming byte-count (আগে header ছাড়া request
+ * সীমাহীন জমত)। cap cross করলে onTooLarge একবার, তারপর request destroy;
+ * onBody tooLarge পথে কখনো ডাকা হয় না। Multi-byte split-ও setEncoding সামলায়।
+ */
+export function readBoundedUtf8Body(
+  req: IncomingMessage,
+  maxBytes: number,
+  onBody: (body: string) => void,
+  onTooLarge: () => void,
+): void {
+  let body = "";
+  let bytes = 0;
+  let tooLarge = false;
+  req.setEncoding("utf8");
+  req.on("data", (chunk) => {
+    if (tooLarge) return;
+    bytes += Buffer.byteLength(chunk as string, "utf8");
+    if (bytes > maxBytes) {
+      tooLarge = true;
+      onTooLarge();
+      req.destroy();
+      return;
+    }
+    body += chunk.toString();
+  });
+  req.on("end", () => {
+    if (!tooLarge) onBody(body);
+  });
 }
 
 /**

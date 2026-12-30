@@ -79,6 +79,34 @@ export function assertBranchWriteAllowed(branch: string, agentId?: string, ttlMs
   );
 }
 
+/**
+ * বাংলা (২০২৬-১২-৩০, plan P2-11): লাইভ claim-এর তালিকা (read-only visibility) —
+ * এজেন্ট নিজে/অন্যের claim দেখে conflict এড়াতে পারে আগেই। মেয়াদোত্তীর্ণগুলো
+ * এখানেও prune হয় (getBranchClaim-এর একই নিয়ম)।
+ */
+export function listBranchClaims(): Array<{
+  branch: string;
+  agentId: string;
+  claimedAt: string;
+  expiresAt: string;
+}> {
+  const now = Date.now();
+  const out: Array<{ branch: string; agentId: string; claimedAt: string; expiresAt: string }> = [];
+  for (const [branch, claim] of claimsByBranch.entries()) {
+    if (claim.expiresAt <= now) {
+      claimsByBranch.delete(branch);
+      continue;
+    }
+    out.push({
+      branch,
+      agentId: claim.agentId,
+      claimedAt: new Date(claim.claimedAt).toISOString(),
+      expiresAt: new Date(claim.expiresAt).toISOString(),
+    });
+  }
+  return out.sort((a, b) => a.branch.localeCompare(b.branch));
+}
+
 /** টেস্ট-হুক: পুরো রেজিস্ট্রি খালি (প্রতি-টেস্ট আইসোলেশন)। */
 export function resetBranchClaims(): void {
   claimsByBranch.clear();
