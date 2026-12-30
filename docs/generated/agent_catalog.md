@@ -83,7 +83,7 @@
 | `github.list_run_jobs` | github | List jobs and step-level status/conclusion for a GitHub Actions run — find which job/step failed before fetchi |
 | `github.list_secrets` | github | List GitHub Actions secret names for any repository across Supremeai-bd (names only). |
 | `github.merge_pr` | github | Merge an open pull request in an authorized GitHub repository. |
-| `github.push_file` | github | Create or update a file in an authorized GitHub repository via Contents API (main branch direct-push blocked). |
+| `github.push_file` | github | Create or update a file in an authorized GitHub repository (main branch direct-push blocked). Content larger t |
 | `github.read_external_file` | github | Read a file from ANY public repo (not just ours). License guard blocks copyleft repos. Noise filter trims huge |
 | `github.read_file` | github | Read the content of any file from any repository across the organization (Read-Only). |
 | `github.repo_info` | github | Get metadata about any public repo: stars, forks, license verdict (MIT/Apache=accept, GPL=reject), default bra |
