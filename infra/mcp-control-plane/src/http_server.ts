@@ -312,11 +312,11 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     // এলে উপরের verifyStepUpCode() ইতিমধ্যেই grant দিয়েছে (client.id বা
     // env-admin-key principal-এ)। Sign করা approval-link নিজেই এক-বারের
     // ক্রেডেনশিয়াল, তাই সেখানে লাগবে না।
+    // বাংলা মন্তব্য: read-only GET /approvals valid admin Bearer-এ দেখা যাবে; mutating routes আগের মতোই TOTP step-up বাধ্যতামূলক।
+    const isReadOnlyApprovalsList = req.method === "GET" && pathname === "/approvals" && canAccessProtectedRoute;
     if (
-      adminOnlyRoute &&
-      !isSignedApprovalLink &&
-      isStepUpEnforced() &&
-      !(stepUpPrincipal && hasActiveStepUp(stepUpPrincipal))
+      adminOnlyRoute && !isSignedApprovalLink && !isReadOnlyApprovalsList &&
+      isStepUpEnforced() && !(stepUpPrincipal && hasActiveStepUp(stepUpPrincipal))
     ) {
       recordSlotAudit({
         slotId: client?.id,

@@ -173,8 +173,14 @@ async def _resolve_tower_approval(hid: str, decision: str, request: Request) -> 
 
     action = "approve" if decision == "approved" else "reject"
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-    totp = (request.headers.get("x-mcp-totp") or request.headers.get("x-step-up-code") or "").strip()
+    totp = (
+        request.headers.get("x-mcp-step-up")
+        or request.headers.get("x-mcp-totp")
+        or request.headers.get("x-step-up-code")
+        or ""
+    ).strip()
     if totp:
+        headers["x-mcp-step-up"] = totp
         headers["x-mcp-totp"] = totp
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
