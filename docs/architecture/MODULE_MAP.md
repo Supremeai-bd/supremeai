@@ -220,12 +220,12 @@
 | `search` | 6 |
 | `state_store` | 6 |
 | `url_policy` | 6 |
+| `capability_seam` | 5 |
 | `cost_guard` | 5 |
 | `effective_policy` | 5 |
 | `tool_loop` | 5 |
 | `upload_validator` | 5 |
 | `ast_security_scanner` | 4 |
-| `capability_seam` | 4 |
 | `exceptions` | 4 |
 | `integration_layer` | 4 |
 | `neon_repository` | 4 |
