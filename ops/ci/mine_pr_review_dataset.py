@@ -181,7 +181,7 @@ def enrich_features(repo: str, pr_number: int, row: dict[str, Any], token: str,
     return {**row, "features": feats, "title": title, "paths": paths, "enriched": True}
 
 
-def fetch_rows(repo: str, token: str, max_prs: int = 300,
+def fetch_rows(repo: str, token: str, max_prs: int = 600,
                get_json: Callable[[str, str], Any] = _get_json,
                get_text: Callable[[str, str], str] = _get_text) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
@@ -249,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--summary", default="pr_review_dataset.summary.json")
     ap.add_argument("--failures-out", default="",
                     help="Brain-disagree rows-এর failure-trace sidecar (খালি = লিখবে না)")
-    ap.add_argument("--max-prs", type=int, default=300)
+    ap.add_argument("--max-prs", type=int, default=600)
     ap.add_argument("--eval-fraction", type=float, default=0.2)
     args = ap.parse_args(argv)
     token = (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
