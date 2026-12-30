@@ -302,3 +302,78 @@ def test_reboot_all_deduplicates_shared_render_id_and_sanitizes_errors(monkeypat
     monkeypatch.setattr(mt, "_restart_render_service", _boom)
     res_err = asyncio.run(mt.reboot_all({}))
     assert all("sensitive internal" not in json.dumps(r) for r in res_err["results"])
+
+
+# ── sandbox lane (R1) + allowlist hardening + PR/rollback policy ────────────
+# বাংলা (২০২৬-১২-৩০): confined execution lane, key-material deny, oversize cap,
+# chat-bridge merge/rollback block, আর নতুন policy mapping-এর level যাচাই।
+
+
+def test_sandbox_execute_runs_and_scrubs_env(tmp_path, monkeypatch):
+    monkeypatch.setattr(at, "_WORKSPACE_ROOT", tmp_path)
+    monkeypatch.setenv("SUPREMEAI_TEST_SECRET", "must-not-leak")
+    monkeypatch.delenv("SUPREMEAI_SANDBOX_LANE_DISABLED", raising=False)
+    out = asyncio.run(
+        at.sandbox_execute(
+            "import os\n"
+            "print('sum', 2 + 3)\n"
+            "print('LEAK' if os.getenv('SUPREMEAI_TEST_SECRET') else 'env-clean')\n"
+        )
+    )
+    assert "exit_code=0" in out
+    assert "sum 5" in out
+    assert "env-clean" in out
+    assert "must-not-leak" not in out
+
+
+def test_sandbox_execute_timeout_and_killswitch(tmp_path, monkeypatch):
+    monkeypatch.setattr(at, "_WORKSPACE_ROOT", tmp_path)
+    monkeypatch.delenv("SUPREMEAI_SANDBOX_LANE_DISABLED", raising=False)
+    out = asyncio.run(at.sandbox_execute("import time; time.sleep(10)", timeout_s=1))
+    assert "timed out" in out
+    monkeypatch.setenv("SUPREMEAI_SANDBOX_LANE_DISABLED", "1")
+    out2 = asyncio.run(at.sandbox_execute("print(1)"))
+    assert "Refused" in out2
+
+
+def test_sandbox_execute_workspace_write_confined(tmp_path, monkeypatch):
+    # workspace-write tier: sandbox root-এর ভেতরে লেখা যায়, guest script root-এ থাকে।
+    monkeypatch.setattr(at, "_WORKSPACE_ROOT", tmp_path)
+    monkeypatch.delenv("SUPREMEAI_SANDBOX_LANE_DISABLED", raising=False)
+    out = asyncio.run(at.sandbox_execute("open('made.txt', 'w').write('made')"))
+    assert "exit_code=0" in out
+    assert (tmp_path / ".sandbox-lane" / "made.txt").exists()
+
+
+def test_file_write_refuses_key_material_and_oversize(tmp_path, monkeypatch):
+    monkeypatch.setattr(at, "_WORKSPACE_ROOT", tmp_path)
+    for bad in ("certs/server.pem", ".ssh/authorized_keys", "keys/api.key",
+                "tls/site.p12", ".aws/credentials", "private_key.txt"):
+        assert "Refused" in asyncio.run(at.file_write(bad, "x")), bad
+    assert "Refused" in asyncio.run(at.file_write("big.md", "x" * (at._MAX_WRITE_CHARS + 1)))
+    assert "Wrote" in asyncio.run(at.file_write("notes/readme.md", "# fine"))
+
+
+def test_tower_bridge_blocks_merge_and_rollback(tmp_path, monkeypatch):
+    # chat-এ approval পথ নেই — merge/rollback bridge-স্তরেই fail-closed refused
+    # (DB authz-এর আগেই fragment gate; hermetic)।
+    monkeypatch.setattr(at, "_WORKSPACE_ROOT", tmp_path)
+    for tool in ("github.merge_pr", "render.rollback"):
+        out = asyncio.run(at.mcp_tower_invoke(tool, {"serviceId": "srv-x"}))
+        assert "Refused" in out and "destructive" in out, tool
+    # create_pr fragment-এ পড়ে না — DB authz পর্যন্ত যায় (এখানে unavailable DB = refused, কিন্তু অন্য কারণে)।
+    out = asyncio.run(at.mcp_tower_invoke("github.create_pr", {"owner": "o", "repo": "r"}))
+    assert "destructive" not in out
+
+
+def test_policy_levels_for_new_lanes():
+    from core.mcp_runtime.mcp_policy import evaluate_tool
+
+    assert evaluate_tool("sandbox_execute") == ("ALLOW", "R1")
+    assert evaluate_tool("execute_python_code") == ("REQUIRE_APPROVAL", "R5")
+    assert evaluate_tool("github.create_pr") == ("ALLOW", "R1")
+    assert evaluate_tool("github.update_pr") == ("ALLOW", "R1")
+    # merge কখনোই স্বয়ংক্রিয় নয় — explicit approval tier।
+    assert evaluate_tool("github.merge_pr") == ("REQUIRE_APPROVAL", "R2")
+    assert evaluate_tool("render.rollback") == ("REQUIRE_APPROVAL", "R2")
+    assert evaluate_tool("render.list_deploys") == ("ALLOW", "R0")

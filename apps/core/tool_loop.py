@@ -31,6 +31,7 @@ from core.monitoring.logging_config import logger
 _PRIMARY_ARG: dict[str, str] = {
     "search_database": "query",
     "execute_python_code": "code",
+    "sandbox_execute": "code",
     "browser_open": "url",
     "browser_inspect": "selector",
     "browser_screenshot": "full_page",
@@ -56,6 +57,7 @@ _PASS_THROUGH_ARGS: set[str] = {
     "web_fetch",
     "file_read",
     "file_write",
+    "sandbox_execute",
     "memory_store",
     "memory_recall",
     "task_create",

@@ -49,7 +49,10 @@ class RiskEngine:
     @staticmethod
     def _evaluate_infra_provider(provider: str, action: str) -> RiskLevel | None:
         if provider == "render":
-            return {"restart": "R2", "deploy": "R2", "suspend": "R4", "delete": "R6"}.get(action)
+            # rollback (২০২৬-১২-৩০): পূর্ব deploy-এ ফেরত — deploy-এর সমকক্ষ R2
+            # (schema providers.render.rollback-এর সাথে parity)।
+            return {"restart": "R2", "deploy": "R2", "rollback": "R2",
+                    "suspend": "R4", "delete": "R6"}.get(action)
         if provider == "supabase":
             if action == "restart":
                 return "R3"
@@ -61,6 +64,14 @@ class RiskEngine:
             return {"flushall": "R5", "set": "R1", "del": "R2"}.get(action)
         if provider == "github":
             if action in ("commit", "push"):
+                return "R2"
+            # PR lifecycle (২০২৬-১২-৩০, schema parity): create/update agent-স্বায়ত্ত (R1 —
+            # main-এ কিছু বদলায় না; repo-allowlist + branch-guard টুল-ভিতরে আছে),
+            # merge কখনোই স্বয়ংক্রিয় নয় — explicit R2 REQUIRE_APPROVAL (টুল-স্তরের
+            # target-bound HITL-এর সাথে defense-in-depth)।
+            if action in ("create_pr", "update_pr"):
+                return "R1"
+            if action == "merge_pr":
                 return "R2"
             if action == "delete_repo":
                 return "R6"
@@ -83,6 +94,11 @@ class RiskEngine:
             # গণনা, কোনো কোড-নির্বাহ নয়) → R0।
             if action in ("execute", "execute_code"):
                 return "R5"
+            # sandbox_execute (২০২৬-১২-৩০): LocalSandboxRunner-এর confined lane
+            # (cwd-জেল + env-scrub + pattern-screen + timeout) — raw execute-এর
+            # থেকে আলাদা, তাই R1 auto-allow; prod/Docker execute R5-ই থাকে।
+            if action == "sandbox_execute":
+                return "R1"
             if action in ("health", "search", "read", "status", "verify"):
                 return "R0"
             return "R3"

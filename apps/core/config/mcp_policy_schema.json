@@ -38,6 +38,8 @@
     "render": {
       "restart": "R2",
       "deploy": "R2",
+      "rollback": "R2",
+      "list_deploys": "R0",
       "suspend": "R4",
       "delete": "R6"
     },
@@ -56,11 +58,15 @@
     "github": {
       "commit": "R2",
       "push": "R2",
+      "create_pr": "R1",
+      "update_pr": "R1",
+      "merge_pr": "R2",
       "delete_repo": "R6"
     },
     "agent_tools": {
       "execute": "R5",
       "execute_code": "R5",
+      "sandbox_execute": "R1",
       "health": "R0",
       "search": "R0",
       "read": "R0",
@@ -133,6 +139,12 @@
     "search_database": ["agent_tools", "search"],
     "check_system_health": ["agent_tools", "health"],
     "execute_python_code": ["agent_tools", "execute"],
+    "sandbox_execute": ["agent_tools", "sandbox_execute"],
+    "github.create_pr": ["github", "create_pr"],
+    "github.update_pr": ["github", "update_pr"],
+    "github.merge_pr": ["github", "merge_pr"],
+    "render.rollback": ["render", "rollback"],
+    "render.list_deploys": ["render", "list_deploys"],
     "cot_verify_math": ["agent_tools", "verify"],
     "create_entities": ["memory", "create"],
     "create_relations": ["memory", "create"],
