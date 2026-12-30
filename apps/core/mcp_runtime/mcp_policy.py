@@ -71,6 +71,11 @@ class RiskEngine:
             # target-bound HITL-এর সাথে defense-in-depth)।
             if action in ("create_pr", "update_pr"):
                 return "R1"
+            # File writes (২০২৬-১২-৩০): push_file/delete_file = R1 — আসল গার্ড টুল-ভিতরে
+            # (agent-namespace branch স্বায়ত্ত, foreign branch HITL, secret-scan HITL);
+            # schema স্তরে R2 রাখলে executor/tool governance-এর আগেই সব আটকাত।
+            if action in ("push_file", "delete_file"):
+                return "R1"
             if action == "merge_pr":
                 return "R2"
             if action == "delete_repo":

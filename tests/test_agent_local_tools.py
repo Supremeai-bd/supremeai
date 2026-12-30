@@ -366,6 +366,22 @@ def test_tower_bridge_blocks_merge_and_rollback(tmp_path, monkeypatch):
     assert "destructive" not in out
 
 
+def test_tower_bridge_delete_file_agent_namespace_exception(tmp_path, monkeypatch):
+    # বাংলা (২০২৬-১২-৩০): bridge-এর একমাত্র argument-aware ব্যতিক্রম —
+    # agent-namespace branch-এ delete_file fragment gate পেরোয় (Tower টুলের
+    # governance-ই আসল গার্ড); foreign/missing branch আগের মতোই fail-closed block।
+    monkeypatch.setattr(at, "_WORKSPACE_ROOT", tmp_path)
+    ok = asyncio.run(at.mcp_tower_invoke(
+        "github.delete_file", {"branch": "agent/cleanup-1", "path": "old.py"}))
+    assert "destructive" not in ok, ok  # authz-এ আটকাবে (DB নেই), fragment-এ নয়
+    for args in ({"branch": "release/2026-12"}, {"branch": "main"}, {}, {"branch": "refs/heads/main"}):
+        out = asyncio.run(at.mcp_tower_invoke("github.delete_file", args))
+        assert "destructive" in out and "blocked by the agent bridge" in out, (args, out)
+    # merge এখনো কোনো branch argument-এও ছাড় পায় না
+    out = asyncio.run(at.mcp_tower_invoke("github.merge_pr", {"branch": "agent/x"}))
+    assert "destructive" in out
+
+
 def test_policy_levels_for_new_lanes():
     from core.mcp_runtime.mcp_policy import evaluate_tool
 
@@ -373,6 +389,10 @@ def test_policy_levels_for_new_lanes():
     assert evaluate_tool("execute_python_code") == ("REQUIRE_APPROVAL", "R5")
     assert evaluate_tool("github.create_pr") == ("ALLOW", "R1")
     assert evaluate_tool("github.update_pr") == ("ALLOW", "R1")
+    # file writes: schema R1 (tool-internal governance/HITL আসল গার্ড) —
+    # আগের default R3-তে agent branch push-ও approval-আটকে যেত।
+    assert evaluate_tool("github.push_file") == ("ALLOW", "R1")
+    assert evaluate_tool("github.delete_file") == ("ALLOW", "R1")
     # merge কখনোই স্বয়ংক্রিয় নয় — explicit approval tier।
     assert evaluate_tool("github.merge_pr") == ("REQUIRE_APPROVAL", "R2")
     assert evaluate_tool("render.rollback") == ("REQUIRE_APPROVAL", "R2")

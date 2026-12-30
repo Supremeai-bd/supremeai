@@ -95,6 +95,8 @@ INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level,
   ('exact','client_role_set','restricted','R4','secret',NULL,200,'client admin'),
   ('exact','client_profile_set','restricted','R4','secret',NULL,200,'client admin'),
   ('exact','github_list_secrets','restricted','R4','secret',NULL,200,'secrets read'),
+  ('exact','github_push_file','restricted','R1','internal',NULL,200,'file push (tool branch-governance + secret-scan HITL)'),
+  ('exact','github_delete_file','restricted','R2','internal',NULL,200,'file delete (agent-namespace autonomous, else HITL)'),
   -- বাংলা (২০২৬-১২-৩০): নাম/উপস্থিতি-মাত্র (মান কখনো নয়) — agent+ অ্যাক্সেসের জন্য internal/R1।
   ('exact','render_get_env_vars','restricted','R1','internal',NULL,200,'env var names+presence (no values)'),
   ('exact','render_get_env_var_keys','restricted','R1','internal',NULL,200,'env var keys only'),
@@ -190,6 +192,10 @@ UPDATE public.tool_capabilities
    SET risk_level = 'R2', data_class = 'internal', approval_required = true,
        description = 'render deploy (executor HITL gated)', updated_at = now()
  WHERE pattern_type = 'exact' AND pattern = 'action_render_deploy';
+
+UPDATE public.tool_capabilities
+   SET approval_required = true, updated_at = now()
+ WHERE pattern_type = 'exact' AND pattern = 'github_delete_file';
 
 INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level, data_class, required_scope, priority, description) VALUES
   ('exact','infisical_audit_secrets','restricted','R1','internal',NULL,200,'secret inventory names/metadata (no values)'),

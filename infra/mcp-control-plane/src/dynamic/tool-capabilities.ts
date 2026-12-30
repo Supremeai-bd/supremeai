@@ -90,6 +90,11 @@ const SEED_RULES: ToolCapabilityRule[] = [
   { patternType:"exact", pattern:"client_role_set", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"client_profile_set", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"github_list_secrets", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
+  // বাংলা (২০২৬-১২-৩০): ফাইল লেখা/মোছা — schema R1-এর সাথে মিল; আসল branch-governance
+  // ও secret-scan টুল-ভিতরে (foreign branch → HITL)। delete-এ approvalRequired সত্য
+  // (টুল foreign branch-এ HITL তৈরি করে; agent-namespace branch-এ স্বায়ত্ত)।
+  { patternType:"exact", pattern:"github_push_file", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
+  { patternType:"exact", pattern:"github_delete_file", access:"restricted", riskLevel:"R2", dataClass:"internal", requiredScope:null, approvalRequired:true, priority:200 },
   // বাংলা (২০২৬-১২-৩০): দুটো টুলই নাম/উপস্থিতি-মাত্র (মান কখনো ফেরত নয় — টুল-contract) —
   // secret-class হলে agent (rank>=1) canAccessCapability-তে ব্লক হতো; এখন internal
   // restricted = agent+ অ্যাক্সেস, admin DB reclassification দিয়ে বদলাতে পারে।

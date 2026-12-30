@@ -58,6 +58,8 @@
     "github": {
       "commit": "R2",
       "push": "R2",
+      "push_file": "R1",
+      "delete_file": "R1",
       "create_pr": "R1",
       "update_pr": "R1",
       "merge_pr": "R2",
@@ -140,6 +142,8 @@
     "check_system_health": ["agent_tools", "health"],
     "execute_python_code": ["agent_tools", "execute"],
     "sandbox_execute": ["agent_tools", "sandbox_execute"],
+    "github.push_file": ["github", "push_file"],
+    "github.delete_file": ["github", "delete_file"],
     "github.create_pr": ["github", "create_pr"],
     "github.update_pr": ["github", "update_pr"],
     "github.merge_pr": ["github", "merge_pr"],

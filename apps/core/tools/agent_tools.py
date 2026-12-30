@@ -378,6 +378,24 @@ _TOWER_DESTRUCTIVE_FRAGMENTS = (
 )
 _TOWER_META_TOOLS = {"tower_catalog", "tower_describe", "tower_invoke"}
 
+# বাংলা (২০২৬-১২-৩০): bridge-এর একমাত্র argument-aware ব্যতিক্রম — agent-namespace
+# branch-এ github.delete_file। Tower টুলের নিজের governance (pushFileHitlReasons)
+# foreign branch-এ HITL দেয়, তাই bridge branch-এর নামমাত্র যাচাই করে পাস করে;
+# আসল সুরক্ষা টুল-স্তরেই (bridge-কে বাইপাস করে Tower-সরাসরি কলেও প্রযোজ্য)।
+# Prefix তালিকা integrations.tools.ts PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES-এর সমকক্ষ।
+_AGENT_NAMESPACE_PREFIXES = (
+    "agent/", "bridge/", "feature/", "chore/", "fix/", "docs/", "refactor/",
+)
+
+
+def _is_agent_namespace_delete(tool: str, arguments: dict | None) -> bool:
+    if tool.lower() not in ("github.delete_file", "github_delete_file"):
+        return False
+    branch = str((arguments or {}).get("branch") or "").strip().lower()
+    if branch.startswith("refs/heads/"):
+        branch = branch[len("refs/heads/"):]
+    return any(branch.startswith(p) for p in _AGENT_NAMESPACE_PREFIXES)
+
 
 async def _call_tower_tool(name: str, arguments: dict | None = None) -> dict:
     """Streamable-HTTP MCP handshake + tools/call against the Control Tower.
@@ -514,10 +532,13 @@ async def mcp_tower_invoke(tool: str, arguments: dict | None = None, confirm: bo
         return "Refused: the agent bridge never forwards 'confirm: true'. Destructive Tower tools require an admin/human approval flow."
     low = tool.lower()
     if any(frag in low for frag in _TOWER_DESTRUCTIVE_FRAGMENTS):
-        return (
-            f"Refused: target tool '{tool}' looks destructive and is blocked by the "
-            "agent bridge (fail-closed). Route through an admin approval flow."
-        )
+        # বাংলা: agent-namespace delete_file একমাত্র ব্যতিক্রম (উপরে helper) —
+        # অন্য সব fragment (merge/rollback/deploy/...) আগের মতোই fail-closed block।
+        if not _is_agent_namespace_delete(tool, arguments):
+            return (
+                f"Refused: target tool '{tool}' looks destructive and is blocked by the "
+                "agent bridge (fail-closed). Route through an admin approval flow."
+            )
     # বাংলা (#2374 MCP credentials): Tower-এর আগে DB-backed tenant/category যাচাই।
     # fail-closed: owner/tenant না থাকলে, নিষ্ক্রিয় হলে, বা DB না পেলে কল যায় না।
     from core.mcp_runtime.tower_authz import TowerAuthzDenied, authorize_tower_invoke
