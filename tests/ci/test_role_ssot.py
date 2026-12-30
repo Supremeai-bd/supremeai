@@ -53,7 +53,8 @@ def test_gateway_no_longer_declares_its_own_role():
 
 @pytest.mark.tier1
 def test_gateway_reexports_the_canonical_role():
-    assert "from core.security.authentication.rbac import Role" in _source(GATEWAY_RBAC)
+    # বাংলা মন্তব্য: D5 (Contract-5) deep private import নিষিদ্ধ করেছে — public facade-ই canonical entry।
+    assert "from core.security import Role" in _source(GATEWAY_RBAC)
 
 
 @pytest.mark.tier1
@@ -138,5 +139,5 @@ def test_gateway_imports_nothing_heavier_than_it_already_needs():
     FastAPI service, so this is not a new runtime dependency — but pin it so a
     future move to a lean module is a deliberate act, not an accident."""
     src = _source(GATEWAY_RBAC)
-    assert "from core.security.authentication.rbac import Role" in src
+    assert "from core.security import Role" in src  # facade (D5 Contract-5); deep path আর নয়
     # core.security/__init__ imports fastapi; the gateway ships it. Document, don't fail.

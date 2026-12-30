@@ -154,16 +154,16 @@ def test_shared_basenames_still_global_after_narrowing():
 
 
 @pytest.mark.parametrize("pr_source", [
-    "from core.billing.invoice import total\n",   # absolute
-    "from billing.invoice import total\n",        # PYTHONPATH core/ root
+    "from core.billing.invoice import total\n",   # absolute (apps/ PYTHONPATH root)
+    "from billing.invoice import total\n",        # PYTHONPATH apps/core root
     "import core.billing\n",                      # package import of a changed submodule
-    "from ..billing import invoice\n",            # relative (core/learning/ -> core/billing)
+    "from ..billing import invoice\n",            # relative (apps/core/learning/ -> apps/core/billing)
 ])
 def test_pr_importing_a_module_main_changed_needs_full_ci(pr_source):
-    pr, main = [f("core/learning/planner.py")], [f("core/billing/invoice.py")]
-    contents = {"core/learning/planner.py": pr_source, "core/billing/invoice.py": "X = 1\n"}
+    pr, main = [f("apps/core/learning/planner.py")], [f("apps/core/billing/invoice.py")]
+    contents = {"apps/core/learning/planner.py": pr_source, "apps/core/billing/invoice.py": "X = 1\n"}
     reused, reason = reuse.classify(pr, main, contents)
-    assert not reused and reason.startswith("import:pr:core/learning/planner.py:")
+    assert not reused and reason.startswith("import:pr:apps/core/learning/planner.py:")
 
 
 def test_main_importing_a_module_the_pr_changed_needs_full_ci():

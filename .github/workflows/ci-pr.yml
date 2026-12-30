@@ -153,7 +153,14 @@ jobs:
     # বাংলা (priority-retry reorder): rank-1 হওয়ার জন্যও অপেক্ষা করে না —
     # শুধু আগের failed job recheck; fail → নিচের সব skip (fail-fast)।
     needs: [fast-preflight]
+    # বাংলা (2026-12-30 regression fix): autofix-preflight skipped হলে (rank-2/
+    # not-fresh — 2026-12-30 reorder-এর পর fast lane autofix-এর পরে) fast চললেও
+    # implicit success() এই job পর্যন্ত transitive skip টেনে আনে (#3137 run #2118
+    # live প্রমাণ)। status function + explicit fast-result guard দিয়ে cheap lane
+    # পুনরুদ্ধার — fail-fast fail-closed stub অপরিবর্তিত।
     if: >-
+      !cancelled() &&
+      needs.fast-preflight.result == 'success' &&
       (github.event_name == 'pull_request' || (github.event_name == 'pull_request_review' && github.event.review.state == 'approved')) &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -1021,7 +1028,10 @@ jobs:
           while read -r CAND_NUM CAND_SHA; do
             [ -n "$CAND_NUM" ] || continue
             LAST_CONCLUSION=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?head_sha=$CAND_SHA&per_page=1" --jq '.workflow_runs[0].conclusion // empty' 2>/dev/null || echo "")
-            if [ "$LAST_CONCLUSION" = "failure" ]; then
+            # বাংলা (2026-12-30): fail-fast-cancel ব্যর্থ run-কে cancelled conclusion
+            # দেয় — cancelled-ও ineligible ধরতে হবে, নইলে ভাঙা PR চিরকাল Rank-1
+            # আটকে রাখে আর পরের PR heavy lane পায় না (live প্রমাণ: #3136 বনাম #3137)।
+            if [ "$LAST_CONCLUSION" = "failure" ] || [ "$LAST_CONCLUSION" = "cancelled" ]; then
               continue
             fi
             RANK1="$CAND_NUM"

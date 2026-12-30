@@ -11,7 +11,7 @@ import { globalEventGateway } from "../events/gateway.js";
 import type { NormalizedEvent } from "../events/normalizer.js";
 
 const execute = promisify(execFile);
-export const LIFECYCLE_REPOS = ["Supremeai-bd/supremeai", "Supremeai-bd/supremeai-public"];
+export const LIFECYCLE_REPOS = ["Supremeai-bd/supremeai", "Supremeai-bd/supremeai-public", "Supremeai-bd/supremeai-blood"];
 export const LIFECYCLE_INTERVAL_MS = 60_000;
 
 export function lifecycleEvent(event: NormalizedEvent): boolean {
