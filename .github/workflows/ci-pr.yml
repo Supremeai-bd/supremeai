@@ -1016,6 +1016,7 @@ jobs:
       needs.trivy.result == 'success' &&
       needs.osv-pr.result == 'success' &&
       needs.rank-gate.outputs.fresh == 'true' &&
+      needs.autofix-preflight.result == 'success' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
