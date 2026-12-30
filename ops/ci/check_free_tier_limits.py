@@ -81,7 +81,7 @@ FREE_TIER_LIMITS: list[SizeLimit] = [
     ),
     SizeLimit(
         label="🔵 Vercel Hobby (frontend bundle per function)",
-        path="frontend/dist",
+        path="public-mirror/dist",  # বাংলা মন্তব্য (#2631): মৃত frontend/dist → লাইভ vite build আউটপুট
         warn_bytes=int(80 * MB),     # 80MB → warn (80% of 100MB)
         block_bytes=int(95 * MB),    # 95MB → block (95% of 100MB)
         tip=(
@@ -92,7 +92,7 @@ FREE_TIER_LIMITS: list[SizeLimit] = [
     ),
     SizeLimit(
         label="🟢 Firebase Hosting (static assets)",
-        path="frontend/dist",
+        path="public-mirror/dist",  # বাংলা মন্তব্য (#2631): মৃত frontend/dist → লাইভ vite build আউটপুট
         warn_bytes=int(800 * MB),    # 800MB → warn (80% of 1GB)
         block_bytes=int(950 * MB),   # 950MB → block (95% of 1GB)
         tip=(
@@ -574,7 +574,7 @@ _SAFE_CACHE_DIRS = {
 _SAFE_FILE_GLOBS = ["**/*.pyc", "**/*.pyo", "**/.DS_Store"]
 
 # Dirs safe to wipe only in CRITICAL zone (100% rebuild possible)
-_CRITICAL_EXTRA_DIRS = {"frontend/dist", "frontend/.next", "frontend/build"}
+_CRITICAL_EXTRA_DIRS = {"public-mirror/dist", "public-mirror/.next", "public-mirror/build"}  # বাংলা মন্তব্য (#2631): মৃত frontend/ প্রিফিক্স → লাইভ public-mirror/
 
 
 def _bytes_freed_label(freed: int) -> str:
