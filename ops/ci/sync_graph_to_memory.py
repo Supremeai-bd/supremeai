@@ -70,14 +70,12 @@ def _persist_graph_for_ci(existing: Path | None, graph: dict[str, Any]) -> None:
     graph.json না থাকলে) ডকুমেন্টেড dual-path চুক্তি অনুযায়ী রুট + docs/generated মিররে
     persist করি — নইলে weekly graph-health-sweep চললেও workspace-এ কোনো graph.json
     থাকে না এবং Tower-এর checkout লেন ফাঁকা থাকে। বিদ্যমান ফাইল থাকলে একই বাইট
-    পুনর্লেখা বর্জ্য (Rule 19) — তখন আর লিখি না। লেখা ব্যর্থ হলে audit ভাঙে না,
-    সতৎ stderr সতর্কবার্তা যায় (নীরব ব্যর্থতা নয়)।"""
+    পুনর্লেখা বর্জ্য (Rule 19) — তখন আর লিখি না। রুট-লেখা ব্যর্থ হলে ব্যতিক্রম
+    প্রোপাগেট করে — নাইটলি job লাল হয়ে লাউড fail-closed সংকেত দেয় (নীরব
+    ব্যর্থতা নয়); মিরর-লেখার ব্যর্থতা _write_graph_dual-এই stderr WARN দেয়।"""
     if existing is not None:
         return
-    try:
-        _write_graph_dual(json.dumps(graph, ensure_ascii=False))
-    except OSError as exc:
-        print(f"WARN: graph persist failed: {exc}", file=sys.stderr)
+    _write_graph_dual(json.dumps(graph, ensure_ascii=False))
 
 
 def _normalize_rel_path(raw_path: str) -> str:
