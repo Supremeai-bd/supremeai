@@ -114,7 +114,7 @@ from unittest.mock import Mock
 
 import httpx
 
-from api.routes.webhooks_outbound import get_current_user_token, router
+from core.api.routes.webhooks_outbound import get_current_user_token, router
 
 from fastapi import FastAPI
 

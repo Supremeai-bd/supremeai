@@ -999,10 +999,8 @@
   },
   "INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET": {
     "canonical": "INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET",
-    "file_count": 1,
-    "files": [
-      "tests/test_p0_autonomous_agent_bus.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
