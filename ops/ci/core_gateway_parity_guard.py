@@ -32,10 +32,10 @@ if hasattr(sys.stderr, "reconfigure"):
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
+# বাংলা মন্তব্য (#2631): মৃত ("apps/core/ws", "gateway/ws") জোড়া সরানো হয়েছে — লাইভ ট্রিতে gateway-পাশে ws/ ডিরেক্টরি নেই (only-shrink)।
 COMMON_DOMAINS = [
     ("apps/core/services", "apps/gateway/services"),
     ("apps/core/middleware", "apps/gateway/middleware"),
-    ("apps/core/ws", "gateway/ws"),
 ]
 
 

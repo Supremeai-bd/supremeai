@@ -27,8 +27,8 @@ def _b64(text):
     return {"encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
 
 
-def _api(*, main_files=(), pr_files=("core/a.py",), base=TESTED, verify="success", contents=None, prs=None):
-    contents = {"core/a.py": "x = 1\n", "docs/b.md": "notes\n", **(contents or {})}
+def _api(*, main_files=(), pr_files=("apps/core/a.py",), base=TESTED, verify="success", contents=None, prs=None):
+    contents = {"apps/core/a.py": "x = 1\n", "docs/b.md": "notes\n", **(contents or {})}
 
     def api(endpoint):
         if "/runs?head_sha=" in endpoint:
@@ -59,9 +59,9 @@ def test_disjoint_main_move_keeps_the_evidence():
 
 
 @pytest.mark.parametrize("main_files,contents,reason", [
-    (["core/a.py"], None, "overlap:core/a.py"),
+    (["apps/core/a.py"], None, "overlap:apps/core/a.py"),
     (["requirements.txt"], {"requirements.txt": "x\n"}, "shared:requirements.txt"),
-    (["core/dep.py"], {"core/a.py": "import dep\n", "core/dep.py": "y = 2\n"}, "import:pr:core/a.py"),
+    (["apps/core/dep.py"], {"apps/core/a.py": "import dep\n", "apps/core/dep.py": "y = 2\n"}, "import:pr:apps/core/a.py"),
 ])
 def test_interacting_main_move_blocks_the_drain(main_files, contents, reason):
     out = brr.evidence_current(REPO, 5, HEAD, MAIN, api=_api(main_files=main_files, contents=contents))

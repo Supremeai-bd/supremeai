@@ -400,7 +400,7 @@ def evaluate(request: dict) -> dict:
 
     semantic = _check_churn(changed_files, violations)
 
-    schemas_touched = any(p.startswith("api-schemas/") for p in paths)
+    schemas_touched = any(p.startswith("config/api-schemas/") for p in paths)  # বাংলা মন্তব্য (#2631): মৃত api-schemas/ → লাইভ config/api-schemas/
     if schemas_touched and request.get("schema_validation") != "verified":
         violations.append(
             {
@@ -592,7 +592,7 @@ def _self_test() -> int:
     # schema contract: api-schemas touched without verification -> FAIL
     sch = req(
         [
-            cf("api-schemas/gateway.openapi.yaml", ["  new: true"]),
+            cf("config/api-schemas/gateway.openapi.yaml", ["  new: true"]),
             cf("tests/test_guard.py", ["assert True"]),
         ]
     )
@@ -602,7 +602,7 @@ def _self_test() -> int:
     ), r
     sch2 = req(
         [
-            cf("api-schemas/gateway.openapi.yaml", ["  new: true"]),
+            cf("config/api-schemas/gateway.openapi.yaml", ["  new: true"]),
             cf("tests/test_guard.py", ["assert True"]),
         ],
         schema_validation="verified",
