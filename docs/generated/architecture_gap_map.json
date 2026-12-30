@@ -313,7 +313,6 @@
       "ops.supremeai_toolkit.",
       "ops.testing.",
       "ops.tooling.evals.golden.",
-      "ops.tower.",
       "skills.ai-knowledge-acquisition.scripts.",
       "skills.ai-knowledge-acquisition.tests.",
       "skills.dynamic.",
@@ -404,7 +403,7 @@
     ]
   },
   "graph": {
-    "modules": 2237,
+    "modules": 2236,
     "edges": 5940,
     "edge_kinds": {
       "dispatch": 397,
@@ -477,7 +476,7 @@
   },
   "reachability": {
     "reachable": 2228,
-    "unreachable": 9,
+    "unreachable": 8,
     "reachable_pct": 99.6
   },
   "cycles": {
@@ -836,11 +835,11 @@
     }
   },
   "unreachable_summary": {
-    "total": 9,
+    "total": 8,
     "by_category": {
-      "intentional_isolated": 9
+      "intentional_isolated": 8
     },
-    "frozen_in_baseline": 9,
+    "frozen_in_baseline": 8,
     "actionable_orphans": 0
   },
   "unreachable_modules": [
@@ -851,8 +850,7 @@
     "infra.tiny-brain-distill.make_seed_traces",
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
-    "ops.ci.apply_cross_repo_patch",
-    "ops.tower.work_queue_query_reference"
+    "ops.ci.apply_cross_repo_patch"
   ],
   "unreachable_classification": {
     "infra.hf-tiny-brain-space.app": {
@@ -891,11 +889,6 @@
       "frozen_in_baseline": true
     },
     "ops.ci.apply_cross_repo_patch": {
-      "category": "intentional_isolated",
-      "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
-      "frozen_in_baseline": true
-    },
-    "ops.tower.work_queue_query_reference": {
       "category": "intentional_isolated",
       "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
       "frozen_in_baseline": true
@@ -68372,7 +68365,6 @@
         "ops.testing.mutation_testing",
         "ops.testing.performance_benchmark",
         "ops.tooling.evals.golden.run_eval",
-        "ops.tower.work_queue_query_reference",
         "ops.validate_schemas"
       ],
       "kind": "import"
