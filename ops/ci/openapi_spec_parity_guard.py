@@ -376,8 +376,10 @@ def main(argv: list[str] | None = None) -> int:
             payload["spec_operations"] = spec_n
             payload["code_routes"] = code_route_count()
             payload["deficit"] = max(0, payload["code_routes"] - spec_n)
-        except Exception:
-            pass
+        except (OSError, ValueError, RuntimeError, ImportError) as exc:
+            # বাংলা মন্তব্য: route count না পেলেও JSON পেলোড ভাঙবে না, তবে stderr-এ স্পষ্ট সতর্কতা থাকবে।
+            print(f"WARN: openapi_spec_parity_guard code_route_count failed: {exc}", file=sys.stderr)
+            payload["code_routes_error"] = str(exc)
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return rc
     return check_live() if args.live else check_manifest()
