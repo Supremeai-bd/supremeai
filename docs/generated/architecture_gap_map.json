@@ -404,13 +404,13 @@
   },
   "graph": {
     "modules": 2236,
-    "edges": 5940,
+    "edges": 5947,
     "edge_kinds": {
       "dispatch": 397,
       "dynamic": 61,
       "import": 4565,
       "shell": 18,
-      "string": 895,
+      "string": 902,
       "type_checking": 4
     }
   },
@@ -804,23 +804,23 @@
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2109,
-      "@.github/constitution/rules.yml": 2056,
-      "@.github/workflows/ci-pr.yml": 2051,
-      "@.github/workflows/_nightly-audits.yml": 2047,
-      "@.github/actions/deep-audit/action.yml": 2038,
-      "@.github/workflows/_nightly-registries.yml": 2038,
-      "@.github/workflows/pr-ai-review.yml": 2034,
-      "@.github/workflows/unified-pipeline.yml": 2033,
-      "@.github/workflows/_nightly-tests.yml": 2030,
-      "@.github/actions/sync-pr-queue/action.yml": 2029,
-      "@Makefile": 2001,
-      "@.githooks/pre-push": 1999,
-      "@.github/workflows/_nightly-db-security.yml": 1999,
+      "@docs/runbooks/manual_tools.yml": 2113,
+      "@.github/constitution/rules.yml": 2059,
+      "@.github/workflows/ci-pr.yml": 2053,
+      "@.github/workflows/_nightly-audits.yml": 2051,
+      "@.github/actions/deep-audit/action.yml": 2042,
+      "@.github/workflows/_nightly-registries.yml": 2042,
+      "@.github/workflows/pr-ai-review.yml": 2038,
+      "@.github/workflows/unified-pipeline.yml": 2035,
+      "@.github/workflows/_nightly-tests.yml": 2034,
+      "@.github/actions/sync-pr-queue/action.yml": 2033,
+      "@Makefile": 2005,
+      "@.githooks/pre-push": 2003,
+      "@.github/workflows/_nightly-db-security.yml": 2003,
       "@.github/workflows/_ci-ops-sync.yml": 1778,
+      "@.github/workflows/_nightly-monitors.yml": 1771,
       "@.github/workflows/_nightly-governance.yml": 1768,
       "@.github/workflows/_nightly-hygiene.yml": 1761,
-      "@.github/workflows/_nightly-monitors.yml": 1761,
       "@.github/workflows/ops-maintenance.yml": 1760,
       "@.github/workflows/_cd-deploy.yml": 1700,
       "@.github/workflows/brain-dataset-refresh.yml": 1697,
@@ -64447,6 +64447,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -70169,11 +70170,23 @@
     },
     "ops.ci.check_opportunistic_audit": {
       "entrypoints": [
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
         "@.github/workflows/_nightly-governance.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/unified-pipeline.yml"
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
         "@.github/workflows/_nightly-governance.yml",
@@ -72173,6 +72186,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -72183,7 +72197,8 @@
       ],
       "via": [
         "@.github/workflows/ci-pr.yml",
-        "ops.ci.run_all_guards"
+        "ops.ci.run_all_guards",
+        "ops.ci.verification_labs"
       ],
       "kind": "import"
     },
@@ -72195,6 +72210,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -72775,6 +72791,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -72786,18 +72803,33 @@
       "via": [
         "@.github/workflows/_nightly-db-security.yml",
         "ops.ci.ci_basic_autofix",
-        "ops.ci.run_all_guards"
+        "ops.ci.run_all_guards",
+        "ops.ci.verification_labs"
       ],
       "kind": "import"
     },
     "ops.ci.owner_action_queue_guard": {
       "entrypoints": [
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
         "@.github/constitution/rules.yml",
-        "@.github/workflows/_nightly-hygiene.yml"
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-hygiene.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
         "@.github/constitution/rules.yml",
-        "@.github/workflows/_nightly-hygiene.yml"
+        "@.github/workflows/_nightly-hygiene.yml",
+        "ops.ci.verification_labs"
       ],
       "kind": "import"
     },
@@ -73854,16 +73886,29 @@
     },
     "ops.ci.resolve_execution_tier": {
       "entrypoints": [
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/unified-pipeline.yml"
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/unified-pipeline.yml"
+        "@.github/workflows/unified-pipeline.yml",
+        "ops.ci.verification_labs"
       ],
       "kind": "import"
     },
@@ -74202,10 +74247,25 @@
     },
     "ops.ci.schedule_watchdog": {
       "entrypoints": [
-        "@.github/workflows/_nightly-governance.yml"
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-governance.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
-        "@.github/workflows/_nightly-governance.yml"
+        "@.github/workflows/_nightly-governance.yml",
+        "ops.ci.verification_labs"
       ],
       "kind": "import"
     },
@@ -74963,6 +75023,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -74973,7 +75034,8 @@
       ],
       "via": [
         "@.github/workflows/_nightly-db-security.yml",
-        "ops.ci.check_hardcoded_deployment_config"
+        "ops.ci.check_hardcoded_deployment_config",
+        "ops.ci.verification_labs"
       ],
       "kind": "import"
     },
@@ -75541,6 +75603,7 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-monitors.yml",
         "@.github/workflows/_nightly-registries.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
@@ -75553,7 +75616,8 @@
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/unified-pipeline.yml",
         "@ops/ci/run_pr_checks_retry.sh",
-        "ops.ci.run_all_guards"
+        "ops.ci.run_all_guards",
+        "ops.ci.verification_labs"
       ],
       "kind": "import"
     },
