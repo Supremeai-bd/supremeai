@@ -111,3 +111,29 @@ Catalog (role-filtered, DB-aware) → describe (full contract) → invoke; chat-
 > branch-সীমাবদ্ধ — আর প্রতিটি বড় ধাপে target-bound HITL। বাকি সবচেয়ে বড় জানালা হলো
 > deploy verification (fake verifyFn) — সেটাই P0-তে সবার আগে। তারপর CI loop ও
 > stale-base-এর বাকি অংশ; DB/migration/env-set ক্ষমতা HITL-ঢাকা পথে আসবে, কখনো খালি নয়।
+
+---
+
+## বাস্তবায়ন অগ্রগতি (২০২৬-১২-৩০, PR #3116 round 4)
+
+P0 তিনটিই সম্পন্ন:
+
+1. **Deploy health-gate + auto-rollback ✅** — `buildRenderDeployAction` এখন:
+   deploy-এর আগে live deployId ক্যাপচার → POST → status poll (`live` পাস,
+   terminal-fail/timeout-এ fail) → ব্যর্থ হলে executor-এর rollback ধাপে
+   `POST /rollback`-এ আগের live deploy-এ ফেরত। Deploy POST 5xx-ও আর success
+   হিসেবে গণ্য হয় না (আগের কোড `res.ok` পরীক্ষা করত না)। Poll/timeout env-টিউনযোগ্য
+   (`RENDER_DEPLOY_POLL_MS`, `RENDER_DEPLOY_VERIFY_TIMEOUT_MS`)।
+2. **CI repair loop ✅** — যাচাই করে দেখা গেল `github.rerun_workflow`
+   (failed_only সহ) আগেই ছিল, কিন্তু `assertWorkflowRunMutator` সব workflow
+   mutation-এ admin চাইতো — agent failed logs দেখেও rerun করতে পারত না।
+   এখন guard দক্ষতা-ভিত্তিক: rerun/rerun-failed-jobs = agent+ (idempotent),
+   approve/cancel = admin (trust/disruption সিদ্ধান্ত)। Org allowlist অক্ষত।
+3. **Stale-base পূর্ণতা ✅** — `create_branch` response-এ `baseBranch`+
+   `baseHeadSha` (fork-time head); `push_file`-এ সফল PUT-এর পর main-এর সাথে
+   compare করে `baseDrift` (behindBy/aheadBy/status/note) — create_pr-এর একই
+   fail-soft প্যাটার্ন, push কখনো ব্লক নয়।
+
+বাকি: P1 (migration dry-run/apply, env-set HITL, bridge deploy-preview,
+Python servers dynamic wiring, sandbox Docker default) ও P2 (approval mining,
+error-budget autonomy) — §৩-তেই পরিকল্পনা অক্ষত আছে।

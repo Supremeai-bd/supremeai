@@ -78,7 +78,9 @@ async function main(): Promise<void> {
         ...base, path: "src/ok.py", branch: "agent/work-1", message: "m", content: "print('ok')\n",
       }));
       assert.equal(cleanPush.isError, undefined, cleanPush.content[0]?.text);
-      assert.deepEqual(dispatched.map((d) => d.method), ["PUT"]);
+      // PUT-এর পর best-effort baseDrift compare GET (২০২৬-১২-৩০) — PUT-ই আসল লেখা।
+      assert.deepEqual(dispatched.map((d) => d.method), ["PUT", "GET"]);
+      assert.match(dispatched[1].url, /\/compare\/main\.\.\./);
 
       // 3. delete on agent-namespace branch → GET sha + DELETE, autonomous.
       dispatched = [];

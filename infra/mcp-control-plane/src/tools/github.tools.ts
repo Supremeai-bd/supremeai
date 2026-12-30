@@ -123,13 +123,22 @@ export function assertRepoReadAccess(toolName: string, accountId: string, accoun
  * RequestContext ছাড়া কোনো bypass নয়, role ≥ admin, আর owner শুধু
  * Supremeai-bd (case-insensitive)।
  */
-export function assertWorkflowRunMutator(toolName: string, ownerRepo: string): string | null {
+export function assertWorkflowRunMutator(
+  toolName: string,
+  ownerRepo: string,
+  // বাংলা (CI-repair loop, ২০২৬-১২-৩০): rerun/rerun-failed-jobs idempotent ও
+  // বিপরীতমুখী — agent (rank>=1) চালাতে পারে যাতে agent failed logs দেখে নিজেই
+  // repair loop বন্ধ করতে পারে। approve (fork-PR trust সিদ্ধান্ত) ও cancel
+  // (বিঘ্নজনক) admin-ই থাকে। actionKind না দিলে আগের admin-চুক্তিই ডিফল্ট।
+  actionKind?: "approve" | "rerun" | "rerun-failed-jobs" | "cancel",
+): string | null {
   const store = RequestContextStore.get();
   if (!store) {
     return `Forbidden: tool '${toolName}' requires an authenticated request context (default-deny).`;
   }
-  if (!store.isGlobalAdmin && roleRank(store.role) < 2) {
-    return `Forbidden: tool '${toolName}' requires admin role or higher (current role: '${store.role}').`;
+  const minRank = actionKind === "rerun" || actionKind === "rerun-failed-jobs" ? 1 : 2;
+  if (!store.isGlobalAdmin && roleRank(store.role) < minRank) {
+    return `Forbidden: tool '${toolName}' requires ${minRank >= 2 ? "admin" : "agent"} role or higher (current role: '${store.role}').`;
   }
   if (!ownerRepo.includes("/")) {
     return `Forbidden: '${toolName}' requires a full '<owner>/<repo>' target (got '${ownerRepo}').`;
@@ -864,7 +873,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
     const ownerRepo = targetRepo.includes("/") ? targetRepo : `Supremeai-bd/${targetRepo}`;
     // #2295 follow-up: তৃতীয় প্রহরী (defense-in-depth) — RequestContext + admin
     // rank + Supremeai-bd org allowlist; capability secret-ও সাথে থাকে।
-    const deny = assertWorkflowRunMutator(toolName, ownerRepo);
+    const deny = assertWorkflowRunMutator(toolName, ownerRepo, action);
     if (deny) {
       return { isError: true, content: [{ type: "text" as const, text: deny }] };
     }

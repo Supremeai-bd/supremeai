@@ -549,7 +549,33 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
           },
           body: JSON.stringify(body),
         });
-        return ok(data);
+        // বাংলা (stale-base drift ২০২৬-১২-৩০): branch-এ push-এর পর main-এর সাথে
+        // compare — main এগিয়ে থাকলে agent সঙ্গে সঙ্গে জানুক (block নয়, তথ্য)।
+        // best-effort: compare ব্যর্থ হলে push-এর সাফল্য অক্ষত থাকে, drift বাদ যায়।
+        let result: Record<string, unknown> = data as Record<string, unknown>;
+        if (branch) {
+          try {
+            const cmp = await httpJson(
+              `https://api.github.com/repos/${owner}/${repo}/compare/main...${encodeURIComponent(branch)}`,
+              { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } },
+            ) as { behind_by?: number; ahead_by?: number; status?: string };
+            result = {
+              ...result,
+              baseDrift: {
+                vs: "main",
+                status: cmp.status ?? "unknown",
+                behindBy: cmp.behind_by ?? null,
+                aheadBy: cmp.ahead_by ?? null,
+                ...((cmp.behind_by ?? 0) > 0
+                  ? { note: `main moved ${cmp.behind_by} commit(s) since this branch point — update/rebase before merge review.` }
+                  : {}),
+              },
+            };
+          } catch {
+            // drift অজানা ≠ push ব্যর্থ।
+          }
+        }
+        return ok(result);
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_2");
         return err(e);
@@ -657,11 +683,15 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         assertAuthorizedRepo(owner, repo, "github.create_branch");
         assertSafeBranch(branch, "github.create_branch");
         const data = await createBranchFromBase(owner, repo, branch, base_branch);
+        // বাংলা (stale-base tracking ২০২৬-১২-৩০): ref object-এর sha = base head at
+        // fork time — agent পরে push/PR-এ drift মাপতে এটা ব্যবহার করতে পারে।
+        const baseHeadSha = (data as { object?: { sha?: string } })?.object?.sha ?? null;
+        const baseInfo = { baseBranch: (base_branch || "main").trim(), baseHeadSha };
         if (agentId) {
           const claim = claimBranch(branch, agentId); // #1099: branch-জন্মমুহূর্তেই মালিকানা-লক
-          return ok({ ...(data as Record<string, unknown>), branchClaim: { agentId: claim.agentId, expiresAt: new Date(claim.expiresAt).toISOString() } });
+          return ok({ ...(data as Record<string, unknown>), ...baseInfo, branchClaim: { agentId: claim.agentId, expiresAt: new Date(claim.expiresAt).toISOString() } });
         }
-        return ok(data);
+        return ok({ ...(data as Record<string, unknown>), ...baseInfo });
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_2");
         return err(e);
