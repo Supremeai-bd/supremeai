@@ -2,10 +2,10 @@
   "counts": {
     "manual_missing_on_disk": 0,
     "manual_tools": 79,
-    "ops_cli": 333,
+    "ops_cli": 334,
     "tower_tools": 215
   },
-  "generatedAt": "2026-12-29T22:21:01Z",
+  "generatedAt": "2026-12-30T00:32:16Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -476,6 +476,22 @@
       "manual": null,
       "path": "ops/ci/brain_pr_triage.py",
       "purpose": "Tiny Brain PR-review triage (P0 shadow) — structured-feature prediction, no LLM key.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--kind",
+        "--input",
+        "--run-id",
+        "--commit-sha",
+        "--target",
+        "--mode"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/brain_report_writer.py",
+      "purpose": "Write Tiny Brain Stage-2 compare & Colab training reports to Supabase.",
       "supports_json": false
     },
     {
