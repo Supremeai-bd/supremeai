@@ -224,6 +224,8 @@ export default function App() {
   }, [isLiveVoiceOpen, appLanguage]);
 
   const [authModal, setAuthModal] = useState<{ open: boolean; reason?: string }>({ open: false });
+  // বাংলা মন্তব্য: নীরব tab redirect-এর toast একবারই দেখাও (একই tab-এ পুনরাবৃত্তি নয়)।
+  const tabNoticeRef = useRef<string | null>(null);
   const [isSurveyForceOpen, setIsSurveyForceOpen] = useState(false);
 
   const {
@@ -398,12 +400,34 @@ export default function App() {
     );
     if (!isAllowedAdmin) {
       if (effectiveRole === 'admin' || currentRole === 'admin') setRole('user');
-      if (ADMIN_ONLY_TABS.has(activeTab)) setActiveTab('chat');
+      if (ADMIN_ONLY_TABS.has(activeTab)) {
+        // বাংলা মন্তব্য: logged-in non-admin-কে স্পষ্ট বার্তা দাও; guest-এর ক্ষেত্রে নিচের
+        // guest effect ইতিমধ্যে login modal খোলে, তাই এখানে toast নয়।
+        if (authUser && tabNoticeRef.current !== `admin:${activeTab}`) {
+          tabNoticeRef.current = `admin:${activeTab}`;
+          toast.warning(t.adminAccessRequiredTitle, t.adminAccessRequiredMessage);
+        }
+        setActiveTab('chat');
+      }
     }
-  }, [authUser, effectiveRole, currentRole, activeTab, setActiveTab, setRole]);
+  }, [
+    authUser,
+    effectiveRole,
+    currentRole,
+    activeTab,
+    setActiveTab,
+    setRole,
+    t.adminAccessRequiredTitle,
+    t.adminAccessRequiredMessage,
+  ]);
 
   useEffect(() => {
     if (!isRoutableTab(activeTab)) {
+      // বাংলা মন্তব্য: অজানা URL নীরবে chat-এ পাঠানো নয় — ব্যবহারকারীকে জানাও।
+      if (tabNoticeRef.current !== `unknown:${activeTab}`) {
+        tabNoticeRef.current = `unknown:${activeTab}`;
+        toast.warning(t.tabNotFoundTitle, t.tabNotFoundMessage);
+      }
       setActiveTab('chat', true);
       return;
     }
@@ -424,6 +448,8 @@ export default function App() {
     setDockOpen,
     activeTab,
     setActiveTab,
+    t.tabNotFoundTitle,
+    t.tabNotFoundMessage,
   ]);
 
   useEffect(() => {
