@@ -57,10 +57,10 @@ def _write_graph_dual(data: str) -> None:
     try:
         OUT_COMMITTED.parent.mkdir(parents=True, exist_ok=True)
         OUT_COMMITTED.write_text(data, encoding="utf-8")
-        # বাংলা মন্তব্য: বার্তা stderr-এ — `--audit` মোডের stdout বিশুধ JSON থাকবে
-        # (nightly graph-health-sweep stdout-কে সরাসরি ci-reports/graph_health.json-এ
-        # redirect করে json.loads চালায়; stdout-print হলে সেটি ভেঙে পড়ত)।
-        print(f"wrote {OUT_COMMITTED} (committable mirror)", file=sys.stderr)
+        # বাংলা মন্তব্য: সাফল্যে কোনো print নেই — কেউ এই বার্তা খায় না এবং
+        # --audit মোডের stdout বিশুধ JSON থাকতে হবে (nightly sweep redirect);
+        # ফাইলের অস্তিত্বই প্রমাণ। ব্যর্থ হলেই সতৎ stderr সতর্কবার্তা — নীরব
+        # ব্যর্থতা নয়।
     except OSError as exc:
         print(f"WARN: mirror write to {OUT_COMMITTED} failed: {exc}", file=sys.stderr)
 
