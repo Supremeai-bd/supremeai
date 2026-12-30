@@ -20,7 +20,8 @@ TOWER_SIG_RE = re.compile(r"##\s+Reflection Evidence", re.IGNORECASE)
 VERIFY_SIG_RE = re.compile(r"(3[- ]?Tier|Test Evidence)", re.IGNORECASE)
 
 # Six active domain prefixes for Federation boundary check
-DOMAIN_PREFIXES = ("studio/", "gateway/", "core/", "browser/", "vscode/", "ops/", "tests/", "docs/", ".agents/", ".github/")
+# বাংলা মন্তব্য (#2631): restructure-পরবর্তী লাইভ প্রিফিক্স — মৃত studio|gateway|core|browser|vscode প্রিফিক্স নীরবে কিছুই ধরত না।
+DOMAIN_PREFIXES = ("public-mirror/", "apps/gateway/", "apps/core/", "apps/browser/", "public-mirror/packages/", "ops/", "tests/", "docs/", ".agents/", ".github/")
 
 def run(cmd): return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
@@ -59,12 +60,13 @@ def check_lint(files):
 def check_scope_fence(branch: str | None, files: list[str]) -> list[str]:
     if not branch or not files:
         return []
+    # বাংলা মন্তব্য (#2631): মৃত studio|gateway|core|browser|vscode প্রিফিক্স → লাইভ ট্রি-র প্রতিপাদ্য প্রিফিক্স।
     domain_tags = {
-        "studio": "studio/",
-        "gateway": "gateway/",
-        "core": "core/",
-        "browser": "browser/",
-        "vscode": "vscode/",
+        "studio": "public-mirror/",
+        "gateway": "apps/gateway/",
+        "core": "apps/core/",
+        "browser": "apps/browser/",
+        "vscode": "public-mirror/packages/",
     }
     matched_domain = None
     for tag in domain_tags:
@@ -157,11 +159,11 @@ def self_test():
     if not check_issue_ref("no ref"): fails+=1; print("FAIL issue-missing")
     else: print("PASS issue-missing")
 
-    scope_bad = check_scope_fence("feat/studio-login", ["studio/src/app.ts", "core/engine/auth.py"])
+    scope_bad = check_scope_fence("feat/studio-login", ["public-mirror/src/app.ts", "apps/core/engine/auth.py"])
     if not scope_bad: fails+=1; print("FAIL scope-bad")
     else: print("PASS scope-bad")
 
-    scope_good = check_scope_fence("feat/studio-login", ["studio/src/app.ts", "docs/login.md"])
+    scope_good = check_scope_fence("feat/studio-login", ["public-mirror/src/app.ts", "docs/login.md"])
     if scope_good: fails+=1; print("FAIL scope-good")
     else: print("PASS scope-good")
 
