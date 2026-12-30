@@ -19,8 +19,7 @@ ISSUE_RE = re.compile(r"(Closes|Fixes|Refs|Resolves)\s+#\d+", re.IGNORECASE)
 TOWER_SIG_RE = re.compile(r"##\s+Reflection Evidence", re.IGNORECASE)
 VERIFY_SIG_RE = re.compile(r"(3[- ]?Tier|Test Evidence)", re.IGNORECASE)
 
-# Six active domain prefixes for Federation boundary check
-# বাংলা মন্তব্য (#2631): restructure-পরবর্তী লাইভ প্রিফিক্স — মৃত studio|gateway|core|browser|vscode প্রিফিক্স নীরবে কিছুই ধরত না।
+# Six active domain prefixes for Federation boundary check (#2631 live remap)
 DOMAIN_PREFIXES = ("public-mirror/", "apps/gateway/", "apps/core/", "apps/browser/", "public-mirror/packages/", "ops/", "tests/", "docs/", ".agents/", ".github/")
 
 def run(cmd): return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
@@ -60,8 +59,7 @@ def check_lint(files):
 def check_scope_fence(branch: str | None, files: list[str]) -> list[str]:
     if not branch or not files:
         return []
-    # বাংলা মন্তব্য (#2631): মৃত studio|gateway|core|browser|vscode প্রিফিক্স → লাইভ ট্রি-র প্রতিপাদ্য প্রিফিক্স।
-    domain_tags = {
+    domain_tags = {  # বাংলা মন্তব্য (#2631): লাইভ প্রিফিক্স।
         "studio": "public-mirror/",
         "gateway": "apps/gateway/",
         "core": "apps/core/",
