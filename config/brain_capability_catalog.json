@@ -1,0 +1,594 @@
+[
+ {
+  "id": "decepticon",
+  "name": "Decepticon",
+  "kind": "framework",
+  "source": "github-trending",
+  "url": "https://github.com/BitterSecurity/Decepticon",
+  "repo": "BitterSecurity/Decepticon",
+  "categories": [
+   "security-agent"
+  ],
+  "tags": [
+   "red-team",
+   "autonomous-hacking",
+   "adversarial-eval"
+  ],
+  "license": "verify",
+  "maturity_tier": "trending",
+  "stars_signal": "+7201/wk (fetched 2026-12-30)",
+  "addresses_needs": [
+   "security_testing"
+  ],
+  "integration": "adopted-reference",
+  "risk": "medium",
+  "notes": "Already adopted via tasks #2992/#3005/#3011 (adapted, non-goals respected). Reference for adversarial eval of brain defenses.",
+  "trust_tier": "verified-repo",
+  "install_mode": "reference-only",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "ragflow",
+  "name": "RAGFlow",
+  "kind": "library",
+  "source": "github-trending",
+  "url": "https://github.com/infiniflow/ragflow",
+  "repo": "infiniflow/ragflow",
+  "categories": [
+   "rag-engine"
+  ],
+  "tags": [
+   "rag",
+   "document-understanding",
+   "citation"
+  ],
+  "license": "Apache-2.0",
+  "maturity_tier": "trending",
+  "stars_signal": "+626 today, +3455/wk MinerU sibling (fetched 2026-12-30)",
+  "addresses_needs": [
+   "rag_quality",
+   "doc_ingestion"
+  ],
+  "integration": "reference-only",
+  "risk": "low",
+  "notes": "Benchmark/reference for current document_rag tools; do not dual-home (non-goal: no second RAG stack without owner decision).",
+  "trust_tier": "verified-repo",
+  "install_mode": "reference-only",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "firecrawl",
+  "name": "Firecrawl",
+  "kind": "library",
+  "source": "github-trending",
+  "url": "https://github.com/firecrawl/firecrawl",
+  "repo": "firecrawl/firecrawl",
+  "categories": [
+   "web-collection"
+  ],
+  "tags": [
+   "scraping",
+   "crawl-to-markdown",
+   "research-ingestion"
+  ],
+  "license": "AGPL-3.0",
+  "maturity_tier": "trending",
+  "stars_signal": "+504 today (fetched 2026-12-30)",
+  "addresses_needs": [
+   "web_collection"
+  ],
+  "integration": "embed-candidate",
+  "risk": "medium",
+  "notes": "AGPL copyleft: self-host API only, do not vendor code into core. Candidate for research/search ingestion alongside scout crawler.",
+  "trust_tier": "verified-repo",
+  "install_mode": "dependency-proposal",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "mineru",
+  "name": "MinerU",
+  "kind": "library",
+  "source": "github-trending",
+  "url": "https://github.com/opendatalab/MinerU",
+  "repo": "opendatalab/MinerU",
+  "categories": [
+   "document-parsing"
+  ],
+  "tags": [
+   "pdf",
+   "office-docs",
+   "markdown",
+   "layout-analysis"
+  ],
+  "license": "verify",
+  "maturity_tier": "trending",
+  "stars_signal": "+487 today, +3455/wk (fetched 2026-12-30)",
+  "addresses_needs": [
+   "doc_ingestion"
+  ],
+  "integration": "embed-candidate",
+  "risk": "low",
+  "notes": "PDF/Office -> LLM-ready markdown: direct fit for document_rag ingestion quality.",
+  "trust_tier": "verified-repo",
+  "install_mode": "dependency-proposal",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "hermes-agent",
+  "name": "Hermes Agent",
+  "kind": "framework",
+  "source": "github-trending",
+  "url": "https://github.com/NousResearch/hermes-agent",
+  "repo": "NousResearch/hermes-agent",
+  "categories": [
+   "agent-runtime"
+  ],
+  "tags": [
+   "persistent-memory",
+   "self-improving-agent"
+  ],
+  "license": "verify",
+  "maturity_tier": "trending",
+  "stars_signal": "+779 today (fetched 2026-12-30)",
+  "addresses_needs": [
+   "agent_memory"
+  ],
+  "integration": "reference-only",
+  "risk": "medium",
+  "notes": "'Agent that grows with you' — reference patterns for self-evolution memory; runtime rewrite is a non-goal.",
+  "trust_tier": "verified-repo",
+  "install_mode": "reference-only",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "superpowers",
+  "name": "Superpowers (obra)",
+  "kind": "agent-skill-framework",
+  "source": "github-trending",
+  "url": "https://github.com/obra/superpowers",
+  "repo": "obra/superpowers",
+  "categories": [
+   "skills-framework"
+  ],
+  "tags": [
+   "agent-skills",
+   "methodology",
+   "workflow-discipline"
+  ],
+  "license": "verify",
+  "maturity_tier": "trending",
+  "stars_signal": "+584 today (fetched 2026-12-30)",
+  "addresses_needs": [
+   "skill_authoring"
+  ],
+  "integration": "reference-only",
+  "risk": "low",
+  "notes": "Agentic skills framework + dev methodology: patterns for auto_skill_creator skill authoring.",
+  "trust_tier": "verified-repo",
+  "install_mode": "skill-manifest",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "mattpocock-skills",
+  "name": "Matt Pocock Skills",
+  "kind": "agent-skill",
+  "source": "github-trending",
+  "url": "https://github.com/mattpocock/skills",
+  "repo": "mattpocock/skills",
+  "categories": [
+   "engineering-skills"
+  ],
+  "tags": [
+   "coding-agent",
+   "engineering-practices"
+  ],
+  "license": "verify",
+  "maturity_tier": "trending",
+  "stars_signal": "+1703 today sponsor row (fetched 2026-12-30)",
+  "addresses_needs": [
+   "skill_authoring"
+  ],
+  "integration": "embed-candidate",
+  "risk": "low",
+  "notes": "Skills-for-real-engineers from author's .agents dir; candidate skill packs for coding agents.",
+  "trust_tier": "verified-repo",
+  "install_mode": "skill-manifest",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "anthropics-skills",
+  "name": "Anthropic Skills (official)",
+  "kind": "agent-skill",
+  "source": "skills.sh",
+  "url": "https://www.skills.sh/anthropics/skills",
+  "repo": "anthropics/skills",
+  "categories": [
+   "official-skills"
+  ],
+  "tags": [
+   "pdf",
+   "docx",
+   "xlsx",
+   "pptx",
+   "webapp-testing",
+   "skill-creator"
+  ],
+  "license": "verify",
+  "maturity_tier": "official",
+  "stars_signal": "listed on skills.sh (fetched 2026-12-30)",
+  "addresses_needs": [
+   "doc_ingestion",
+   "skill_authoring"
+  ],
+  "integration": "embed-candidate",
+  "risk": "low",
+  "notes": "Official skill packs incl. pdf/docx/xlsx/pptx, webapp-testing, skill-creator. Markdown skills = low-risk embed.",
+  "trust_tier": "official",
+  "install_mode": "skill-manifest",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "browser-use",
+  "name": "Browser Use",
+  "kind": "library",
+  "source": "openalternative",
+  "url": "https://openalternative.co/browser-use",
+  "repo": "browser-use/browser-use",
+  "categories": [
+   "browser-agent"
+  ],
+  "tags": [
+   "web-agent",
+   "playwright-alternative"
+  ],
+  "license": "verify",
+  "maturity_tier": "established",
+  "stars_signal": "listed on openalternative.co (fetched 2026-12-30)",
+  "addresses_needs": [
+   "browser_automation"
+  ],
+  "integration": "reference-only",
+  "risk": "medium",
+  "notes": "Reference vs current ghost_tower browser stack; no runtime swap without parity eval.",
+  "trust_tier": "community",
+  "install_mode": "reference-only",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "langflow",
+  "name": "Langflow",
+  "kind": "framework",
+  "source": "openalternative",
+  "url": "https://openalternative.co/langflow",
+  "repo": "langflow-ai/langflow",
+  "categories": [
+   "visual-agent-builder"
+  ],
+  "tags": [
+   "low-code-agents",
+   "flow-orchestration"
+  ],
+  "license": "verify",
+  "maturity_tier": "established",
+  "stars_signal": "listed on openalternative.co (fetched 2026-12-30)",
+  "addresses_needs": [
+   "agent_workflows"
+  ],
+  "integration": "reference-only",
+  "risk": "medium",
+  "notes": "Visual agent builder; reference for workflow UX only — control plane stays in-house (non-goal: no LangGraph runtime rewrite).",
+  "trust_tier": "community",
+  "install_mode": "reference-only",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "dify",
+  "name": "Dify",
+  "kind": "framework",
+  "source": "openalternative",
+  "url": "https://openalternative.co/dify",
+  "repo": "langgenius/dify",
+  "categories": [
+   "llm-app-platform"
+  ],
+  "tags": [
+   "llm-apps",
+   "rag-pipeline",
+   "workflow"
+  ],
+  "license": "verify",
+  "maturity_tier": "established",
+  "stars_signal": "listed on openalternative.co (fetched 2026-12-30)",
+  "addresses_needs": [
+   "agent_workflows",
+   "rag_quality"
+  ],
+  "integration": "reference-only",
+  "risk": "high",
+  "notes": "Platform overlap is high: reference-only unless owner approves parallel stack. Flagged high integration risk.",
+  "trust_tier": "community",
+  "install_mode": "reference-only",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "noca",
+  "name": "NVIDIA NOCA",
+  "kind": "framework",
+  "source": "github-trending",
+  "url": "https://github.com/NVIDIA/NOCA",
+  "repo": "NVIDIA/NOCA",
+  "categories": [
+   "computer-use"
+  ],
+  "tags": [
+   "computer-use-agent",
+   "desktop",
+   "browser"
+  ],
+  "license": "verify",
+  "maturity_tier": "trending",
+  "stars_signal": "+7007/wk (fetched 2026-12-30)",
+  "addresses_needs": [
+   "computer_use",
+   "browser_automation"
+  ],
+  "integration": "reference-only",
+  "risk": "medium",
+  "notes": "Open computer-use agent + CLI from NVIDIA; reference for future computer-use lane.",
+  "trust_tier": "verified-repo",
+  "install_mode": "reference-only",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "agent-reach",
+  "name": "Agent Reach",
+  "kind": "library",
+  "source": "github-trending",
+  "url": "https://github.com/Panniantong/Agent-Reach",
+  "repo": "Panniantong/Agent-Reach",
+  "categories": [
+   "web-collection"
+  ],
+  "tags": [
+   "internet-access",
+   "social-reading",
+   "search"
+  ],
+  "license": "verify",
+  "maturity_tier": "trending",
+  "stars_signal": "+6938/wk (fetched 2026-12-30)",
+  "addresses_needs": [
+   "web_collection"
+  ],
+  "integration": "embed-candidate",
+  "risk": "medium",
+  "notes": "'Give your AI agent eyes to see the entire internet' — read/search surface for research lanes.",
+  "trust_tier": "verified-repo",
+  "install_mode": "dependency-proposal",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "moltskin-browser",
+  "name": "Moltskin Browser",
+  "kind": "library",
+  "source": "github-trending",
+  "url": "https://github.com/yushui2022/Moltskin-Browser",
+  "repo": "yushui2022/Moltskin-Browser",
+  "categories": [
+   "browser-automation"
+  ],
+  "tags": [
+   "anti-detect",
+   "patched-chromium",
+   "fingerprint"
+  ],
+  "license": "verify",
+  "maturity_tier": "trending",
+  "stars_signal": "+600 today (fetched 2026-12-30)",
+  "addresses_needs": [
+   "browser_automation"
+  ],
+  "integration": "reference-only",
+  "risk": "high",
+  "notes": "Anti-detect Chromium: ToS/abuse risk — reference only, needs owner security review before any use.",
+  "trust_tier": "verified-repo",
+  "install_mode": "reference-only",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "cursor-plugins",
+  "name": "Cursor Plugins Spec",
+  "kind": "specification",
+  "source": "github-trending",
+  "url": "https://github.com/cursor/plugins",
+  "repo": "cursor/plugins",
+  "categories": [
+   "plugin-spec"
+  ],
+  "tags": [
+   "agent-plugins",
+   "packaging",
+   "distribution"
+  ],
+  "license": "verify",
+  "maturity_tier": "official",
+  "stars_signal": "+2631 today (fetched 2026-12-30)",
+  "addresses_needs": [
+   "skill_authoring"
+  ],
+  "integration": "reference-only",
+  "risk": "low",
+  "notes": "Plugin specification + official plugins; packaging reference for distributing SupremeAI skills.",
+  "trust_tier": "official",
+  "install_mode": "reference-only",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "github-mcp-registry",
+  "name": "GitHub MCP Registry",
+  "kind": "mcp-registry",
+  "source": "github-mcp",
+  "url": "https://github.com/mcp",
+  "repo": null,
+  "categories": [
+   "mcp-discovery"
+  ],
+  "tags": [
+   "mcp",
+   "registry",
+   "connect-agents-to-tools"
+  ],
+  "license": "verify",
+  "maturity_tier": "official",
+  "stars_signal": "GitHub official MCP page (fetched 2026-12-30)",
+  "addresses_needs": [
+   "mcp_discovery"
+  ],
+  "integration": "mcp-connect",
+  "risk": "low",
+  "notes": "Discovery channel itself: official registry to connect agents to tools (Supabase/Vercel connectors already on).",
+  "trust_tier": "official",
+  "install_mode": "mcp-connect",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "ui-ux-pro-max-skill",
+  "name": "UI/UX Pro Max Skill",
+  "kind": "agent-skill",
+  "source": "github-trending",
+  "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+  "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+  "categories": [
+   "design-skill"
+  ],
+  "tags": [
+   "ui-design",
+   "design-intelligence"
+  ],
+  "license": "verify",
+  "maturity_tier": "trending",
+  "stars_signal": "+8920/wk (fetched 2026-12-30)",
+  "addresses_needs": [
+   "frontend_design"
+  ],
+  "integration": "embed-candidate",
+  "risk": "low",
+  "notes": "Design-intelligence skill for building UIs; candidate for frontend agent lanes (public-mirror).",
+  "trust_tier": "verified-repo",
+  "install_mode": "skill-manifest",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "mcp-market",
+  "name": "MCP Market",
+  "kind": "mcp-marketplace",
+  "source": "mcp-market",
+  "url": "https://mcpmarket.com/",
+  "repo": null,
+  "categories": [
+   "mcp-discovery"
+  ],
+  "tags": [
+   "mcp",
+   "marketplace",
+   "server-directory"
+  ],
+  "license": "verify",
+  "maturity_tier": "established",
+  "stars_signal": "Bot-walled on fetch (Vercel checkpoint, 2026-12-30) — manual browse",
+  "addresses_needs": [
+   "mcp_discovery"
+  ],
+  "integration": "discovery-channel",
+  "risk": "low",
+  "notes": "MCP server directory; scout could not scrape (bot wall) — browse manually for server candidates.",
+  "trust_tier": "community",
+  "install_mode": "mcp-connect",
+  "source_policy": "any-safe-source"
+ },
+ {
+  "id": "modelcontextprotocol-servers",
+  "name": "MCP Reference Servers",
+  "kind": "mcp-server-collection",
+  "source": "any-safe-source (modelcontextprotocol.org)",
+  "url": "https://github.com/modelcontextprotocol/servers",
+  "repo": "modelcontextprotocol/servers",
+  "categories": [
+   "mcp-servers"
+  ],
+  "tags": [
+   "mcp-reference-servers",
+   "official-collection"
+  ],
+  "license": "verify",
+  "maturity_tier": "official",
+  "trust_tier": "official",
+  "stars_signal": "fetched 2026-12-30 (HTTP 200)",
+  "addresses_needs": [
+   "mcp_discovery"
+  ],
+  "integration": "mcp-connect",
+  "install_mode": "mcp-connect",
+  "source_policy": "any-safe-source",
+  "risk": "low",
+  "notes": "Official MCP reference server collection — vetted starting points for new connectors."
+ },
+ {
+  "id": "playwright-mcp",
+  "name": "Playwright MCP",
+  "kind": "mcp-server",
+  "source": "any-safe-source (microsoft)",
+  "url": "https://github.com/microsoft/playwright-mcp",
+  "repo": "microsoft/playwright-mcp",
+  "categories": [
+   "browser-mcp"
+  ],
+  "tags": [
+   "playwright",
+   "browser-automation",
+   "mcp"
+  ],
+  "license": "verify",
+  "maturity_tier": "official",
+  "trust_tier": "official",
+  "stars_signal": "fetched 2026-12-30 (HTTP 200)",
+  "addresses_needs": [
+   "browser_automation",
+   "mcp_discovery"
+  ],
+  "integration": "mcp-connect",
+  "install_mode": "mcp-connect",
+  "source_policy": "any-safe-source",
+  "risk": "low",
+  "notes": "Microsoft Playwright browser MCP — candidate browser lane vs ghost_tower stack (approval-gated)."
+ },
+ {
+  "id": "github-mcp-server",
+  "name": "GitHub MCP Server",
+  "kind": "mcp-server",
+  "source": "any-safe-source (github)",
+  "url": "https://github.com/github/github-mcp-server",
+  "repo": "github/github-mcp-server",
+  "categories": [
+   "github-mcp"
+  ],
+  "tags": [
+   "github",
+   "issues",
+   "pull-requests",
+   "mcp"
+  ],
+  "license": "verify",
+  "maturity_tier": "official",
+  "trust_tier": "official",
+  "stars_signal": "fetched 2026-12-30 (HTTP 200)",
+  "addresses_needs": [
+   "mcp_discovery"
+  ],
+  "integration": "mcp-connect",
+  "install_mode": "mcp-connect",
+  "source_policy": "any-safe-source",
+  "risk": "low",
+  "notes": "Official GitHub MCP server; complements existing Tower GitHub tools."
+ }
+]
