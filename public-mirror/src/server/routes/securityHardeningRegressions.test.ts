@@ -131,7 +131,11 @@ describe('security hardening regressions', () => {
     }
   });
 
-  it('desktop-release-manifest embeds companion .sig signature when present', () => {
+  // বাংলা মন্তব্য: desktop-release-manifest.mjs mirror tree-এ নেই (W9 mirror cut-এ বাদ;
+  // private sync-এ থাকে) — অনুপস্থিত হলে skip, থাকলে আসল script চালিয়েই যাচাই।
+  it.skipIf(!fs.existsSync(path.join(originalCwd, 'scripts', 'desktop-release-manifest.mjs')))(
+    'desktop-release-manifest embeds companion .sig signature when present',
+    () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'supremeai-manifest-'));
     tempDirs.push(tmp);
     const deskDir = path.join(tmp, 'release-artifacts', 'release-desktop-windows');
@@ -160,7 +164,8 @@ describe('security hardening regressions', () => {
     };
     expect(manifest.platforms['windows-x86_64'].signature).toBe('MINISIGN-SIG-DATA');
     expect(manifest.downloads.checksums.windowsExeSignature).toBe('MINISIGN-SIG-DATA');
-  });
+    }
+  );
 
   it('enforces live directory demotion, suspension, and passkey session revocation', async () => {
     const users = [
