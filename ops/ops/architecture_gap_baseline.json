@@ -29,7 +29,6 @@
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
     "ops.ci.apply_cross_repo_patch",
-    "ops.ops.auto_doctor",
     "ops.orchestrator",
     "ops.orchestrator.auto_budget_guardian",
     "ops.tower.work_queue_query_reference"
@@ -66,10 +65,6 @@
     "ops.ci.apply_cross_repo_patch": {
       "disposition": "ci_tooling_entrypoint",
       "evidence": "Script-mode CI/cross-repo automation tooling (config/ci/ci-parity-twins.private.json, ops/ci/cross_repo_clone_allowlist.json); workflows invoke scripts by path, which the import graph cannot see."
-    },
-    "ops.ops.auto_doctor": {
-      "disposition": "standalone_ops_tooling",
-      "evidence": "Operator-run diagnostics script listed in ops/ops/_INDEX.md; entrypoint by invocation, not import."
     },
     "ops.orchestrator": {
       "disposition": "frozen_legacy_package",

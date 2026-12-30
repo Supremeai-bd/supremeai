@@ -679,7 +679,6 @@
     {"file":"ops/monitoring/free_tier_cloudflare.py","line":209,"type":"except-return-default","severity":"medium"},
     {"file":"ops/monitoring/free_tier_render.py","line":23,"type":"except-return-default","severity":"medium"},
     {"file":"ops/monitoring/free_tier_watch.py","line":292,"type":"except-continue","severity":"medium"},
-    {"file":"ops/ops/auto_doctor.py","line":28,"type":"suppress-exception","severity":"medium"},
     {"file":"ops/ops/daily_key_verifier.py","line":96,"type":"except-return-default","severity":"medium"},
     {"file":"ops/ops/feature_parity_sentinel.py","line":153,"type":"except-return-default","severity":"medium"},
     {"file":"ops/ops/feature_parity_sentinel.py","line":343,"type":"except-continue","severity":"medium"},
