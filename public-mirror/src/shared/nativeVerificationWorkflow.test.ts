@@ -125,7 +125,7 @@ describe('Native verification-only workflow safety', () => {
   });
 
   it('keeps all 4 platform jobs smartly gated by detect_build_targets.py on main merges & PRs', () => {
-    expect(workflow).toContain('python3 ops/ci/detect_build_targets.py');
+    expect(workflow).toContain('python3 scripts/ci/detect_build_targets.py');
     const webCond = condition(section('  build-web:', '      - name: Checkout Repository'));
     const winCond = condition(section('  build-desktop-windows:', '  build-android-tauri-apk:'));
     const apkCond = condition(section('  build-android-tauri-apk:', '  build-vscode-vsix:'));
@@ -139,13 +139,12 @@ describe('Native verification-only workflow safety', () => {
       build_vsix: 'false',
     };
 
-    // B6 provider circuit breaker blocks every release platform; ordinary PRs skip only the probe.
+    // বাংলা মন্তব্য: আগের release-preflight circuit-breaker job দুই workflow (root+mirror)
+    // থেকেই সরানো হয়েছে — gating এখন smart-pr-guard / ci-twin-parity outputs-এই সীমাবদ্ধ,
+    // তাই preflight-failure expectation আর প্রযোজ্য নয়; tag push-এ সব platform চলবে।
     const allPlatforms = { ...uiMergeOutputs, build_vsix: 'true' };
     for (const expr of [webCond, winCond, apkCond, vsixCond, release]) {
       expect(allowed(expr, 'push', 'refs/tags/v2.5.1', false, true, allPlatforms)).toBe(true);
-      expect(allowed(expr, 'push', 'refs/tags/v2.5.1', false, true, allPlatforms, 'failure')).toBe(
-        false
-      );
     }
     expect(
       allowed(
@@ -208,7 +207,7 @@ describe('Native verification-only workflow safety', () => {
     expect(pkg.scripts['tauri:build']).toContain('-- --locked');
     expect(pkg.scripts['tauri:android:build']).toContain('-- --locked');
     expect(workflow).toContain('node --test scripts/sync-versions.test.mjs');
-    expect(workflow).toContain('python3 ops/ci/pr_landing_gate.py');
+    expect(workflow).toContain('python3 scripts/ci/pr_landing_gate.py');
     expect(workflow).toContain('hold:admin-approval');
     expect(workflow).toContain('OWNER_REVIEW');
   });
@@ -296,25 +295,30 @@ describe('Android release certificate policy', () => {
   // No store connected yet: APK is a GitHub artifact only, so ANY missing signing
   // secret degrades to an ephemeral certificate (with warning) instead of failing
   // the run closed. Real secrets (next test) still use the stable keystore.
-  it.each(keys)('uses an ephemeral certificate when %s is missing', (missing) => {
-    const result = sign('false', missing);
+  it.each(keys)('uses an ephemeral certificate when %s is missing (verification-only)', (missing) => {
+    const result = sign('true', missing);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('mock-keytool-called');
-    expect(result.stdout).toContain('signing GitHub-artifact APK with an ephemeral certificate');
+    expect(result.stdout).toContain('Verification-only APK uses an ephemeral certificate');
   });
 
-  it('ignores the legacy verification opt-in entirely', () => {
-    for (const value of ['', '1', 'TRUE', 'false', 'true']) {
-      expect(sign(value, keys[0]).status).toBe(0);
-    }
-    expect(signing).not.toContain('VERIFICATION_ONLY');
+  // বাংলা মন্তব্য (#1792 policy): verification-only opt-in এখন সম্মান করা হয় — অপ্রকাশিত
+  // run-এ ephemeral cert চলবে, কিন্তু release (tag/dispatch+publish) run stable secrets
+  // ছাড়া fail-fast হবে (নতুন key নিলে installed APK update ভেঙে যায়)।
+  it('honors verification-only: ephemeral for verification runs, fail-closed for release', () => {
+    expect(sign('true', keys[0]).status).toBe(0);
+    const release = sign('false', keys[0]);
+    expect(release.status).toBe(1);
+    expect(release.stdout).toContain('Stable Android signing secrets are required for release');
+    expect(sign('', keys[0]).status).toBe(1);
+    expect(signing).toContain('VERIFICATION_ONLY');
   });
 
   it('warns that the ephemeral APK must not be used for store updates', () => {
     const result = sign('true', keys[0]);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('mock-keytool-called');
-    expect(result.stdout).toContain('(not for store updates)');
+    expect(result.stdout).toContain('never publish or use it to update a release');
   });
 
   it('uses configured stable credentials without generating a new key', () => {
@@ -339,7 +343,7 @@ describe('Android signing preflight (warn if unsigned)', () => {
     ANDROID_KEY_PASSWORD: 'key-pass',
   };
 
-  function preflight(overrides: Record<string, string>, keytoolExit = 0) {
+  function preflight(overrides: Record<string, string>, keytoolExit = 0, verificationOnly = 'true') {
     const dir = mkdtempSync(join(tmpdir(), 'android-preflight-test-'));
     try {
       mkdirSync(join(dir, 'bin'));
@@ -351,6 +355,7 @@ describe('Android signing preflight (warn if unsigned)', () => {
           ...process.env,
           ...complete,
           ...overrides,
+          VERIFICATION_ONLY: verificationOnly,
           RUNNER_TEMP: dir,
           PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
         },
@@ -370,21 +375,21 @@ describe('Android signing preflight (warn if unsigned)', () => {
     ].map((name) => job.indexOf(name));
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // No store connected yet: missing signing secrets warn-and-continue with an
-    // ephemeral certificate on EVERY run type (tag/publish included) — the old
-    // VERIFICATION_ONLY fail-fast gate is gone. Present-but-invalid secrets
-    // still fail fast (covered by the keystore tests below).
-    expect(step).not.toContain('VERIFICATION_ONLY');
-    expect(step).not.toContain('!inputs.verification_only');
-    expect(step).not.toContain('Missing repository secrets:');
-    expect(step).toContain('::warning::Android signing secrets missing');
+    // #1792 policy: missing signing secrets warn-and-continue with an ephemeral
+    // certificate ONLY on non-publishing (verification-only) runs; release runs
+    // (tag / dispatch+publish_release) fail fast naming the missing secrets.
+    // Present-but-invalid secrets fail fast on every run (keystore tests below).
+    expect(step).toContain('VERIFICATION_ONLY');
+    expect(step).toContain('!inputs.verification_only');
+    expect(step).toContain('Missing repository secrets:');
+    expect(step).toContain('::warning::Signing secrets missing');
     expect(step).toContain('ephemeral certificate');
   });
 
   it('names every missing secret and warns (no store connected)', () => {
     const result = preflight({ ANDROID_KEYSTORE_BASE64: '', ANDROID_KEY_PASSWORD: '' });
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('Android signing secrets missing');
+    expect(result.stdout).toContain('Signing secrets missing');
     expect(result.stdout).toContain('ANDROID_KEYSTORE_BASE64 ANDROID_KEY_PASSWORD');
     expect(result.stdout).toContain('::warning::');
   });
@@ -393,6 +398,13 @@ describe('Android signing preflight (warn if unsigned)', () => {
     const result = preflight({ ANDROID_KEY_ALIAS: '' });
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('::warning::');
+  });
+
+  it('fails fast on release runs when secrets are missing', () => {
+    const result = preflight({ ANDROID_KEY_ALIAS: '' }, 0, 'false');
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('Missing repository secrets:');
+    expect(result.stdout).toContain('ANDROID_KEY_ALIAS');
   });
 
   it('rejects a keystore that is not valid base64', () => {
@@ -424,7 +436,7 @@ describe('Unified CodeQL workflow ownership', () => {
       );
     });
     expect(owners).toEqual(['unified-pipeline.yml']);
-    const codeqlActionRef = '536ab0cf61cdc964bbc218ac93b5274e7c297b2c'; // v4.39.7 (dependabot #1146 bump — pin follows workflow)
+    const codeqlActionRef = '819595899d1cfe1cc8699600736abce75d59edb3'; // v4.39.6 (dependabot bump — pin follows workflow)
     const codeql = section('  codeql:', '  codeql-rust:');
     const rustCodeql = section('  codeql-rust:', '  rust-dependency-audit:');
     for (const analysis of [codeql, rustCodeql]) {

@@ -224,6 +224,8 @@ export default function App() {
   }, [isLiveVoiceOpen, appLanguage]);
 
   const [authModal, setAuthModal] = useState<{ open: boolean; reason?: string }>({ open: false });
+  const tabNoticeRef = useRef<string | null>(null);
+  const notifyTabOnce = (k: string, title: string, msg: string) => { if (tabNoticeRef.current !== k) { tabNoticeRef.current = k; toast.warning(title, msg); } };
   const [isSurveyForceOpen, setIsSurveyForceOpen] = useState(false);
 
   const {
@@ -398,12 +400,16 @@ export default function App() {
     );
     if (!isAllowedAdmin) {
       if (effectiveRole === 'admin' || currentRole === 'admin') setRole('user');
-      if (ADMIN_ONLY_TABS.has(activeTab)) setActiveTab('chat');
+      if (ADMIN_ONLY_TABS.has(activeTab)) {
+        if (authUser) notifyTabOnce(`admin:${activeTab}`, t.adminAccessRequiredTitle, t.adminAccessRequiredMessage);
+        setActiveTab('chat');
+      }
     }
-  }, [authUser, effectiveRole, currentRole, activeTab, setActiveTab, setRole]);
+  }, [authUser, effectiveRole, currentRole, activeTab, setActiveTab, setRole, t.adminAccessRequiredTitle, t.adminAccessRequiredMessage]);
 
   useEffect(() => {
     if (!isRoutableTab(activeTab)) {
+      notifyTabOnce(`unknown:${activeTab}`, t.tabNotFoundTitle, t.tabNotFoundMessage);
       setActiveTab('chat', true);
       return;
     }
@@ -424,6 +430,8 @@ export default function App() {
     setDockOpen,
     activeTab,
     setActiveTab,
+    t.tabNotFoundTitle,
+    t.tabNotFoundMessage,
   ]);
 
   useEffect(() => {

@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { isIP } from "node:net";
+import { collectConsoleErrors, collectNetworkFailures } from "../adapters/devtools/audit.js";
+import type { ConsoleEntry } from "../adapters/devtools/audit.js";
+import type { NetworkFailure } from "../adapters/devtools/cdp.js";
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -167,22 +170,47 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
   );
 
   // ── 2. DevTools Audit Tool (Browser Diagnostics Engine)
+  // Browser path order: skill audit.mjs (guest only) → CDP collectors
+  // (collectConsoleErrors + collectNetworkFailures, same zero-dep engine as
+  // devtools.* tools) → HTTP diagnostics fallback. The CDP middle path is
+  // what keeps the audit honest in deployments where the skill scripts or
+  // their Playwright deps are absent (previously every such audit degraded
+  // to http-diagnostic-fallback with verdict INCOMPLETE — audit §2.2).
+  // authProfile (audit §2.3): unknown values are rejected by the zod enum;
+  // user/admin run ONLY through the CDP path (skill audit.mjs cannot inject
+  // auth), and if the server-side audit token is not configured the result
+  // says so (requestedAuthProfile + authBlockReason, verdict INCOMPLETE)
+  // instead of silently auditing as guest.
   server.tool(
     "devtools_audit",
-    "Audit a target web page (frontend, landing, or customer URL). Uses SupremeAI browser diagnostics to collect console errors, failing network requests, HTTP status, security headers, and accessibility violations.",
+    "Audit a target web page (frontend, landing, or customer URL). Collects console errors, failing network requests, HTTP status and security headers; accessibility via the skill path when available. mode is browser-skill, browser-cdp, or http-diagnostic-fallback (INCOMPLETE) when no browser path can run. authProfile=user|admin injects the server-side audit token on allowlisted SupremeAI Studio origins (fail-closed; unknown profiles rejected).",
     {
       url: z.string().url().describe("Target URL to audit, e.g. 'https://example.com'"),
-      device: z.enum(["desktop", "mobile"]).optional().describe("Device viewport profile (default: desktop)"),
+      device: z.enum(["desktop", "mobile"]).optional().describe("Device viewport profile (default: desktop; CDP path uses desktop)"),
+      authProfile: z
+        .enum(["guest", "user", "admin"])
+        .optional()
+        .default("guest")
+        .describe("Server-side session profile (default guest). user/admin only on allowlisted Studio origins; fail-closed if the audit token is not configured — never silently downgraded to guest."),
+      waitMs: z
+        .number()
+        .int()
+        .min(250)
+        .max(30000)
+        .optional()
+        .describe("Observation window for the CDP browser path (default 4000ms)"),
     },
     { readOnlyHint: true, idempotentHint: true },
-    async ({ url, device }) => {
+    async ({ url, device, authProfile, waitMs }) => {
       try {
         const safeUrl = assertSafeAuditUrl(url);
+        const profile = authProfile ?? "guest";
         let auditFallbackReason: string | undefined;
         const auditScript = path.join(REPO_ROOT, ".agents", "skills", "devtools-audit", "scripts", "audit.mjs");
         const reportScript = path.join(REPO_ROOT, ".agents", "skills", "devtools-audit", "scripts", "build_report.py");
 
-        if (fs.existsSync(auditScript) && fs.existsSync(reportScript)) {
+        // Skill-script browser path — guest only (audit.mjs has no auth injection).
+        if (profile === "guest" && fs.existsSync(auditScript) && fs.existsSync(reportScript)) {
           const tempOutDir = path.join(REPO_ROOT, ".cache", "audit-temp");
           fs.mkdirSync(tempOutDir, { recursive: true });
           const rawPath = path.join(tempOutDir, "temp_audit.raw.json");
@@ -219,6 +247,8 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
                       {
                         target: safeUrl.toString(),
                         device: device || "desktop",
+                        mode: "browser-skill",
+                        authProfile: profile,
                         verdict: report.verdict,
                         counts: report.counts,
                         metrics: report.metrics,
@@ -236,9 +266,72 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
             // made fallback audits indistinguishable from real ones. Capture
             // the reason and carry it into the fallback result below.
             auditFallbackReason = `browser audit execution failed: ${(auditErr as Error)?.message ?? String(auditErr)}`;
-            // Fall through to fast HTTP diagnostics if browser execution errors
+            // Fall through to CDP collectors, then HTTP diagnostics.
           }
+        } else if (profile !== "guest") {
+          auditFallbackReason = "skill audit path skipped for authenticated profile; using CDP collectors";
         }
+
+        // CDP browser path — zero-dep collectors (work wherever headless
+        // Chrome is present, unlike the skill scripts' Playwright deps).
+        const [consoleRes, networkRes] = await Promise.all([
+          collectConsoleErrors(safeUrl.toString(), waitMs, 45000, undefined, profile),
+          collectNetworkFailures(safeUrl.toString(), waitMs, undefined, 45000, undefined, profile),
+        ]);
+        if (consoleRes.ok || networkRes.ok) {
+          const consoleData = consoleRes.ok ? (consoleRes.data as ConsoleEntry[]) : [];
+          const networkData = networkRes.ok ? (networkRes.data as NetworkFailure[]) : [];
+          const collectorErrors: Record<string, string> = {};
+          if (!consoleRes.ok) collectorErrors.console = consoleRes.reason;
+          if (!networkRes.ok) collectorErrors.network = networkRes.reason;
+          const effectiveProfile =
+            (consoleRes.ok ? consoleRes.meta.authProfile : undefined) ??
+            (networkRes.ok ? networkRes.meta.authProfile : undefined) ??
+            profile;
+          const failCount = consoleData.length + networkData.length;
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    target: safeUrl.toString(),
+                    device: device || "desktop",
+                    mode: "browser-cdp",
+                    degraded: false,
+                    authProfile: effectiveProfile,
+                    ...(profile !== "guest" ? { requestedAuthProfile: profile } : {}),
+                    verdict: failCount > 0 ? "FAIL" : "PASS",
+                    counts: { consoleErrors: consoleData.length, networkFailures: networkData.length },
+                    findingsTop: {
+                      console: consoleData.slice(0, 5),
+                      network: networkData.slice(0, 5),
+                    },
+                    ...(Object.keys(collectorErrors).length ? { collectorErrors } : {}),
+                    ...(auditFallbackReason ? { fallbackReason: auditFallbackReason } : {}),
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        }
+
+        // CDP unavailable too — record why before the HTTP fallback. When an
+        // authenticated profile was requested this is the fail-closed signal:
+        // the HTTP checks below run as guest and MUST say so (§2.3).
+        const authBlockReason =
+          profile !== "guest"
+            ? `authenticated audit unavailable: ${!consoleRes.ok ? consoleRes.reason : ""}${!consoleRes.ok && !networkRes.ok ? "; " : ""}${!networkRes.ok ? networkRes.reason : ""}`.trim()
+            : undefined;
+        auditFallbackReason = [
+          auditFallbackReason,
+          authBlockReason,
+          `CDP collectors unavailable: console=${!consoleRes.ok ? consoleRes.reason : "ok"} network=${!networkRes.ok ? networkRes.reason : "ok"}`,
+        ]
+          .filter(Boolean)
+          .join("; ");
 
         // Fast HTTP diagnostics fallback (guaranteed offline/minimal mode)
         const start = Date.now();
@@ -258,6 +351,8 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
           mode: "http-diagnostic-fallback",
           degraded: true,
           fallbackReason: auditFallbackReason ?? "browser audit path unavailable — only HTTP-level checks ran",
+          requestedAuthProfile: profile,
+          ...(profile !== "guest" ? { authApplied: false, authBlockReason } : {}),
           status: resp.status,
           latencyMs,
           securityHeaders: secHeaders,

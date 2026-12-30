@@ -54,7 +54,7 @@
 | `devtools.console_errors` | devtools | Console + exception sweep of a web page via headless Chrome CDP: console.error/warn, uncaught exceptions, brow |
 | `devtools.network_failures` | devtools | Network failure sweep of a web page via headless Chrome CDP: 4xx/5xx, CORS/blocked requests, net::ERR_* failur |
 | `devtools.performance_trace` | devtools | Lab performance trace of a web page via headless Chrome CDP: FCP/LCP/CLS/TTFB, DOMContentLoaded, load, script/ |
-| `devtools_audit` | misc | Audit a target web page (frontend, landing, or customer URL). Uses SupremeAI browser diagnostics to collect co |
+| `devtools_audit` | misc | Audit a target web page (frontend, landing, or customer URL). Collects console errors, failing network request |
 | `discord.send_webhook` | discord | Send a message to a configured Discord webhook. |
 | `e2b.create_sandbox` | e2b | Create an E2B cloud code sandbox. |
 | `e2b.run_code` | e2b | Execute code inside an existing E2B sandbox. |
