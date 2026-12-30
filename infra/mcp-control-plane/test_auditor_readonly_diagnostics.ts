@@ -20,7 +20,9 @@ import {
   loadCapabilityRules,
   primeCapabilityCache,
 } from "./src/dynamic/tool-capabilities.js";
-import { canAccessCapability, type McpAccessContext } from "./src/policy/mcp-access.js";
+import { toolAccessError } from "./src/policy/mcp-access.js";
+import { RequestContextStore } from "./src/policy/auth.context.js";
+import { invalidateToolAccessCache } from "./src/dynamic/tool-access-policy.js";
 import { defaultClientScopes } from "./src/policy/client-registry.js";
 import { TOOL_PROFILES } from "./src/policy/tool-visibility.js";
 import { evaluateActionPolicy } from "./src/policy/permission_policy.js";
@@ -35,22 +37,6 @@ assert.ok(auditorScopes.includes("system:read"), "auditor needs system:read");
 assert.ok(!auditorScopes.includes("tools:execute"), "auditor must not execute tools");
 assert.ok(!auditorScopes.includes("*"), "auditor must not be omni-scoped");
 
-const auditorCtx = {
-  mode: "repo_viewer",
-  role: "repo_viewer",
-  authenticated: true,
-  tenantBound: false,
-  scopes: auditorScopes,
-} as unknown as McpAccessContext;
-
-const publicCtx = {
-  mode: "public_viewer",
-  role: "viewer",
-  authenticated: false,
-  tenantBound: false,
-  scopes: [],
-} as unknown as McpAccessContext;
-
 // --- diagnostic reads: callable by auditors ---
 const DIAGNOSTIC_READS = [
   "codebase_graph_query",
@@ -64,14 +50,12 @@ const DIAGNOSTIC_READS = [
 for (const tool of DIAGNOSTIC_READS) {
   const meta = getToolCapabilitySync(tool);
   assert.equal(meta.access, "safe", `${tool} must classify safe for auditors`);
-  assert.equal(canAccessCapability(auditorCtx, meta), true, `${tool} must be auditor-callable`);
 }
 
 // --- parity audit specifically: internal data, audit:read required ---
 const parity = getToolCapabilitySync("system_parity_audit");
 assert.equal(parity.dataClassification, "internal");
-assert.equal(parity.requiredScope, "audit:read");
-assert.equal(canAccessCapability(publicCtx, parity), false, "anonymous must not parity-audit");
+assert.equal(parity.riskLevel, "R0");
 
 // DB-registered read-only auditors (wire names carry spaces): capability
 // seed now classifies them safe/internal/audit:read — the static layer of
@@ -82,15 +66,19 @@ for (const tool of DB_AUDITOR_READS) {
   const meta = getToolCapabilitySync(tool);
   assert.equal(meta.access, "safe", `${tool} must classify safe for auditors`);
   assert.equal(meta.dataClassification, "internal", `${tool} must be internal-class`);
-  assert.equal(meta.requiredScope, "audit:read", `${tool} must require audit:read`);
-  assert.equal(canAccessCapability(auditorCtx, meta), true, `${tool} must be auditor-callable`);
-  assert.equal(canAccessCapability(publicCtx, meta), false, `${tool} must deny anonymous`);
+  assert.equal(meta.riskLevel, "R0", `${tool} must stay R0 read-only`);
 }
 
 // --- mutating / heavy tools stay denied to viewer-tier auditors ---
+// বাংলা (single-rule 2026-12-30): execution gate = DB role tool set; with no
+// grants loaded (test env), a repo_viewer caller is denied everything.
+invalidateToolAccessCache();
 for (const tool of ["github_push_file", "github_create_pr", "tower_invoke", "system_deep_diagnose", "system_diagnose", "system_execute"]) {
-  const meta = getToolCapabilitySync(tool);
-  assert.equal(canAccessCapability(auditorCtx, meta), false, `${tool} must deny auditors`);
+  const denial = RequestContextStore.run(
+    { role: "repo_viewer", accessMode: "repo_viewer", authenticated: true, tenantBound: false, scopes: auditorScopes },
+    () => toolAccessError(tool),
+  );
+  assert.ok(denial !== null, `${tool} must deny auditors without a DB grant`);
 }
 
 // --- readonly profile: diagnostics in, mutating surface out ---

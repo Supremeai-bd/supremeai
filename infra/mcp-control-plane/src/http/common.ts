@@ -18,7 +18,7 @@ import type { ExternalClient } from "../policy/client-registry.js";
 // payload (lockfile ইত্যাদি) transport-এ আটকাত; এখন >256KB tool-স্তরে HITL পায়,
 // transport শুধু abuse-এর hard ceiling (2MB) রক্ষা করে। env.ts-এর
 // MCP_TOOL_PAYLOAD_MAX_BYTES-এর সাথে সমতুল্য রাখা হয়েছে।
-export const MAX_REQUEST_BYTES = 2_097_152;
+export const MAX_REQUEST_BYTES = 8_388_608;
 
 let currentReqAcceptsGzip = false;
 

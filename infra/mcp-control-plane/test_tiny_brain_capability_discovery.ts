@@ -104,7 +104,19 @@ let mockDeadlineMs = 30_000;
 try {
   process.env.TINY_BRAIN_URL = "https://brain.example.test";
   process.env.BRAIN_AUTH_TOKEN = "test-internal-token";
+  // বাংলা (single-rule 2026-12-30): catalog visibility = DB role tool set —
+  // agent grant গুলো control-plane fetch-mock দিয়ে cache-এ তুলি।
+  process.env.CONTROL_PLANE_SUPABASE_URL = "https://control.example.test";
+  process.env.CONTROL_PLANE_SUPABASE_KEY = "test-key";
   globalThis.fetch = async (_input, init) => {
+    if (String(_input).includes("tool_access_policy")) {
+      return Response.json([
+        "github_search_code", "docs_lookup", "tiny_brain_route",
+      ].map((tool_name) => ({ scope_type: "role", scope_value: "agent", tool_name, effect: "allow", priority: 100 })));
+    }
+    if (String(_input).includes("control.example.test")) {
+      return Response.json([{ count: 1 }]);
+    }
     const requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
     if (String(_input).endsWith("/v1/brain/outcome/evaluate")) {
       capturedVerificationBody = requestBody;
@@ -144,6 +156,10 @@ try {
       },
     }), { status: 200 });
   };
+  const { invalidateControlPlaneHealth } = await import("./src/dynamic/control-plane-db.js");
+  const { refreshToolAccessCache } = await import("./src/dynamic/tool-access-policy.js");
+  invalidateControlPlaneHealth();
+  await refreshToolAccessCache(true);
   await server.connect(serverTransport);
   await client.connect(clientTransport);
 

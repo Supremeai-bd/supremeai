@@ -275,6 +275,42 @@ def _check_public_safe_array_purity(array_body: str) -> list[str]:
     return violations
 
 
+def _check_single_rule_ssot(source: str, ranks: dict[str, int]) -> list[str]:
+    """Pin the 2026-12-30 single-rule DB-grant SSOT (`singleRuleDenial` + `stepUpDenial`).
+
+    # বাংলা মন্তব্য: single-rule consolidation-এ `canAccessCapability` সরিয়ে DB-grant
+    # `singleRuleDenial` বসানো হয়েছে — এখানে fail-closed default-deny এবং admin step-up
+    # threshold পিন করা হলো যাতে কোনোভাবে default-allow না ঢোকে।
+    """
+    violations: list[str] = []
+    body = _function_body(source, "function singleRuleDenial")
+    if body is None:
+        return ["singleRuleDenial not found in SSOT (fail-closed)"]
+    if "stepUpDenial(" not in body:
+        violations.append("singleRuleDenial no longer enforces stepUpDenial")
+    if "decideToolAccessSync(" not in body:
+        violations.append("singleRuleDenial no longer delegates to decideToolAccessSync")
+    if not re.search(r'if\s*\(\s*decision\s*===\s*"allow"\s*\)\s*return\s+null\s*;', body):
+        violations.append('singleRuleDenial is not default-deny (must only allow on decision === "allow")')
+    if "Forbidden:" not in body:
+        violations.append("singleRuleDenial missing Forbidden fallback denial")
+
+    step_up = _function_body(source, "function stepUpDenial")
+    if step_up is None:
+        violations.append("stepUpDenial not found in SSOT (fail-closed)")
+    elif "admin" not in ranks:
+        violations.append("ROLE_RANK has no `admin` rank - fail-closed (cannot verify step-up threshold)")
+    else:
+        m = re.search(r"rank\s*>=\s*(\d+)", step_up)
+        if m is None:
+            violations.append("stepUpDenial missing admin rank threshold")
+        elif int(m.group(1)) < ranks["admin"]:
+            violations.append(
+                f"stepUpDenial threshold {m.group(1)} < admin rank {ranks['admin']}"
+            )
+    return violations
+
+
 def run_checks(policy_path: Path) -> list[str]:
     """Execute every invariant against *policy_path*. Fail-closed on absence."""
     if not policy_path.is_file():
@@ -285,12 +321,20 @@ def run_checks(policy_path: Path) -> list[str]:
         return [f"policy SSOT unreadable: {policy_path} ({exc})"]
 
     violations: list[str] = []
-    violations += _check_public_viewer_predicate(source)
     ranks, rank_error = load_role_rank(policy_path)
-    if rank_error:
-        violations.append(rank_error)
+    if _function_body(source, "export function canAccessCapability") is not None:
+        violations += _check_public_viewer_predicate(source)
+        if rank_error:
+            violations.append(rank_error)
+        else:
+            violations += _check_rank_ladder(source, ranks)
+    elif _function_body(source, "function singleRuleDenial") is not None:
+        if rank_error:
+            violations.append(rank_error)
+        else:
+            violations += _check_single_rule_ssot(source, ranks)
     else:
-        violations += _check_rank_ladder(source, ranks)
+        violations.append("neither canAccessCapability nor singleRuleDenial found in SSOT (fail-closed)")
     violations += _check_default_deny_fallback(source)
     array_body = _public_safe_array(source)
     violations += _check_overexposed_tools(source, array_body)

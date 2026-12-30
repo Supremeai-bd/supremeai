@@ -5,7 +5,6 @@ import { z } from "zod";
 import { getWorkflowRuns, getFailedLogs, listRunJobs, getJobLog, getRunLogsDownloadUrl, listSecrets, readFile, listPullRequests, searchCode, createIssue } from "../adapters/github/index.js";
 import { resolvePerPage } from "../lib/github_pagination.js"; // #2311/R62 per_page alias
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
-import { scopeAllows } from "../policy/client-registry.js";
 import { taskStepUpDenial } from "../policy/task_step_up.js";
 import { buildAccountRegistry } from "../registry/account.registry.js";
 import { env } from "../lib/env.js";
@@ -45,10 +44,10 @@ export function repoAccessFor(role: UserRole): RepoAccess {
 /**
  * Default-deny read gate for GitHub tools. Returns `null` when the caller may
  * proceed, or a denial message. Resolves the target repo from the account's
- * baseUrl (`.../repos/<owner>/<repo>`), enforces the satellite allowlist for
- * restricted_viewer, and requires an explicit repo-read scope for the new
- * read-only tiers (fail-closed — legacy pre-#110 records cannot exist for
- * these roles, so no behavior regression is possible for old tiers).
+ * baseUrl (`.../repos/<owner>/<repo>`) and enforces the satellite allowlist
+ * for restricted_viewer. (single-rule consolidation 2026-12-30: the old
+ * repo-read scope requirement is removed — DB grant + classification in
+ * mcp-access is the only tool-access decision.)
  */
 export const CONTRACT_FILE_PATTERNS: readonly RegExp[] = [
   /\.d\.ts$/i,
@@ -104,16 +103,9 @@ export function assertRepoReadAccess(toolName: string, accountId: string, accoun
   if (access === "satellite-readonly" && !contract && (shortName === "supremeai" || !isSatelliteRepo(shortName))) {
     return `Forbidden: restricted_viewer is limited to satellite repos; '${shortName}' is outside the allowlist (core repo is blocked).`;
   }
-  const scopes = store.scopes ?? [];
-  if (access !== "read-write") {
-    // রিড-অনলি স্তরের জন্য সুস্পষ্ট repo-read স্কোপ আবশ্যক (fail-closed)।
-    const hasSatellite = scopeAllows(scopes, "repos:satellite:read");
-    const hasAll = scopeAllows(scopes, "repos:all:read");
-    const ok = access === "all-readonly" ? hasAll || hasSatellite : hasSatellite;
-    if (!ok) {
-      return `Forbidden: '${toolName}' requires a repo-read scope — ask an admin to re-apply your role (scopes refresh on role change).`;
-    }
-  }
+  // বাংলা (single-rule consolidation 2026-12-30): আগের repo-read scope স্তরটি
+  // এখানে সরানো হলো — tool অ্যাক্সেসের একমাত্র সিদ্ধান্ত DB grant + classification
+  // (mcp-access); handler শুধু repo/rank target-guard রাখে (উপরে)।
   return null;
 }
 

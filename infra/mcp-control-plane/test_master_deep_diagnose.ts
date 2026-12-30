@@ -12,7 +12,6 @@ async function runTests() {
   // 1. Policy classification check
   const cap = classifyToolCapability("system_deep_diagnose");
   assert.equal(cap.access, "restricted");
-  assert.equal(cap.requiredScope, "system:read");
   assert.equal(cap.riskLevel, "R1");
   assert.equal(cap.approvalRequired, false);
 

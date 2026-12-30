@@ -488,7 +488,6 @@ export function roleAllows(role: ClientRole, required: "viewer" | "agent" | "adm
   return roleRank(role) >= requiredRank;
 }
 
-export function scopeAllows(scopes: string[], required: string) { return scopes.includes("*") || scopes.includes(required); }
 
 /**
  * Live read of a registry client by id (#48 / Batch 3c).
@@ -534,102 +533,4 @@ export function resolveClientByName(name: string): { record?: ExternalClient; am
   return { record: sanitize(durable[0]!) };
 }
 
-/**
- * Dynamic auto-registration for no-auth AI clients (#1767).
- * When an external AI connects via No Auth, this creates or reuses an active guest record
- * in the database registry so it can be viewed and upgraded dynamically by admins.
- *
- * AUDIT-FIX (#1787 Gap 3): আগে শুধু preferredId (IP-based `guest_<provider>_<ip>`)
- * দিয়ে duplicate check করা হতো। কিন্তু দুটো আলাদা IP থেকে একই name দিয়ে
- * দুটো guest client register হতে পারত — যা admin-এর জন্য বিভ্রান্তিকর। এখন
- * name-based duplicate check যোগ করা হয়েছে: যদি একই name-এ কোনো existing
- * client থাকে, সেটি reuse করা হয় (preferredId যাই হোক না কেন)।
- */
-export function getOrCreateGuestClient(
-  preferredId: string,
-  name: string,
-  provider = "generic",
-  protocol: ClientProtocol = "sse",
-  tenantId = "tenant_default",
-  toolProfile?: ToolProfile
-): ExternalClient {
-  // AUDIT-FIX (#1787 Gap 3): name-based duplicate check.
-  // প্রথমে preferredId দিয়ে দেখি (fast path)। না থাকলে name দিয়ে দেখি —
-  // যদি name match করে, সেই existing client reuse করি (id যাই হোক)।
-  const existingById = clients.get(preferredId);
-  if (existingById) {
-    const now = new Date().toISOString();
-    existingById.lastSeenAt = now;
-    existingById.updatedAt = now;
-    // #2588: the same AI often reconnects over a DIFFERENT transport (e.g. an
-    // /sse guest later handshaking /mcp, or vice versa). The registry is the
-    // operational truth for the admin dashboard, so the stored protocol (and
-    // a now-known provider label) must follow the LATEST connection instead
-    // of staying frozen at the first one.
-    if (existingById.protocol !== protocol) existingById.protocol = protocol;
-    if (provider !== "generic" && existingById.provider !== provider) existingById.provider = provider;
-    // বাংলা (owner rule 2026-12-27): reconnect-এ role/scopes কখনো rewrite নয় —
-    // DB row-এর role-ই truth (role সেট থাকলে সেটাই; না থাকলে store hydration-এ viewer)।
-    // Tool Exposure Policy: derive the default profile once, never clobber an
-    // explicit admin-set profile on reconnects.
-    if (toolProfile && !existingById.toolProfile) existingById.toolProfile = toolProfile;
-    persist();
-    return sanitize(existingById);
-  }
-
-  // AUDIT-FIX (#1787): name-based lookup — একই name-এ আরেকটা client থাকলে
-  // সেটি reuse করি, নতুন entry তৈরি করি না। এতে admin dashboard-এ একই
-  // AI এর জন্য duplicate rows দেখা যাবে না।
-  const existingByName = [...clients.values()].find(
-    (c) => c.name === name && c.tenantId === tenantId
-  );
-  if (existingByName) {
-    const now = new Date().toISOString();
-    existingByName.lastSeenAt = now;
-    existingByName.updatedAt = now;
-    // #2588: keep protocol/provider current on the name-reuse path too.
-    if (existingByName.protocol !== protocol) existingByName.protocol = protocol;
-    if (provider !== "generic" && existingByName.provider !== provider) existingByName.provider = provider;
-    // বাংলা (owner rule 2026-12-27): reconnect-এ role/scopes কখনো rewrite নয় —
-    // DB row-এর role-ই truth (role সেট থাকলে সেটাই; না থাকলে store hydration-এ viewer)।
-    // Tool Exposure Policy: same derive-once rule on the name-reuse path.
-    if (toolProfile && !existingByName.toolProfile) existingByName.toolProfile = toolProfile;
-    persist();
-    return sanitize(existingByName);
-  }
-
-  // AUDIT-FIX (#2030): Name auto-increment — if "z.ai" is taken, try "z.ai-2", "z.ai-3", etc.
-  // This lets agents connect with a simple base name and get a unique identity automatically.
-  let finalName = name;
-  let counter = 2;
-  while ([...clients.values()].some((c) => c.name === finalName && c.tenantId === tenantId)) {
-    finalName = `${name}-${counter}`;
-    counter++;
-  }
-
-  // Production Zero-Trust Default:
-  // URL-added/guest clients are strictly assigned the "viewer" role.
-  // Privileged tool execution requires database-verified agent slot or valid Bearer credentials.
-  const defaultGuestRole: ClientRole = "viewer";
-
-  const token = `mcp_${randomBytes(32).toString("base64url")}`;
-  const now = new Date().toISOString();
-  const client: StoredClient = {
-    id: preferredId,
-    tenantId,
-    name: finalName,  // AUDIT-FIX (#2030): use auto-incremented name
-    provider,
-    protocol,
-    role: defaultGuestRole,
-    scopes: defaultClientScopes(defaultGuestRole),
-    toolProfile, // Tool Exposure Policy: provider-derived default (chatgpt → curated surface)
-    createdAt: now,
-    updatedAt: now,
-    status: "active",
-    tokenHash: digest(token),
-  };
-  clients.set(client.id, client);
-  persist();
-  return sanitize(client);
-}
 

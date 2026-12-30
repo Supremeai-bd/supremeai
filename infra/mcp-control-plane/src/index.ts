@@ -31,12 +31,12 @@ import { registerTowerCatalogTools, towerToolCatalog } from "./tools/tower.catal
 import { RequestContextStore, type UserRole } from "./policy/auth.context.js";
 import { getServiceDescriptors } from "./service-circles.js";
 import { nowTimestamp, timestampDetails, withTimestamp } from "./lib/timestamps.js";
-import { approveClient, changeClientProfile, changeClientProvider, changeClientRole, countClientsByTenant, defaultClientScopes, getClient, initClientRegistry, listClients, registerClient, resolveClient, revokeClient, rotateClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
+import { approveClient, changeClientProfile, changeClientProvider, changeClientRole, countClientsByTenant, defaultClientScopes, getClient, initClientRegistry, listClients, registerClient, resolveClient, revokeClient, rotateClient, roleAllows, type ExternalClient } from "./policy/client-registry.js";
 import { extractClientInfoName, recordPresence, listWorkforce, registerIoredis } from "./registry/mcp_presence.js";
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
 import { stepUpBootReport } from "./policy/step_up.js";
 import { logRegistrySource, simpleAuthBootReport } from "./lib/simple_name_auth.js";
-import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
+import { clientIpFor, isValidClientName } from "./lib/client_identity.js";
 import { executeGeminiFunctionCall, geminiAdapterInfo, listGeminiTools } from "./adapters/gemini/gemini.adapter.js";
 import { accessModeFor, publicAccessManifest, isPublicSafeResource, toolAccessErrorAsync } from "./policy/mcp-access.js";
 import {
@@ -77,9 +77,9 @@ import {
 } from "./tasks/task-registry.js";
 
 import { startHttpServer } from "./http_server.js";
-// বাংলা (২০২৬-১২-৩০): http/common.ts-এর সাথে সমতুল্য (2MB) — dispatch payload
-// cap-এর tiered redesign-এর অংশ; বড় payload tool-স্তরে HITL পায়, এখানে নয়।
-const MAX_REQUEST_BYTES = 2_097_152;
+// বাংলা (২০২৬-১২-৩০): http/common.ts-এর সাথে সমতুল্য (8MB) — transport safety
+// cap; বড় payload tool-স্তরে HITL পায় (approval-ই একমাত্র gate), এখানে নয়।
+const MAX_REQUEST_BYTES = 8_388_608;
 const MCP_MANIFEST_URI = "control-tower://server/manifest";
 
 
