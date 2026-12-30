@@ -447,7 +447,7 @@ def test_auto_regen_job_is_wired() -> None:
 def test_guard_itself_is_wired_into_ci() -> None:
     """এই গার্ড পাইপলাইনের উভয় pytest-টিয়ারে ওয়্যার্ড-আছে কি না (#116-শ্রেণি)।"""
     raw = (script_index_auto_regen__PIPELINE.parent / 'ci-pr.yml').read_text(encoding='utf-8')
-    assert 'tests/ci/test_script_index_auto_regen.py' in raw
+    assert 'tests/ci/test_small_guards.py' in raw
 
 
 # --- tests/ci/test_tiny_brain_changed_files.py ---
