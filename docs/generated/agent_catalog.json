@@ -2,10 +2,10 @@
   "counts": {
     "manual_missing_on_disk": 0,
     "manual_tools": 80,
-    "ops_cli": 335,
+    "ops_cli": 337,
     "tower_tools": 215
   },
-  "generatedAt": "2026-12-30T07:49:58Z",
+  "generatedAt": "2026-12-30T17:18:47Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -467,6 +467,42 @@
       "manual": null,
       "path": "ops/ci/brain_benchmark.py",
       "purpose": "Tiny Brain task-success benchmark (P2).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--store",
+        "--staging",
+        "--catalog",
+        "--report",
+        "--shadow",
+        "--compare",
+        "--top",
+        "--status",
+        "--by",
+        "--override-reason"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/brain_capability_proposals.py",
+      "purpose": "Brain capability proposals CLI — scout প্রস্তাব করে, admin সিদ্ধান্ত নেয়।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--catalog",
+        "--report",
+        "--shadow",
+        "--compare",
+        "--out",
+        "--top"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/brain_capability_scout.py",
+      "purpose": "Tiny Brain capability scout — brain নিজের দরকার নিজে চিহ্নিত করে, catalog মেলায়।",
       "supports_json": false
     },
     {
