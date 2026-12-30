@@ -102,7 +102,8 @@ SHARED_BASENAMES = (
     "ruff.toml", ".pre-commit-config.yaml", "vitest.config.*", "jest.config.*", ".env.example",
 )
 #: বাংলা: import alias-এর source root (PYTHONPATH=.:core; scripts/ci-তে sibling import)।
-SOURCE_ROOTS = ("core/", "src/", "ops/ci/", "ops/lib/", "scripts/")
+# বাংলা মন্তব্য (#2631): মৃত core/|src/|scripts/ রুট → লাইভ apps/* রুট (pytest.ini pythonpath = . apps apps/core অনুযায়ী)।
+SOURCE_ROOTS = ("apps/core/", "apps/gateway/", "apps/browser/", "ops/ci/", "ops/lib/")
 #: বাংলা: এত সাধারণ নাম যে reference-মিল অর্থহীন শব্দ-মিল হতো।
 GENERIC_BASENAMES = {"__init__.py", "README.md", "index.ts", "index.js", "main.py", "app.py", "utils.py"}
 MIN_REFERENCE_LEN = 6

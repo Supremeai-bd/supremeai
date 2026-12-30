@@ -29,9 +29,10 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BUDGET_S = 30
 MAX_TEST_FILES_SCANNED = 400
 
+# বাংলা মন্তব্য (#2631): মৃত core/|gateway/ প্রিফিক্স → লাইভ apps/ প্রিফিক্স (fallback ছাড়াই সঠিক ডোমেইন-ম্যাপ)।
 _DOMAIN_TREES = (
-    ("core/", ("apps/core/tests",)),
-    ("gateway/", ("apps/gateway/tests",)),
+    ("apps/core/", ("apps/core/tests",)),
+    ("apps/gateway/", ("apps/gateway/tests",)),
     ("tests/", ("tests",)),
 )
 _FALLBACK_TREES = ("tests", "apps/core/tests", "apps/gateway/tests")

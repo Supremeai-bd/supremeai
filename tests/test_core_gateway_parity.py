@@ -2,7 +2,7 @@
 tests/test_core_gateway_parity.py — Unit test for Core-Gateway Parity Guard (#761).
 
 History (2026-12-20): the guard compares byte-parity across
-`COMMON_DOMAINS` (core/services ↔ gateway/services, middleware, ws). Those
+`COMMON_DOMAINS` (core/services ↔ gateway/services, middleware). Those  # বাংলা মন্তব্য (#2631): ws জোড়া সরানো হয়েছে
 mirror surfaces dissolved — gateway now imports `core.*` directly or keeps
 independent implementations (F6 audit #2547 P2: zero cross-import mirrors,
 zero byte-identical same-name pairs). The old `scanned >= 30` floor could

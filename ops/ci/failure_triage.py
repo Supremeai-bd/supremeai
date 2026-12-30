@@ -47,12 +47,12 @@ GENERATED_EXACT = {
     "apps/gateway/openapi.json",
     "config/api-schemas/hoppscotch/gateway.openapi.json",
     "config/api-schemas/hoppscotch/supremeai_gateway_collection.json",
-    "api-schemas/generated/public_endpoints.json",
+    "config/api-schemas/generated/public_endpoints.json",  # বাংলা মন্তব্য (#2631): মৃত api-schemas/ → লাইভ config/api-schemas/
     "scratchpad/secret_graph_nodes.json",
     "scratchpad/secret_graph_edges.json",
     "ops/ops/_INDEX.md",
 }
-GENERATED_PREFIXES = ("docs/generated/", "api-schemas/generated/")
+GENERATED_PREFIXES = ("docs/generated/", "config/api-schemas/generated/")  # বাংলা মন্তব্য (#2631): মৃত api-schemas/ → লাইভ config/api-schemas/
 GENERATED_SUFFIXES = (".generated.ts",)
 
 SECURITY_JOB_HINTS = ("codeql", "trivy", "bandit", "osv", "secret")

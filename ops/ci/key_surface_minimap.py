@@ -34,9 +34,9 @@ _BASELINE = _HERE / "provider_key_inventory.json"
 _ARTIFACT = _HERE / "key_surface_minimap.json"
 
 UNIFIED_CONSUMERS = (
-    ("gateway webhook ingest", "infrastructure/edge-gateway/src/lib/webhookIngest.ts"),
-    ("gateway alert ingest", "infrastructure/edge-gateway/src/lib/adminAlerts.ts"),
-    ("gateway core-bridge", "infrastructure/edge-gateway/src/lib/coreAdminBridge.ts"),
+    ("gateway webhook ingest", "infra/edge-gateway/src/lib/webhookIngest.ts"),  # বাংলা মন্তব্য (#2631): মৃত infrastructure/ → লাইভ infra/
+    ("gateway alert ingest", "infra/edge-gateway/src/lib/adminAlerts.ts"),  # বাংলা মন্তব্য (#2631)
+    ("gateway core-bridge", "infra/edge-gateway/src/lib/coreAdminBridge.ts"),  # বাংলা মন্তব্য (#2631)
     ("core chat injector", "apps/core/context_engine/webhook_events.py"),
     ("CI unified LLM route", "apps/core/utils/api_key_resolver.py"),
     ("key migration tool", "ops/ci/migrate_numbered_keys.py"),
