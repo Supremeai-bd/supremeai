@@ -403,10 +403,10 @@
     ]
   },
   "graph": {
-    "modules": 2233,
-    "edges": 5927,
+    "modules": 2234,
+    "edges": 5929,
     "edge_kinds": {
-      "dispatch": 392,
+      "dispatch": 394,
       "dynamic": 61,
       "import": 4558,
       "shell": 18,
@@ -475,7 +475,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2221,
+    "reachable": 2222,
     "unreachable": 12,
     "reachable_pct": 99.5
   },
@@ -789,11 +789,11 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2221,
+    "reachable_total": 2222,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1897,
+      "import": 1898,
       "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
@@ -804,9 +804,9 @@
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2104,
+      "@docs/runbooks/manual_tools.yml": 2105,
       "@.github/constitution/rules.yml": 2053,
-      "@.github/workflows/ci-pr.yml": 2047,
+      "@.github/workflows/ci-pr.yml": 2048,
       "@.github/workflows/_nightly-audits.yml": 2044,
       "@.github/actions/deep-audit/action.yml": 2035,
       "@.github/workflows/_nightly-registries.yml": 2035,
@@ -67997,6 +67997,7 @@
         "ops.ci.contract_fuzz_guard",
         "ops.ci.contract_parity_guard",
         "ops.ci.core_gateway_parity_guard",
+        "ops.ci.core_workflow_dispatch",
         "ops.ci.coverage_baseline",
         "ops.ci.coverage_quality_gate",
         "ops.ci.create_cross_repo_patch",
@@ -70624,6 +70625,17 @@
       ],
       "via": [
         "ops.ci.run_all_guards"
+      ],
+      "kind": "import"
+    },
+    "ops.ci.core_workflow_dispatch": {
+      "entrypoints": [
+        "@.github/workflows/ci-pr.yml",
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "via": [
+        "@.github/workflows/ci-pr.yml",
+        "@docs/runbooks/manual_tools.yml"
       ],
       "kind": "import"
     },
