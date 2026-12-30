@@ -49,9 +49,17 @@ def call(method: str, path: str, token: str, timeout: int = 30):
         return 0, str(err)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    as_json = "--json" in raw
+    dest = sys.stderr if as_json else sys.stdout
     if not BASE or not CUSTOMER_TOKEN:
-        print("misconfigured: set SUPREMEAI_API_URL and CUSTOMER_TOKEN")
+        msg = "misconfigured: set SUPREMEAI_API_URL and CUSTOMER_TOKEN"
+        if as_json:
+            print(msg, file=sys.stderr)
+            print(json.dumps({"ok": False, "reason": msg, "violations": [], "report": []}, ensure_ascii=False, indent=2))
+        else:
+            print(msg)
         return 2
 
     violations = []
@@ -66,15 +74,28 @@ def main() -> int:
         report.append({"case": f"{method} {path}", "expect": expect, "status": status, "verdict": verdict})
         if not ok:
             violations.append(report[-1])
-        print(f"{verdict:9} {method:4} {path:42} -> {status}")
+        print(f"{verdict:9} {method:4} {path:42} -> {status}", file=dest)
 
     if ADMIN_TOKEN:
         # The customer token must not equal/derive from the admin token path:
         status, _ = call("GET", "/api/admin/tenants", ADMIN_TOKEN)
-        print(f"control   GET /api/admin/tenants with admin token -> {status} (expected 200)")
+        print(f"control   GET /api/admin/tenants with admin token -> {status} (expected 200)", file=dest)
         if status != 200:
-            print("::warning::admin control call failed — battery evidence may be unreliable")
+            print("::warning::admin control call failed — battery evidence may be unreliable", file=dest)
 
+    if as_json:
+        print("\n=== TENANT NEGATIVE BATTERY ===", file=dest)
+        print(json.dumps({
+            "ok": not violations,
+            "violations": violations,
+            "report": report,
+            "cases": len(report),
+        }, ensure_ascii=False, indent=2))
+        if violations:
+            print(f"FAIL: {len(violations)} cross-tenant violation(s)", file=dest)
+            return 1
+        print("PASS: zero cross-tenant successes", file=dest)
+        return 0
     print("\n=== TENANT NEGATIVE BATTERY ===")
     print(json.dumps(report, indent=2))
     if violations:
