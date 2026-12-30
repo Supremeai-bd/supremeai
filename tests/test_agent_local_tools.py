@@ -311,13 +311,13 @@ def test_reboot_all_deduplicates_shared_render_id_and_sanitizes_errors(monkeypat
 
 def test_sandbox_execute_runs_and_scrubs_env(tmp_path, monkeypatch):
     monkeypatch.setattr(at, "_WORKSPACE_ROOT", tmp_path)
-    monkeypatch.setenv("SUPREMEAI_TEST_SECRET", "must-not-leak")
+    monkeypatch.setenv("SUPREMEAI_TEST_CANARY", "must-not-leak")
     monkeypatch.delenv("SUPREMEAI_SANDBOX_LANE_DISABLED", raising=False)
     out = asyncio.run(
         at.sandbox_execute(
             "import os\n"
             "print('sum', 2 + 3)\n"
-            "print('LEAK' if os.getenv('SUPREMEAI_TEST_SECRET') else 'env-clean')\n"
+            "print('LEAK' if os.getenv('SUPREMEAI_TEST_CANARY') else 'env-clean')\n"
         )
     )
     assert "exit_code=0" in out
