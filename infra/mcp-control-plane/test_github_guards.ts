@@ -321,4 +321,31 @@ hitlTests().catch((e) => {
   process.exit(1);
 });
 
+// ── workflow mutator tiers (CI-repair loop, ২০২৬-১২-৩০) ──────────────────────
+// বাংলা: rerun/rerun-failed-jobs idempotent — agent (rank>=1) চালাতে পারে (failed
+// logs দেখে repair loop বন্ধ করা); approve (fork-PR trust) ও cancel admin-ই থাকে;
+// viewer কোনোটাই নয়। org allowlist + authenticated context সব ক্ষেত্রেই বাধ্যতামূলক।
+{
+  const { assertWorkflowRunMutator } = await import("./src/tools/github.tools.js");
+  const as = (role: UserRole, kind?: "approve" | "rerun" | "rerun-failed-jobs" | "cancel") =>
+    RequestContextStore.run(
+      { role, authenticated: true } as unknown as RequestContext,
+      () => assertWorkflowRunMutator("github.rerun_workflow", "Supremeai-bd/supremeai", kind),
+    );
+  assert.equal(as("agent", "rerun"), null, "agent may rerun a workflow (CI repair loop)");
+  assert.equal(as("agent", "rerun-failed-jobs"), null, "agent may rerun failed jobs only");
+  assert.match(as("agent", "approve") ?? "", /admin role/, "approve stays admin (fork-PR trust decision)");
+  assert.match(as("agent", "cancel") ?? "", /admin role/, "cancel stays admin (disruptive)");
+  assert.match(as("agent") ?? "", /admin role/, "no kind given → legacy admin contract");
+  assert.match(as("viewer", "rerun") ?? "", /agent role/, "viewer can never mutate");
+  assert.equal(as("admin", "approve"), null, "admin approve unaffected");
+  assert.match(
+    RequestContextStore.run({ role: "agent", authenticated: true } as unknown as RequestContext,
+      () => assertWorkflowRunMutator("github.rerun_workflow", "evil-org/repo", "rerun")) ?? "",
+    /Supremeai-bd organization/,
+    "org allowlist still applies to agent reruns",
+  );
+  console.log("✅ workflow mutator tiers (agent rerun / admin approve+cancel) passed");
+}
+
 console.log("✅ All MCP Tower GitHub Security Guards PASSED!");

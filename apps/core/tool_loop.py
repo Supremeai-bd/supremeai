@@ -23,7 +23,7 @@ import os
 from collections.abc import Callable
 from typing import Any
 
-from core.mcp_runtime.mcp_policy import evaluate_tool
+from core.mcp_runtime.mcp_policy import evaluate_tool_with_dynamic_policy
 from core.monitoring.logging_config import logger
 
 #: প্রতি-টুল প্রাথমিক প্যারামিটার-নাম — deterministic fallback
@@ -31,6 +31,7 @@ from core.monitoring.logging_config import logger
 _PRIMARY_ARG: dict[str, str] = {
     "search_database": "query",
     "execute_python_code": "code",
+    "sandbox_execute": "code",
     "browser_open": "url",
     "browser_inspect": "selector",
     "browser_screenshot": "full_page",
@@ -56,6 +57,7 @@ _PASS_THROUGH_ARGS: set[str] = {
     "web_fetch",
     "file_read",
     "file_write",
+    "sandbox_execute",
     "memory_store",
     "memory_recall",
     "task_create",
@@ -199,7 +201,15 @@ async def _execute_tool_decision_gated(decision: dict[str, Any]) -> dict[str, An
             ),
         }
 
-    policy_decision, risk = evaluate_tool(tool)
+    # বাংলা (dynamic overlay ২০২৬-১২-৩০): DB tool_access_policy থেকে admin-এর
+    # role/client grant — deny সবসময় আটকায়, allow R5/R6 ফ্লোর ছাড়া override করে
+    # (DB না থাকলে static সিদ্ধান্ত হুবহু)। chat agent role = "agent"।
+    _owner_pre = str(
+        (decision or {}).get("tenant_id") or (decision or {}).get("owner_id") or ""
+    ).strip()
+    policy_decision, risk = evaluate_tool_with_dynamic_policy(
+        tool, role="agent", client_id=_owner_pre
+    )
     if policy_decision != "ALLOW":
         logger.warning(
             f"[tool_loop] {tool} blocked by policy (risk={risk}, decision={policy_decision})"

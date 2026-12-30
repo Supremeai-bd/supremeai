@@ -42,7 +42,11 @@ MAP_HEADING = "## Module map"
 # core/execution/, execution_adapters → core/execution/; নতুন রুট মডিউল
 # capability_seam, context_compaction, loop_guard, skill_catalog map-এ যোগ
 # (আগে কোডে ছিল, map-এ নয় — ratchet-ই ধরেছে)। CEILING চলমান গণনায় re-anchor।
-CEILING = 137
+# ১৩৭ → ১৩৬ (#3079 D2): admin_god.py hard-cut (ডিলিট) — কিন্তু README map ও
+# CEILING আপডেট হয়নি (test_ceiling_is_tight/test_ratchet_is_not_vacuous ধরেছে,
+# Refs #2918 ধাপ ২)। map থেকে stale `admin_god.py` সরানো হয়েছে; CEILING
+# চলমান গণনায় (১৩৬) re-anchor — এখান থেকে আবার শুধু নামবে।
+CEILING = 136
 
 
 def _root_modules() -> set[str]:

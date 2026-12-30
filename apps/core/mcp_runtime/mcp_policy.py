@@ -49,7 +49,10 @@ class RiskEngine:
     @staticmethod
     def _evaluate_infra_provider(provider: str, action: str) -> RiskLevel | None:
         if provider == "render":
-            return {"restart": "R2", "deploy": "R2", "suspend": "R4", "delete": "R6"}.get(action)
+            # rollback (২০২৬-১২-৩০): পূর্ব deploy-এ ফেরত — deploy-এর সমকক্ষ R2
+            # (schema providers.render.rollback-এর সাথে parity)।
+            return {"restart": "R2", "deploy": "R2", "rollback": "R2",
+                    "suspend": "R4", "delete": "R6"}.get(action)
         if provider == "supabase":
             if action == "restart":
                 return "R3"
@@ -61,6 +64,19 @@ class RiskEngine:
             return {"flushall": "R5", "set": "R1", "del": "R2"}.get(action)
         if provider == "github":
             if action in ("commit", "push"):
+                return "R2"
+            # PR lifecycle (২০২৬-১২-৩০, schema parity): create/update agent-স্বায়ত্ত (R1 —
+            # main-এ কিছু বদলায় না; repo-allowlist + branch-guard টুল-ভিতরে আছে),
+            # merge কখনোই স্বয়ংক্রিয় নয় — explicit R2 REQUIRE_APPROVAL (টুল-স্তরের
+            # target-bound HITL-এর সাথে defense-in-depth)।
+            if action in ("create_pr", "update_pr"):
+                return "R1"
+            # File writes (২০২৬-১২-৩০): push_file/delete_file = R1 — আসল গার্ড টুল-ভিতরে
+            # (agent-namespace branch স্বায়ত্ত, foreign branch HITL, secret-scan HITL);
+            # schema স্তরে R2 রাখলে executor/tool governance-এর আগেই সব আটকাত।
+            if action in ("push_file", "delete_file"):
+                return "R1"
+            if action == "merge_pr":
                 return "R2"
             if action == "delete_repo":
                 return "R6"
@@ -83,6 +99,11 @@ class RiskEngine:
             # গণনা, কোনো কোড-নির্বাহ নয়) → R0।
             if action in ("execute", "execute_code"):
                 return "R5"
+            # sandbox_execute (২০২৬-১২-৩০): LocalSandboxRunner-এর confined lane
+            # (cwd-জেল + env-scrub + pattern-screen + timeout) — raw execute-এর
+            # থেকে আলাদা, তাই R1 auto-allow; prod/Docker execute R5-ই থাকে।
+            if action == "sandbox_execute":
+                return "R1"
             if action in ("health", "search", "read", "status", "verify"):
                 return "R0"
             return "R3"
@@ -237,6 +258,11 @@ def _load_dynamic_grants() -> list[tuple[str, str, str, str, int]]:
         return []
 
 
+#: বাংলা (allow-override হার্ড ফ্লোর ২০২৬-১২-৩০): R5 (code execution) ও R6
+#: (repo/table ধ্বংস) — DB grant দিয়ে কখনোই auto-allow নয়, admin লিখলেও।
+_DYNAMIC_ALLOW_FLOOR_RISKS = ("R5", "R6")
+
+
 def evaluate_tool_with_dynamic_policy(
     tool_name: str,
     *,
@@ -244,14 +270,16 @@ def evaluate_tool_with_dynamic_policy(
     client_id: str = "",
     grants: list[tuple[str, str, str, str, int]] | None = None,
 ) -> tuple[PolicyDecision, RiskLevel]:
-    """Evaluate static policy plus dynamic `tool_access_policy` deny overlay (TASK 12b B2).
+    """Static policy + dynamic `tool_access_policy` overlay (TASK 12b B2, allow-override ২০২৬-১২-৩০).
 
-    বাংলা মন্তব্য: static DENY কখনোই dynamic allow দিয়ে ওভাররাইড হয় না; শুধু dynamic
-    deny (client > role precedence) static ALLOW/REQUIRE_APPROVAL-কে DENY-এ নামাতে পারে।
+    বাংলা মন্তব্য: client > role precedence, priority বেশি আগে। প্রথম মিলে যাওয়া
+    scope-এর সিদ্ধান্তই চূড়ান্ত: deny → সবসময় DENY; allow → R5/R6 হার্ড ফ্লোর
+    ছাড়া ALLOW (static REQUIRE_APPROVAL-ও override হয়) — অর্থাৎ admin DB-তে
+    সারি বদলালেই (cache TTL 15s) chat agent-এর tool access বদলায়, code deploy নয়।
+    কোনো grant না মিললে / DB না থাকলে static সিদ্ধান্ত হুবহু (fail-open-to-static,
+    কারণ static-ই canonical policy; DB শুধু overlay)।
     """
     decision, risk = evaluate_tool(tool_name)
-    if decision == "DENY":
-        return decision, risk
 
     rows = _load_dynamic_grants() if grants is None else sorted(grants, key=lambda r: r[4], reverse=True)
     for scope_type, scope_value in (("client", client_id), ("role", role)):
@@ -261,7 +289,9 @@ def evaluate_tool_with_dynamic_policy(
             if g_type == scope_type and g_val == scope_value and g_tool == tool_name:
                 if g_effect == "deny":
                     return "DENY", risk
-                return decision, risk
+                if risk in _DYNAMIC_ALLOW_FLOOR_RISKS:
+                    return decision, risk
+                return "ALLOW", risk
     return decision, risk
 
 

@@ -365,7 +365,6 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
-      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -405,11 +404,11 @@
   },
   "graph": {
     "modules": 2237,
-    "edges": 5936,
+    "edges": 5938,
     "edge_kinds": {
       "dispatch": 397,
       "dynamic": 61,
-      "import": 4561,
+      "import": 4563,
       "shell": 18,
       "string": 895,
       "type_checking": 4
@@ -40788,7 +40787,8 @@
         "apps.core.llm.llm_gateway.retry_failover",
         "apps.core.policy.ssot_provider",
         "apps.core.sandbox.providers",
-        "apps.core.sandbox.runner"
+        "apps.core.sandbox.runner",
+        "apps.core.tools.agent_tools"
       ],
       "kind": "import"
     },
@@ -45050,7 +45050,8 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.sandbox.providers"
+        "apps.core.sandbox.providers",
+        "apps.core.tools.agent_tools"
       ],
       "kind": "import"
     },

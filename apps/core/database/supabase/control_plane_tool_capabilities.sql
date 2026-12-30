@@ -66,7 +66,9 @@ INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level,
   ('exact','system_diagnose','restricted','R1','internal','system:read',200,'system diagnose'),
   ('exact','system_deep_diagnose','restricted','R1','internal','system:read',200,'deep diagnose'),
   ('exact','slot_status','safe','R1','internal',NULL,200,'slot telemetry'),
-  ('exact','infisical_verify_keys','restricted','R1','internal',NULL,200,'key verify (no value)')
+  ('exact','infisical_verify_keys','restricted','R1','internal',NULL,200,'key verify (no value)'),
+  ('exact','infisical_audit_secrets','restricted','R1','internal',NULL,200,'secret inventory names/metadata (no values)'),
+  ('exact','infisical_sync_status','restricted','R1','internal',NULL,200,'infisical sync status')
 ON CONFLICT (pattern_type, pattern) DO NOTHING;
 
 -- exact: safe / R1 / public (agent + bridge write)
@@ -93,8 +95,11 @@ INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level,
   ('exact','client_role_set','restricted','R4','secret',NULL,200,'client admin'),
   ('exact','client_profile_set','restricted','R4','secret',NULL,200,'client admin'),
   ('exact','github_list_secrets','restricted','R4','secret',NULL,200,'secrets read'),
-  ('exact','render_get_env_vars','restricted','R4','secret',NULL,200,'env vars'),
-  ('exact','render_get_env_var_keys','restricted','R4','secret',NULL,200,'env var keys'),
+  ('exact','github_push_file','restricted','R1','internal',NULL,200,'file push (tool branch-governance + secret-scan HITL)'),
+  ('exact','github_delete_file','restricted','R2','internal',NULL,200,'file delete (agent-namespace autonomous, else HITL)'),
+  -- বাংলা (২০২৬-১২-৩০): নাম/উপস্থিতি-মাত্র (মান কখনো নয়) — agent+ অ্যাক্সেসের জন্য internal/R1।
+  ('exact','render_get_env_vars','restricted','R1','internal',NULL,200,'env var names+presence (no values)'),
+  ('exact','render_get_env_var_keys','restricted','R1','internal',NULL,200,'env var keys only'),
   ('exact','supabase_insert','restricted','R4','secret',NULL,200,'db write'),
   ('exact','supabase_update','restricted','R4','secret',NULL,200,'db write'),
   ('exact','supabase_auth_users','restricted','R4','secret',NULL,200,'auth users')
@@ -131,7 +136,9 @@ INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level,
   ('exact','client_approve','restricted','R4','secret',NULL,200,'#2295 Tier-2 client approve'),
   ('exact','client_revoke','restricted','R4','secret',NULL,200,'#2295 Tier-2 client revoke'),
   ('exact','client_rotate_token','restricted','R4','secret',NULL,200,'#2295 Tier-2 client token rotate'),
-  ('exact','action_render_deploy','restricted','R4','secret',NULL,200,'#2295 Tier-2 render deploy'),
+  -- বাংলা (২০২৬-১২-৩০): agent redeploy initiate করতে পারে; executor-এ R2 HITL
+  -- approval ছাড়া execute হয় না (approval_required নিচের UPDATE block-এ true করা হয়)।
+  ('exact','action_render_deploy','restricted','R2','internal',NULL,200,'render deploy (executor HITL gated)'),
   ('exact','policy_approve','restricted','R4','secret',NULL,200,'#2295 Tier-2 policy approve'),
   ('exact','remote_call','restricted','R4','secret',NULL,200,'#2295 Tier-2 remote call'),
   ('exact','system_execute','restricted','R4','secret',NULL,200,'#2295 Tier-2 system execute'),
@@ -169,3 +176,28 @@ ALTER TABLE public.tool_capabilities ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tool_capabilities_service_role_all
     ON public.tool_capabilities AS PERMISSIVE FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+-- ============================================================================
+-- 4. ২০২৬-১২-৩০ reclassification (existing DB-র জন্য idempotent UPDATE)
+--    উপরের seed INSERT গুলো ON CONFLICT DO NOTHING — আগের DB-তে পুরনো
+--    secret/R4 সারি রয়ে যেত। এই block re-run করলেই নতুন classification
+--    কার্যকর হয় (fresh DB-তেও হার্মলেস)।
+-- ============================================================================
+UPDATE public.tool_capabilities
+   SET risk_level = 'R1', data_class = 'internal',
+       description = 'env var names+presence (no values)', updated_at = now()
+ WHERE pattern_type = 'exact' AND pattern IN ('render_get_env_vars', 'render_get_env_var_keys');
+
+UPDATE public.tool_capabilities
+   SET risk_level = 'R2', data_class = 'internal', approval_required = true,
+       description = 'render deploy (executor HITL gated)', updated_at = now()
+ WHERE pattern_type = 'exact' AND pattern = 'action_render_deploy';
+
+UPDATE public.tool_capabilities
+   SET approval_required = true, updated_at = now()
+ WHERE pattern_type = 'exact' AND pattern = 'github_delete_file';
+
+INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level, data_class, required_scope, priority, description) VALUES
+  ('exact','infisical_audit_secrets','restricted','R1','internal',NULL,200,'secret inventory names/metadata (no values)'),
+  ('exact','infisical_sync_status','restricted','R1','internal',NULL,200,'infisical sync status')
+ON CONFLICT (pattern_type, pattern) DO NOTHING;

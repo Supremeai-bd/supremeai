@@ -62,9 +62,13 @@ def _ts_dump() -> dict:
 
 
 def _load_py_tool_map() -> dict:
-    """Python SSoT-এর TOOL_PROVIDER_ACTION পড় (REPO_ROOT থেকে import)।"""
+    """Python SSoT-এর TOOL_PROVIDER_ACTION পড় (BACKEND_ROOT/apps থেকে import)।"""
+    # বাংলা (path fix ২০২৬-১২-৩০): mcp_policy-এর অভ্যন্তরীণ import গুলো bare
+    # `core.` prefix ব্যবহার করে — তাই REPO_ROOT নয়, apps/ পথে থাকতে হবে
+    # (_python_dump harness-এর সাথে একই ধাঁচ; নইলে "No module named 'core'")।
+    sys.path.insert(0, str(BACKEND_ROOT))
     sys.path.insert(0, str(REPO_ROOT))
-    from apps.core.mcp_runtime.mcp_policy import TOOL_PROVIDER_ACTION  # noqa: PLC0415
+    from core.mcp_runtime.mcp_policy import TOOL_PROVIDER_ACTION
 
     return TOOL_PROVIDER_ACTION
 
@@ -164,7 +168,13 @@ def main() -> int:
     # বাংলা: TOOL_PROVIDER_ACTION (core/mcp_policy.py) আর schema-র
     # tool_provider_action দুটিকে হুবহু মিলতে হবে — নতুন টুল কোনো এক পাশে
     # যোগ হলেই gate fail (drift নিষিদ্ধ, Law #4)।
-    schema_path = REPO_ROOT / "core" / "config" / "mcp_policy_schema.json"
+    # বাংলা (#2567-পরবর্তী path fix ২০২৬-১২-৩০): schema apps/core/config-এ সরেছে;
+    # generator-এর মতো candidate অনুসন্ধান (legacy core/config fallback সহ)।
+    _candidates = (
+        REPO_ROOT / "apps" / "core" / "config" / "mcp_policy_schema.json",
+        REPO_ROOT / "core" / "config" / "mcp_policy_schema.json",
+    )
+    schema_path = next((p for p in _candidates if p.exists()), _candidates[0])
     try:
         schema_map = json.loads(schema_path.read_text(encoding="utf-8"))["tool_provider_action"]
         py_map = {
