@@ -263,7 +263,7 @@ def tmp_existing():
     return Path("already-built-graph.json")
 
 
-def test_write_graph_dual_message_goes_to_stderr_and_writes_both_paths(tmp_path, monkeypatch, capsys):
+def test_write_graph_dual_silent_success_writes_both_paths(tmp_path, monkeypatch, capsys):
     import ops.ci.sync_graph_to_memory as engine
 
     monkeypatch.setattr(engine, "OUT", tmp_path / "graph.json")
@@ -274,9 +274,38 @@ def test_write_graph_dual_message_goes_to_stderr_and_writes_both_paths(tmp_path,
 
     captured = capsys.readouterr()
     assert captured.out == ""  # --audit stdout redirect-বান্ধব থাকতে হবে
-    assert "wrote" in captured.err
+    assert captured.err == ""  # সাফল্যে কোনো debug print নেই — ফাইলই প্রমাণ
     assert (tmp_path / "graph.json").read_text(encoding="utf-8") == payload
     assert (tmp_path / "docs" / "generated" / "graph.json").read_text(encoding="utf-8") == payload
+
+
+def test_write_graph_dual_mirror_failure_warns_on_stderr(tmp_path, monkeypatch, capsys):
+    import ops.ci.sync_graph_to_memory as engine
+
+    monkeypatch.setattr(engine, "OUT", tmp_path / "graph.json")
+    # বাংলা মন্তব্য: parent-টি ফাইল — mkdir ব্যর্থ হবেই (mirror-write fail-closed লেন)
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(engine, "OUT_COMMITTED", blocker / "generated" / "graph.json")
+
+    engine._write_graph_dual(json.dumps({"nodes": [1]}, ensure_ascii=False))
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "WARN: mirror write" in captured.err  # নীরব ব্যর্থতা নয়
+
+
+def test_persist_graph_failure_warns_without_breaking_audit(monkeypatch, capsys):
+    import ops.ci.sync_graph_to_memory as engine
+
+    def broken_write(payload):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(engine, "_write_graph_dual", broken_write)
+    engine._persist_graph_for_ci(None, {"nodes": [1]})
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "WARN: graph persist failed" in captured.err
 
 
 def test_main_audit_persists_fresh_graph_and_keeps_stdout_pure_json(tmp_path, monkeypatch, capsys):
