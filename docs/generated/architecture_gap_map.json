@@ -365,6 +365,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -404,11 +405,11 @@
   },
   "graph": {
     "modules": 2237,
-    "edges": 5938,
+    "edges": 5940,
     "edge_kinds": {
       "dispatch": 397,
       "dynamic": 61,
-      "import": 4563,
+      "import": 4565,
       "shell": 18,
       "string": 895,
       "type_checking": 4
@@ -25751,6 +25752,7 @@
         "apps.core.self_evolution.auto_skill_creator",
         "apps.core.services.memory_service",
         "apps.core.services.storage.gcp_firestore",
+        "apps.core.tools.agent_tools",
         "apps.core.tools.checkpoint_manager",
         "skills.installer"
       ],
@@ -44813,7 +44815,8 @@
         "apps.core.sandbox",
         "apps.core.sandbox.cloud_sandbox_provider",
         "apps.core.sandbox.local_dev_provider",
-        "apps.core.sandbox.registry"
+        "apps.core.sandbox.registry",
+        "apps.core.tools.agent_tools"
       ],
       "kind": "import"
     },
