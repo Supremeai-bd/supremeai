@@ -1,8 +1,6 @@
 {
- "def_total": 16711,
- "def_excl_tests_ci": 14579,
- "dead_ops": [
-  "ops/tower/work_queue_query_reference.py"
- ],
+ "def_total": 16730,
+ "def_excl_tests_ci": 14598,
+ "dead_ops": [],
  "note": "Shrink Batch-0 baseline (AST import-graph closure). Regenerate with: python3 ops/ci/shrink_closure_check.py --write-baseline"
 }
