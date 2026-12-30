@@ -473,9 +473,9 @@ def test_dynamic_policy_overlay_allow_and_deny():
 
     G = lambda st, sv, tool, eff, pri=100: (st, sv, tool, eff, pri)
 
-    # no grants → static unchanged
-    assert ev("sandbox_execute", role="agent", grants=[]) == ("ALLOW", "R1")
-    assert ev("github.merge_pr", role="agent", grants=[]) == ("REQUIRE_APPROVAL", "R2")
+    # single rule (2026-12-30): explicit grant list operative, no row → DENY
+    assert ev("sandbox_execute", role="agent", grants=[]) == ("DENY", "R1")
+    assert ev("github.merge_pr", role="agent", grants=[]) == ("DENY", "R2")
 
     # role allow overrides static REQUIRE_APPROVAL (R2)
     g = [G("role", "agent", "github.merge_pr", "allow")]
@@ -502,6 +502,6 @@ def test_dynamic_policy_overlay_allow_and_deny():
          G("role", "agent", "github.merge_pr", "deny", 200)]
     assert ev("github.merge_pr", role="agent", grants=g)[0] == "DENY"
 
-    # other role/client grant প্রযোজ্য নয়
+    # other role/client grant প্রযোজ্য নয় → no row for agent = DENY
     g = [G("role", "admin", "github.merge_pr", "allow")]
-    assert ev("github.merge_pr", role="agent", grants=g) == ("REQUIRE_APPROVAL", "R2")
+    assert ev("github.merge_pr", role="agent", grants=g) == ("DENY", "R2")

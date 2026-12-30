@@ -193,3 +193,28 @@ branch-এ `.github/` সহ সব ফাইল autonomous — বাধা ছ
 **বাকি (ভবিষ্যৎ):** P1-4 migration dry-run/apply টুল (owner পরে করবেন),
 >1MB ফাইলের git-blob push/read flow, dashboard-এ mining প্রস্তাবের one-click
 UI (এখন API/report), direct-tool failure audit (error-budget-এর পরিধি বাড়াতে)।
+
+---
+
+## Single-rule consolidation (২০২৬-১২-৩০, owner directive — weapon plan-এর উপরে)
+
+Owner-এর স্পষ্ট নির্দেশ: **একটাই rule** — (ক) client name DB-তে match করলে
+Tower access, না করলে নেই; (খ) access পাওয়ার পর role অনুযায়ী DB-তে দেওয়া
+tool-set-ই পাবে। সব over-engineering hard-remove করা হলো:
+
+**মুছে দেওয়া হয়েছে:** static classification RBAC gate, `requiredScope` +
+`role_scopes` scope gating, capability-lanes mapping ও `capability_lanes_list`
+টুল, auto-register guest সৃষ্টি, GitHub handler-এর repo-read scope check,
+DB-তে dot-form/spaced duplicate grant ও lanes grant।
+
+**থেকে গেছে (plan doctrine অনুযায়ী authorization নয়):** entry-তে identity
+যাচাই (নাম-match/credential/slot, admin-এ email+password), executor R-level
+HITL, tool governance (repo/branch/content-binding)।
+
+**Prod DB অবস্থা (যাচাইকৃত):** arena-1/arena-2 দুজনেরই role=`agent`, active;
+agent grants 146 (27 নতুন যোগ, duplicate 0); `tool_capabilities` 95 row
+seed-sync (deploy stale secret/R4 → internal/R2)। Seed ফাইল:
+`control_plane_tool_access_seed.sql`।
+
+বাকি সীমা: Python evaluator DB একদম খালি থাকলে static canonical-এ fallback
+(bootstrap) — prod DB-তে grant থাকলেই strict single rule চলে।

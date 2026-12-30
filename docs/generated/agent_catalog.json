@@ -3,9 +3,9 @@
     "manual_missing_on_disk": 0,
     "manual_tools": 81,
     "ops_cli": 338,
-    "tower_tools": 222
+    "tower_tools": 221
   },
-  "generatedAt": "2026-12-30T19:26:47Z",
+  "generatedAt": "2026-12-30T20:17:40Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -37,16 +37,14 @@
       "supports_json": false
     },
     {
-      "flags": [
-        "--dry-run",
-        "--json"
-      ],
+      "flags": [],
       "has_format_flag": false,
-      "has_main": true,
+      "has_main": false,
       "manual": null,
+      "parse_error": true,
       "path": "ops/ci/active_slot_status.py",
-      "purpose": "Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summary.",
-      "supports_json": true
+      "purpose": "",
+      "supports_json": false
     },
     {
       "flags": [
@@ -4563,13 +4561,6 @@
       "name": "cache.status",
       "source_file": "redis.tools.ts",
       "wire_name": "cache_status"
-    },
-    {
-      "description": "List the RBAC role → capability-lanes SSOT mapping (diagnostician/planner/learner/remediator/verifier) with separation-of-duties status.",
-      "domain": "misc",
-      "name": "capability_lanes_list",
-      "source_file": "tool-policy.tools.ts",
-      "wire_name": "capability_lanes_list"
     },
     {
       "description": "Approve a pending client so it can connect and use tools. Tenant admin scope enforced.",

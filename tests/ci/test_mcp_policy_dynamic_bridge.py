@@ -30,7 +30,19 @@ def test_client_scope_beats_role_scope():
     assert dec == "DENY"
 
 
-def test_empty_grants_preserves_static_decision():
-    expected = evaluate_tool("system_health")
-    actual = evaluate_tool_with_dynamic_policy("system_health", role="agent", client_id="gemini-1", grants=[])
-    assert actual == expected
+def test_empty_grants_denies_under_single_rule():
+    # Explicit grant list operative → no row for agent = not in role tool set.
+    dec, _ = evaluate_tool_with_dynamic_policy("system_health", role="agent", client_id="gemini-1", grants=[])
+    assert dec == "DENY"
+
+
+def test_explicit_allow_and_name_normalization():
+    grants = [("role", "agent", "github.create_pr", "allow", 100)]
+    dec, risk = evaluate_tool_with_dynamic_policy("github_create_pr", role="agent", grants=grants)
+    assert dec == "ALLOW"
+    assert risk == evaluate_tool("github_create_pr")[1]
+
+
+def test_admin_role_allow_all_without_row():
+    dec, _ = evaluate_tool_with_dynamic_policy("system_health", role="admin", grants=[])
+    assert dec == "ALLOW"
