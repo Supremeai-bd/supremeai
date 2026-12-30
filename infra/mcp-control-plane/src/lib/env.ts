@@ -253,11 +253,10 @@ export const env = {
     // এখন স্তরবদ্ধ: dispatch hard-cap 2MB (transport-সমতুল্য), আর >256KB-র *tool*
     // push_file-এ content-hash-bound HITL দিয়ে যায় (নিচের pushFile* knob) —
     // refusal নয়, অনুমোদন। ছোট knob deployment-এ ইচ্ছেমতো ছোট করা যায়।
-    get toolPayloadMaxBytes(): number { return positiveInt("MCP_TOOL_PAYLOAD_MAX_BYTES", 2_097_152); },
+    get toolPayloadMaxBytes(): number { return positiveInt("MCP_TOOL_PAYLOAD_MAX_BYTES", 8_388_608); },
     /** push_file oversize HITL threshold: decoded content এর চেয়ে বড় হলে admin approval (স্বয়ংক্রিয় নয়)। */
     get pushFileOversizeBytes(): number { return positiveInt("TOWER_PUSH_FILE_OVERSIZE_BYTES", 262_144); },
     /** push_file absolute ceiling: এর চেয়ে বড় decoded content GitHub Contents API নেয় না — honest refusal। */
-    get pushFileMaxContentBytes(): number { return positiveInt("TOWER_PUSH_FILE_MAX_CONTENT_BYTES", 1_048_576); },
     /** CI-repair loop-guard: একই workflow run-এ agent-tier rerun-এর window-ভিত্তিক cap (plan P0-2)। */
     get githubRerunLoopCap(): number { return positiveInt("GITHUB_RERUN_LOOP_CAP", 2); },
     get githubRerunLoopWindowMs(): number { return positiveInt("GITHUB_RERUN_LOOP_WINDOW_MS", 3_600_000); },
@@ -423,7 +422,6 @@ export function validateRuntimeKnobs(): void {
   void env.runtime.mcpRateLimitWindowMs;
   void env.runtime.toolPayloadMaxBytes;
   void env.runtime.pushFileOversizeBytes;
-  void env.runtime.pushFileMaxContentBytes;
   void env.runtime.githubRerunLoopCap;
   void env.runtime.githubRerunLoopWindowMs;
   void env.runtime.errorBudgetEnabled;

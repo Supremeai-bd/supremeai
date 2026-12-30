@@ -19,6 +19,11 @@ _সহজ নিয়ম: **নাম মিললে ঢুকবে, role-�
    priority বেশি আগে)। Grant row না থাকলে = **deny**।
    admin/supremeadmin role-এর tool set = সব টুল (explicit deny row থাকলে সেটাই জিতবে)।
 
+Payload/size-এও একই নীতি: বড় content (>256KB) = content-hash-bound HITL একটাই
+gate; approval-এর পর যেকোনো আকার publish হয় (≤1MB Contents API, >1MB Git
+blob/tree flow) — size দিয়ে hard refusal নেই। Transport/dispatch safety cap
+8MiB (env `MCP_TOOL_PAYLOAD_MAX_BYTES`) infra সীমা হিসেবে থাকে।
+
 Executor-এর R-level HITL (R2+ approval) authorization নয় — execution safety
 (plan doctrine: initiate ≠ execute)। Repo/branch governance (main/master ব্লক,
 secret-shape HITL) tool-ভিতরের target guard, role rule নয়।

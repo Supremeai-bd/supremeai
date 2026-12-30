@@ -77,9 +77,9 @@ import {
 } from "./tasks/task-registry.js";
 
 import { startHttpServer } from "./http_server.js";
-// বাংলা (২০২৬-১২-৩০): http/common.ts-এর সাথে সমতুল্য (2MB) — dispatch payload
-// cap-এর tiered redesign-এর অংশ; বড় payload tool-স্তরে HITL পায়, এখানে নয়।
-const MAX_REQUEST_BYTES = 2_097_152;
+// বাংলা (২০২৬-১২-৩০): http/common.ts-এর সাথে সমতুল্য (8MB) — transport safety
+// cap; বড় payload tool-স্তরে HITL পায় (approval-ই একমাত্র gate), এখানে নয়।
+const MAX_REQUEST_BYTES = 8_388_608;
 const MCP_MANIFEST_URI = "control-tower://server/manifest";
 
 

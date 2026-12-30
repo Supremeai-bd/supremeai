@@ -218,3 +218,10 @@ seed-sync (deploy stale secret/R4 → internal/R2)। Seed ফাইল:
 
 বাকি সীমা: Python evaluator DB একদম খালি থাকলে static canonical-এ fallback
 (bootstrap) — prod DB-তে grant থাকলেই strict single rule চলে।
+
+**Size-gate একীকরণ (২০২৬-১২-৩০, owner প্রশ্ন):** oversize-এ দুই নিয়ম ছিল —
+>256KB HITL, >1MB hard refusal ("admin approve-ও করবে আবার block-ও করবে")।
+এখন একটাই gate: >256KB = content-hash-bound HITL। Approval-এর পর যেকোনো
+আকার publish হয় — ≤1MB Contents PUT, >1MB Git blob/tree/commit flow
+(`pushViaGitTree`)। Size দিয়ে refusal আর নেই (transport safety cap 8MiB
+env-টিউনযোগ্য অপরিবর্তিত infra সীমা)।

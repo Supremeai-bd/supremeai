@@ -344,26 +344,72 @@ export function pushFileDecodedBytes(content: string, encoding: "utf8" | "base64
   return Math.max(0, Math.floor((compact.length * 3) / 4) - padding);
 }
 
+/** Contents API-র নিজস্ব সীমা (decoded) — এর উপরে blob/tree flow ব্যবহৃত হয়। */
+export const CONTENTS_API_MAX_BYTES = 1_048_576;
+
 /**
- * বাংলা: oversize স্তরবিন্যাস — (1) ceiling-এর উপরে হলে honest refusal (GitHub
- * Contents API >1MB ফাইল নেয় না; অনুমোদনও সেই ফাইল publish করতে পারবে না বলে
- * approval তৈরি করে লাভ নেই), (2) autonomous সীমা (ডিফল্ট 256KB) cross করলে
- * HITL reason (content-hash-bound approval — secret-scan-এর একই পথ)।
+ * বাংলা (single-rule 2026-12-30): size নিয়ে একটাই gate — autonomous সীমা
+ * (ডিফল্ট 256KB) cross করলে HITL reason (content-hash-bound approval)।
+ * আগের >1MB hard refusal মুছে দেওয়া হয়েছে: approve করা content যেকোনো
+ * আকারে যায় — ≤1MB Contents PUT, >1MB Git blob/tree/commit flow।
+ * (দুই রকম নিয়ম — approve-ও করবে আবার block-ও করবে — সরানো হলো।)
  */
 export function pushFileOversizeReason(content: string, encoding: "utf8" | "base64"): string | null {
   const bytes = pushFileDecodedBytes(content, encoding);
-  const ceiling = env.runtime.pushFileMaxContentBytes;
-  if (bytes > ceiling) {
-    throw new Error(
-      `push_file content is ${bytes} bytes — exceeds the ${ceiling}-byte GitHub Contents API ceiling ` +
-        `(TOWER_PUSH_FILE_MAX_CONTENT_BYTES). Split the file or use a git blob/tree flow; ` +
-        `admin approval cannot publish a file this API rejects.`,
-    );
-  }
   const threshold = env.runtime.pushFileOversizeBytes;
   return bytes > threshold
     ? `content is large (${bytes} bytes > ${threshold}-byte autonomous limit) — human approval required before publish`
     : null;
+}
+
+/**
+ * Git blob/tree/commit push — Contents API-র 1MB ceiling-এর উপরের ফাইলের পথ।
+ * branch না দিলে repo-র default branch। Response আকৃতি Contents PUT-এর সাথে মিলিয়ে।
+ */
+async function pushViaGitTree(args: {
+  owner: string; repo: string; path: string; branch?: string;
+  contentBase64: string; message: string; token: string;
+}): Promise<Record<string, unknown>> {
+  const { owner, repo, path, message, token } = args;
+  const api = `https://api.github.com/repos/${owner}/${repo}`;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "Content-Type": "application/json",
+  };
+  let branch = args.branch;
+  if (!branch) {
+    const repoInfo = await httpJson(api, { headers }) as { default_branch?: string };
+    branch = repoInfo.default_branch ?? "main";
+  }
+  const ref = await httpJson(`${api}/git/ref/heads/${encodeURIComponent(branch)}`, { headers }) as {
+    object?: { sha?: string };
+  };
+  const headSha = ref.object?.sha;
+  if (!headSha) throw new Error(`push_file: could not resolve branch head for '${branch}'`);
+  const blob = await httpJson(`${api}/git/blobs`, {
+    method: "POST", headers, body: JSON.stringify({ content: args.contentBase64, encoding: "base64" }),
+  }) as { sha?: string };
+  if (!blob.sha) throw new Error("push_file: blob creation returned no sha");
+  const headCommit = await httpJson(`${api}/git/commits/${headSha}`, { headers }) as {
+    tree?: { sha?: string };
+  };
+  const baseTree = headCommit.tree?.sha;
+  if (!baseTree) throw new Error("push_file: head commit tree not found");
+  const tree = await httpJson(`${api}/git/trees`, {
+    method: "POST", headers,
+    body: JSON.stringify({ base_tree: baseTree, tree: [{ path, mode: "100644", type: "blob", sha: blob.sha }] }),
+  }) as { sha?: string };
+  if (!tree.sha) throw new Error("push_file: tree creation returned no sha");
+  const commit = await httpJson(`${api}/git/commits`, {
+    method: "POST", headers,
+    body: JSON.stringify({ message, tree: tree.sha, parents: [headSha] }),
+  }) as { sha?: string };
+  if (!commit.sha) throw new Error("push_file: commit creation returned no sha");
+  await httpJson(`${api}/git/refs/heads/${encodeURIComponent(branch)}`, {
+    method: "PATCH", headers, body: JSON.stringify({ sha: commit.sha }),
+  });
+  return { content: { path, sha: blob.sha }, commit: { sha: commit.sha }, via: "git-tree" };
 }
 
 /** Why a push needs human approval (empty = autonomous agent-branch write is allowed). */
@@ -482,7 +528,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
   // ── GitHub: Push File & Merge PR ──
   server.tool(
     "github.push_file",
-    "Create or update a file in an authorized GitHub repository via Contents API (main branch direct-push blocked). Content larger than TOWER_PUSH_FILE_OVERSIZE_BYTES (default 256KB) requires admin HITL approval bound to the exact content hash; content above the GitHub Contents API ceiling (default 1MB) is refused honestly.",
+    "Create or update a file in an authorized GitHub repository (main branch direct-push blocked). Content larger than TOWER_PUSH_FILE_OVERSIZE_BYTES (default 256KB) requires admin HITL approval bound to the exact content hash — approval is the only size gate: approved content of any size publishes (Contents API up to 1MB, Git blob/tree flow above it).",
     {
       owner: z.string(),
       repo: z.string(),
@@ -538,9 +584,8 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         // বদলানো content-এ replay ব্যর্থ হবে। base64-ঘোষিত ডেটায় scan প্রযোজ্য নয়
         // (explicit flag-এ কaller-এর দায়িত্ব; বাইনারি blob-এ pattern মিলবে না)।
         if (encoding !== "base64") reasons.push(...secretContentReasons(content));
-        // বাংলা (২০২৬-১২-৩০): oversize — 256KB cross করলে admin approval (refusal নয়;
-        // dispatch cap-এর পুরনো hard-refuse-এর বদলে content-hash-bound HITL),
-        // Contents API ceiling cross করলে helper আগেই honest refusal ছোঁড়ে।
+        // বাংলা (২০২৬-১২-৩০): oversize — 256KB cross করলে admin approval একটাই
+        // gate; >1MB হলে approved content blob/tree flow দিয়ে যায় (refusal কখনো নয়)।
         const oversizeReason = pushFileOversizeReason(content, encoding);
         if (oversizeReason) reasons.push(oversizeReason);
         if (reasons.length) {
@@ -569,26 +614,30 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
 
         const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
         if (!token) throw new Error("GITHUB_TOKEN / GH_TOKEN not configured");
-        const body: Record<string, unknown> = {
-          message,
-          // বাংলা মন্তব্য (#2911): utf8 (ডিফল্ট) হলে আমরাই এনকোড করি; 'base64' ঘোষিত হলে
-          // কনটেন্ট ইতিমধ্যে base64 — শুধু হোয়াইটস্পেস ছাঁটা (Contents API এক-লাইন চায়)।
-          content:
-            encoding === "base64"
-              ? content.replace(/\s/g, "")
-              : Buffer.from(content, "utf8").toString("base64"),
-        };
-        if (branch) body.branch = branch;
-        if (sha) body.sha = sha;
-        const data = await httpJson(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`, {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/vnd.github+json",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
-        });
+        // বাংলা মন্তব্য (#2911): utf8 (ডিফল্ট) হলে আমরাই এনকোড করি; 'base64' ঘোষিত হলে
+        // কনটেন্ট ইতিমধ্যে base64 — শুধু হোয়াইটস্পেস ছাঁটা।
+        const contentBase64 =
+          encoding === "base64"
+            ? content.replace(/\s/g, "")
+            : Buffer.from(content, "utf8").toString("base64");
+        let data: unknown;
+        if (pushFileDecodedBytes(content, encoding) > CONTENTS_API_MAX_BYTES) {
+          // >1MB: Contents API নেবে না — blob/tree/commit flow (approval-ই যথেষ্ট)।
+          data = await pushViaGitTree({ owner, repo, path, branch, contentBase64, message, token });
+        } else {
+          const body: Record<string, unknown> = { message, content: contentBase64 };
+          if (branch) body.branch = branch;
+          if (sha) body.sha = sha;
+          data = await httpJson(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`, {
+            method: "PUT",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/vnd.github+json",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+          });
+        }
         // বাংলা (stale-base drift ২০২৬-১২-৩০): branch-এ push-এর পর main-এর সাথে
         // compare — main এগিয়ে থাকলে agent সঙ্গে সঙ্গে জানুক (block নয়, তথ্য)।
         // best-effort: compare ব্যর্থ হলে push-এর সাফল্য অক্ষত থাকে, drift বাদ যায়।
