@@ -45,9 +45,8 @@ async function main() {
   const deniedTools = await tap.resolveDynamicDeniedTools(
     "agent", "client-1", undefined,
     ["system_health", "action_render_deploy"],
-    (toolName) => toolName !== "action_render_deploy",
   );
-  assert.deepEqual([...deniedTools], ["action_render_deploy"], "DB unavailable -> static denied set (fail-closed catalog)");
+  assert.deepEqual([...deniedTools], ["system_health", "action_render_deploy"], "DB unavailable -> single rule denies all (fail-closed catalog)");
 
   // ── Test 4: setToolAccessGrant guard (no Supabase → fail) ──────────────────
   const setResult = await db.setToolAccessGrant("role", "agent", "github_read_file", "allow", "tester");
@@ -67,10 +66,13 @@ async function main() {
 
   // ── Test 8: layered decision module (decideToolAccess) fail-closed ──────────
   const policy = await import("./src/dynamic/tool-access-policy.js");
-  const d1 = await policy.decideToolAccess({ role: "agent", clientId: "c1", toolName: "system_health", staticAllows: true });
-  assert.equal(d1, "allow", "dynamic unavailable → static allow passes");
-  const d2 = await policy.decideToolAccess({ role: "viewer", clientId: "c1", toolName: "action_deploy", staticAllows: false });
-  assert.equal(d2, "deny", "static deny passes regardless of dynamic");
+  policy.invalidateToolAccessCache();
+  const d1 = await policy.decideToolAccess({ role: "agent", clientId: "c1", toolName: "system_health" });
+  assert.equal(d1, "deny", "DB unavailable + no grant row → deny (single rule, fail-closed)");
+  const dAdmin = await policy.decideToolAccess({ role: "admin", clientId: "c1", toolName: "system_health" });
+  assert.equal(dAdmin, "allow", "admin role tool set = all tools");
+  const d2 = await policy.decideToolAccess({ role: "viewer", clientId: "c1", toolName: "action_deploy" });
+  assert.equal(d2, "deny", "viewer without grant row → deny");
 
   // বাংলা মন্তব্য: dashboard-এর out-of-process write TTL পেরোলে restart ছাড়াই কার্যকর।
   const caps = await import("./src/dynamic/tool-capabilities.js");
@@ -106,8 +108,9 @@ async function main() {
     // static deny override করে — তবে শুধু rank>=1 (agent+) হলে। আগের
     // "hard denial cannot be bypassed" চুক্তি owner-নির্দেশে বদলানো হয়েছে:
     // admin DB grant-ই এখন role-wise access-এর চূড়ান্ত নিয়ন্ত্রণ (viewer ছাড়া)।
-    assert.equal(await policy.decideToolAccess({ role: "agent", clientId: "client-1", toolName: "probe", profile: "other-profile", staticAllows: false }), "allow", "explicit DB allow overrides static deny for agent+");
-    assert.equal(await policy.decideToolAccess({ role: "viewer", clientId: "client-1", toolName: "probe", profile: "other-profile", staticAllows: false }), "deny", "viewer (rank 0) can never override via DB grant");
+    policy.invalidateToolAccessCache();
+    assert.equal(await policy.decideToolAccess({ role: "agent", clientId: "client-1", toolName: "probe", profile: "other-profile" }), "allow", "explicit DB grant is the single rule (agent)");
+    assert.equal(await policy.decideToolAccess({ role: "viewer", clientId: "client-1", toolName: "probe", profile: "other-profile" }), "allow", "explicit DB grant is the single rule (any role the admin granted)");
     caps.primeCapabilityCache();
     assert.equal((await caps.getToolCapability("dashboard_probe")).access, "restricted");
     assert.equal(reads, 1, "startup seed must not suppress DB read");
@@ -169,19 +172,20 @@ async function main() {
     assert.equal(tap.explicitGrantEffect(grants, { role: "agent", toolName: "unlisted_tool" }), null);
     assert.equal(tap.explicitGrantEffect([], { role: "agent", toolName: "github_merge_pr" }), null);
 
-    // rank floor: only agent+ can DB-override a static deny
-    assert.equal(tap.canDbAllowOverrideStaticDeny("agent"), true);
-    assert.equal(tap.canDbAllowOverrideStaticDeny("admin"), true);
-    assert.equal(tap.canDbAllowOverrideStaticDeny("viewer"), false);
-    assert.equal(tap.canDbAllowOverrideStaticDeny("restricted_viewer"), false);
-    assert.equal(tap.canDbAllowOverrideStaticDeny(undefined), false);
+    // single rule (2026-12-30): adminish roles allow-all; name normalization canonical
+    assert.equal(tap.isAdminishRole("admin"), true);
+    assert.equal(tap.isAdminishRole("supremeadmin"), true);
+    assert.equal(tap.isAdminishRole("agent"), false);
+    assert.equal(tap.isAdminishRole("viewer"), false);
+    assert.equal(tap.isAdminishRole(undefined), false);
+    assert.equal(tap.normalizeToolName("github.create_pr"), "github_create_pr");
 
-    // without SSOT (this test env) decideToolAccess cannot override — static stands
+    // no grant row for this tool → deny under the single rule (fail-closed)
     const noDbStaticDeny = await tap.decideToolAccess({
-      role: "agent", clientId: "client-a", toolName: "github_merge_pr", staticAllows: false,
+      role: "agent", clientId: "client-a", toolName: "github_merge_pr",
     });
-    assert.equal(noDbStaticDeny, "deny", "no DB → no override (fail-closed)");
-    console.log("✅ allow-override pure resolution + rank floor passed");
+    assert.equal(noDbStaticDeny, "deny", "no grant row → deny (fail-closed)");
+    console.log("✅ single-rule pure resolution passed");
   }
 
   console.log("✅ 8 existing policy checks + 15 dashboard permission/cache assertions passed");

@@ -16,10 +16,11 @@
  *   2. GOVERNANCE PRESENCE: এন্ট্রিতে দুই রেজিস্ট্রেশন সারফেসই (server.tool
  *      override + registerTool override) governedHandler/toolAccessErrorAsync
  *      দিয়ে মোড়া থাকতে হবে — "one choke point, no competing wrappers"।
- *   3. DENY MATRIX (execution-plane unit pin, #2391 V-1): classifyToolCapability
- *      + canAccessCapability দিয়ে প্রমাণ — #1843-র পাঁচ over-exposure টুল ও
- *      secret-family (render_get_env_vars সহ) public_viewer-কে DENY করে, আর
- *      self-serve সেট এখনো reachable।
+ *   3. DENY MATRIX (execution-plane unit pin, #2391 V-1): single-rule
+ *      toolAccessError দিয়ে প্রমাণ — #1843-র পাঁচ over-exposure টুল ও
+ *      secret-family (render_get_env_vars সহ) public_viewer-কে DENY করে;
+ *      self-serve সেট anonymous-এ নয়, admin role-এ reachable (2026-12-30
+ *      single-rule consolidation: নাম/credential ছাড়া কোনো access নেই)।
  *
  * Import নিরাপত্তা: src/index.ts module-load-এই main() বুট করে, তাই এই টেস্ট
  * এন্ট্রিকে import করে না — static source assertions + pure policy imports।
@@ -30,7 +31,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { canAccessCapability, classifyToolCapability } from "./src/policy/mcp-access.js";
+import { classifyToolCapability, toolAccessError } from "./src/policy/mcp-access.js";
+import { RequestContextStore } from "./src/policy/auth.context.js";
+import { invalidateToolAccessCache } from "./src/dynamic/tool-access-policy.js";
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 const ENTRY = readFileSync(path.join(PKG_ROOT, "src", "index.ts"), "utf8");
@@ -85,13 +88,19 @@ assert.equal(
 );
 
 // ── 3) DENY MATRIX — #1843 five + secret family denied to public_viewer ──
-const publicContext = {
-  mode: "public_viewer" as const,
-  role: "viewer" as const,
-  authenticated: false,
-  tenantBound: false,
-  scopes: [],
-};
+// বাংলা (single-rule 2026-12-30): anonymous public surface নেই — নাম match
+// না করলে entry-তেই 401; execution gate-ও grant ছাড়া deny।
+invalidateToolAccessCache();
+const inPublicCtx = (tool: string) =>
+  RequestContextStore.run(
+    { role: "viewer", accessMode: "public_viewer", authenticated: false, tenantBound: false, scopes: [] },
+    () => toolAccessError(tool),
+  );
+const inAdminCtx = (tool: string) =>
+  RequestContextStore.run(
+    { role: "admin", accessMode: "admin", authenticated: true, tenantBound: false, scopes: ["*"] },
+    () => toolAccessError(tool),
+  );
 
 // The five tools witnessed executing anonymously live (#1843, re-verified by
 // #2391 V-1) plus the render secret family (#2391's REGRESSED positive control).
@@ -106,17 +115,16 @@ const MUST_DENY = [
 ];
 for (const tool of MUST_DENY) {
   const capability = classifyToolCapability(tool);
-  assert.equal(
-    canAccessCapability(publicContext, capability),
-    false,
+  assert.ok(
+    inPublicCtx(tool) !== null,
     `deny matrix violated: '${tool}' must be denied to anonymous public_viewer ` +
       `(classified ${capability.access}/${capability.dataClassification}) — this is the ` +
       "#1843/#2391 zero-credential execution class",
   );
 }
 
-// Positive control: the documented self-serve set stays reachable (#1843 ADMIN
-// RECIPE step 2 — the deny matrix must not over-close the public front door).
+// Self-serve set: reachable by an authorized role (admin), never anonymously
+// (single rule — no name/credential, no Tower access).
 const MUST_ALLOW = [
   "status",
   "system_health",
@@ -130,14 +138,8 @@ const MUST_ALLOW = [
   "agent_status",
 ];
 for (const tool of MUST_ALLOW) {
-  const capability = classifyToolCapability(tool);
-  assert.equal(
-    canAccessCapability(publicContext, capability),
-    true,
-    `self-serve matrix violated: '${tool}' must stay reachable anonymously ` +
-      `(classified ${capability.access}/${capability.dataClassification}) — the ADMIN ` +
-      "RECIPE expects this set reachable after every redeploy",
-  );
+  assert.equal(inAdminCtx(tool), null, `self-serve tool '${tool}' must stay reachable for admin role`);
+  assert.ok(inPublicCtx(tool) !== null, `self-serve tool '${tool}' must NOT be reachable anonymously (single rule)`);
 }
 
 console.log("entry governance tests passed (single-entry + dual-surface choke point + #2391 deny matrix)");

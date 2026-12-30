@@ -203,6 +203,23 @@ await RequestContextStore.run(guest, async () => {
   const client = new Client({ name: "tower-catalog-client", version: "0.0.0" });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
+  // বাংলা (single-rule 2026-12-30): catalog visibility = DB role tool set —
+  // seed the agent grant for supabase_health via fetch mock + cache refresh.
+  process.env.CONTROL_PLANE_SUPABASE_URL = "https://control.example.test";
+  process.env.CONTROL_PLANE_SUPABASE_KEY = "test-key";
+  globalThis.fetch = (async (input: unknown) => {
+    if (String(input).includes("tool_access_policy")) {
+      return Response.json([
+        { scope_type: "role", scope_value: "agent", tool_name: "supabase_health", effect: "allow", priority: 100 },
+      ]);
+    }
+    return Response.json([{ count: 1 }]);
+  }) as typeof fetch;
+  const { invalidateControlPlaneHealth } = await import("./src/dynamic/control-plane-db.js");
+  const { refreshToolAccessCache } = await import("./src/dynamic/tool-access-policy.js");
+  invalidateControlPlaneHealth();
+  await refreshToolAccessCache(true);
+
   await RequestContextStore.run(
     { role: "agent", authenticated: true, scopes: defaultClientScopes("agent") },
     async () => {

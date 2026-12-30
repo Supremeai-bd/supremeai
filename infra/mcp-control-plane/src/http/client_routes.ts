@@ -10,7 +10,7 @@ import { recordSlotAudit } from "../policy/slot-audit.js";
 import { withTimestamp } from "../lib/timestamps.js";
 import { approveClient, reinstateClient, changeClientName, changeClientProfile, changeClientProvider, changeClientRole, clientCredentialId, defaultClientScopes, getClient, listClients, registerClient, revokeClient, rotateClient, SLOT_ID_PREFIX } from "../policy/client-registry.js";
 import { provisionSlot } from "../policy/slot-verification.js";
-import { clientIpFor } from "../policy/auto-register.js";
+import { clientIpFor } from "../lib/client_identity.js";
 import { isValidToolProfile } from "../policy/tool-visibility.js";
 import { listTenants } from "../tenancy/tenant.registry.js";
 import { type RouteContext, readUtf8Body, readJsonObjectBody, requireTrimmedName } from "./common.js";

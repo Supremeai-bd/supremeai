@@ -31,12 +31,12 @@ import { registerTowerCatalogTools, towerToolCatalog } from "./tools/tower.catal
 import { RequestContextStore, type UserRole } from "./policy/auth.context.js";
 import { getServiceDescriptors } from "./service-circles.js";
 import { nowTimestamp, timestampDetails, withTimestamp } from "./lib/timestamps.js";
-import { approveClient, changeClientProfile, changeClientProvider, changeClientRole, countClientsByTenant, defaultClientScopes, getClient, initClientRegistry, listClients, registerClient, resolveClient, revokeClient, rotateClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
+import { approveClient, changeClientProfile, changeClientProvider, changeClientRole, countClientsByTenant, defaultClientScopes, getClient, initClientRegistry, listClients, registerClient, resolveClient, revokeClient, rotateClient, roleAllows, type ExternalClient } from "./policy/client-registry.js";
 import { extractClientInfoName, recordPresence, listWorkforce, registerIoredis } from "./registry/mcp_presence.js";
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
 import { stepUpBootReport } from "./policy/step_up.js";
 import { logRegistrySource, simpleAuthBootReport } from "./lib/simple_name_auth.js";
-import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
+import { clientIpFor, isValidClientName } from "./lib/client_identity.js";
 import { executeGeminiFunctionCall, geminiAdapterInfo, listGeminiTools } from "./adapters/gemini/gemini.adapter.js";
 import { accessModeFor, publicAccessManifest, isPublicSafeResource, toolAccessErrorAsync } from "./policy/mcp-access.js";
 import {

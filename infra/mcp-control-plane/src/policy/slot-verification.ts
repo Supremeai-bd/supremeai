@@ -21,7 +21,7 @@ import {
 } from "./client-registry.js";
 import type { UserRole } from "./auth.context.js";
 import { roleRank } from "./auth.context.js";
-import { autoRegisterGuestClient, isValidClientName, namedClientFromUrl } from "./auto-register.js";
+import { isValidClientName, namedClientFromUrl } from "../lib/client_identity.js";
 import { decideNameOnlyAuth, isSimpleNameAuthEnabled } from "../lib/simple_name_auth.js";
 import { loginRoleSatisfiesRow, verifyUserLoginCredential } from "./user_login_auth.js";
 import { recordSlotAudit } from "./slot-audit.js";
@@ -339,7 +339,10 @@ async function resolveAnonymousSession(
         tenantId: verdict.slot.tenantId,
       };
     }
-    return viewerFallback(req, base.tenantId, protocol, verdict.reason ?? "slot-credential-mismatch", clientIp, slotId);
+    return {
+      ...viewerFallback(req, base.tenantId, protocol, verdict.reason ?? "slot-credential-mismatch", clientIp, slotId),
+      authDenial: { code: "credential_required" },
+    };
   }
 
   // No / invalid credential: simple name-only auth (owner directive
@@ -417,14 +420,14 @@ async function resolveAnonymousSession(
         tenantId: decision.client.tenantId,
       });
       return {
-        ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId, { createRow: false }),
+        ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId),
         authDenial: { code: "credential_required", role: decision.role },
       };
     }
     if (decision.kind === "ambiguous") {
       // দুটো আলাদা আসল রেকর্ড একই নামে — কোনটা হবে অনুমান নয়, 401।
       return {
-        ...viewerFallback(req, base.tenantId, protocol, "slot-unknown", clientIp, undefined, { createRow: false }),
+        ...viewerFallback(req, base.tenantId, protocol, "slot-unknown", clientIp, undefined),
         authDenial: { code: "ambiguous_name" },
       };
     }
@@ -439,19 +442,24 @@ async function resolveAnonymousSession(
         tenantId: decision.client.tenantId,
       });
       return {
-        ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId, { createRow: false }),
+        ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId),
         authDenial: { code: "inactive_name", status: decision.status, role: decision.client.role },
       };
     }
     // Unknown name — reject (owner decision) instead of downgrading silently.
     return {
-      ...viewerFallback(req, base.tenantId, protocol, "slot-unknown", clientIp, slotId, { createRow: false }),
+      ...viewerFallback(req, base.tenantId, protocol, "slot-unknown", clientIp, slotId),
       authDenial: { code: "unknown_name" },
     };
   }
 
   const reason: SlotDenialReason = !credential ? "slot-credential-missing" : slot ? "slot-credential-mismatch" : "slot-unknown";
-  return viewerFallback(req, base.tenantId, protocol, reason, clientIp, slotId);
+  // বাংলা (single-rule 2026-12-30): নাম উপস্থাপিত হলে মিল/credential না মিললে
+  // viewer session নয় — transport-এই 401 (authDenial)।
+  return {
+    ...viewerFallback(req, base.tenantId, protocol, reason, clientIp, slotId),
+    authDenial: { code: "credential_required" },
+  };
 }
 
 /**
@@ -515,7 +523,7 @@ export async function resolveSlotSession(
   // যেকোনো agent Tower চেক করতে পারত। এখন নাম-মাত্রও নেই মানে transport-তেই 401;
   // audit log-এ denied connect নথিভুক্ত থাকে, registry row তৈরি হয় না।
   return {
-    ...viewerFallback(req, base.tenantId, protocol, "anonymous", clientIp, undefined, { createRow: false }),
+    ...viewerFallback(req, base.tenantId, protocol, "anonymous", clientIp, undefined),
     authDenial: { code: "no_client_name" },
   };
 }
@@ -599,12 +607,10 @@ function viewerFallback(
   reason: SlotDenialReason | "anonymous",
   clientIp: string,
   slotId?: string,
-  opts?: { createRow?: boolean },
 ): SlotSession {
-  // বাংলা (owner rule 2026-12-27): নাম-সহ deny পথে observability row বানানো হয় না —
-  // DB-তে মিল না থাকা নামে phantom client তৈরি হলে registry দূষিত হয় (আগে ২২৮ row-এর
-  // বেশিরভাগই এমন auto-created guest)। Audit log-ই যথেষ্ট প্রমাণ।
-  const guest = opts?.createRow === false ? undefined : autoRegisterGuestClient(req, protocol, tenantId);
+  // বাংলা (single-rule consolidation 2026-12-30): guest/auto-register সম্পূর্ণ
+  // মুছে দেওয়া হলো — DB-তে মিল নেই মানে কোনো client row-ই তৈরি হয় না।
+  // Audit log-ই প্রমাণ; caller authDenial যোগ করে transport-এ 401 দেয়।
   recordSlotAudit({ slotId, operation: "connect", outcome: "denied", reason, clientIp, tenantId });
 
   // Zero-Trust Database Slot Check:
@@ -643,7 +649,7 @@ function viewerFallback(
   }
 
   return {
-    client: guest,
+    client: undefined,
     role: resolvedRole,
     authenticated: isAuthenticated,
     scopes: defaultClientScopes(resolvedRole),

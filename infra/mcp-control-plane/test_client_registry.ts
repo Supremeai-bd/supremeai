@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { approveClient, defaultClientScopes, getClient, getOrCreateGuestClient, listClients, registerClient, resolveClient, revokeClient, rotateClient } from "./src/policy/client-registry.js";
+import { approveClient, defaultClientScopes, getClient, listClients, registerClient, resolveClient, revokeClient, rotateClient } from "./src/policy/client-registry.js";
 
 const created = registerClient("Customer AI", "viewer", defaultClientScopes("viewer"), undefined, "customer-ai", "streamable-http");
 assert.equal(created.client.provider, "customer-ai");
@@ -16,40 +16,6 @@ assert.equal(resolveClient(created.token), undefined);
 assert.equal(resolveClient(rotated!.token)?.id, created.client.id);
 assert.equal(revokeClient(created.client.id), true);
 assert.equal(resolveClient(rotated!.token), undefined);
-
-// ── #2588: guest auto-registration contract ─────────────────────────────
-// Zero-manual-registration for no-auth AI clients + live protocol refresh.
-const guestSse = getOrCreateGuestClient("guest_test_registry_1", "Test Guest (1.2.3.4)", "cursor", "sse");
-assert.equal(guestSse.status, "active");
-assert.equal(guestSse.role, "viewer"); // least-privilege default: anonymous guests are viewers, never admin (#2720)
-assert.equal(guestSse.protocol, "sse");
-
-// Reconnect over streamable-http → SAME record, protocol follows the latest transport.
-const guestHttp = getOrCreateGuestClient("guest_test_registry_1", "Test Guest (1.2.3.4)", "cursor", "streamable-http");
-assert.equal(guestHttp.id, guestSse.id);
-assert.equal(guestHttp.protocol, "streamable-http");
-
-// Name-based reuse path (#1787): different preferred id, same name → same record.
-const guestByName = getOrCreateGuestClient("guest_some_other_id", "Test Guest (1.2.3.4)", "cursor", "sse");
-assert.equal(guestByName.id, guestSse.id);
-assert.equal(guestByName.protocol, "sse");
-
-// A known provider label upgrades a previously-generic record on reuse.
-const relabeled = getOrCreateGuestClient("guest_test_registry_1", "Test Guest (1.2.3.4)", "grok-lab", "sse");
-assert.equal(relabeled.provider, "grok-lab");
-
-// Same display name in the same tenant reuses the record (#1787 name-dedupe
-// precedence over the #2030 auto-increment path) — guest names embed the IP,
-// so an identical name is the SAME logical client reconnecting.
-const guestA = getOrCreateGuestClient("guest_t2_a", "Second Guest", "generic", "stdio", "tenant_two");
-const guestB = getOrCreateGuestClient("guest_t2_b", "Second Guest", "generic", "stdio", "tenant_two");
-assert.equal(guestB.id, guestA.id);
-assert.equal(guestB.name, "Second Guest");
-
-// Guests are visible to tenant admins via listClients.
-assert.ok(listClients("*").some((c) => c.id === guestSse.id));
-assert.ok(listClients("tenant_two").some((c) => c.id === guestA.id));
-
 
 // ── #110: 6-tier RBAC ladder + named client identity ────────────────────
 // বাংলা মন্তব্য: ৬-স্তর রোল ল্যাডার, র‍্যাঙ্ক-ভিত্তিক roleAllows, এবং
@@ -97,19 +63,15 @@ const promoted = changeClientRole(up.client.id, "repo_viewer");
 assert.equal(promoted?.role, "repo_viewer");
 assert.ok(promoted?.scopes.includes("repos:all:read"));
 
-// 5. Named client record: stable id, role upgrades persist (database truth).
-//    Create first, THEN promote — a non-`guest_` id is never reset to the
-//    viewer default on reconnect (only `guest_`-prefixed ids are, #2720).
-const namedCreate = getOrCreateGuestClient("named_pko_main", "Named Client: pko_main (xAI Grok Web)", "xai", "streamable-http");
-assert.equal(namedCreate.id, "named_pko_main");
-changeClientRole("named_pko_main", "admin");
-const namedA = getOrCreateGuestClient("named_pko_main", "Named Client: pko_main (xAI Grok Web)", "xai", "streamable-http");
-assert.equal(namedA.id, "named_pko_main");
-assert.equal(namedA.role, "admin");
-changeClientRole("named_pko_main", "agent");
-const namedB = getOrCreateGuestClient("named_pko_main", "Named Client: pko_main (xAI Grok Web)", "xai", "sse");
-assert.equal(namedB.id, "named_pko_main");
-assert.equal(namedB.role, "agent"); // promotion survives reconnect — #110 contract
+// 5. Named client (single rule 2026-12-30): admin registers by name in the
+//    dashboard; the DB record's role is the truth and promotion persists —
+//    guests/auto-register are gone, so nothing rewrites it on reconnect.
+const namedReg = registerClient("pko_main", "viewer", defaultClientScopes("viewer"), undefined, "xai", "streamable-http");
+assert.equal(namedReg.client.name, "pko_main");
+approveClient(namedReg.client.id);
+assert.equal(changeClientRole(namedReg.client.id, "admin")?.role, "admin");
+assert.equal(changeClientRole(namedReg.client.id, "agent")?.role, "agent");
+assert.equal(getClient(namedReg.client.id)?.role, "agent"); // role persists in DB record
 
 // 6. Repo-isolation matrix (github.tools middleware).
 assert.equal(repoAccessFor("viewer"), "none");

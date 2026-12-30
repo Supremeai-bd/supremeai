@@ -17,7 +17,8 @@ const {
   revokeStepUp,
   verifyStepUpCode,
 } = await import("./src/policy/step_up.js");
-const { canAccessCapability, classifyToolCapability } = await import("./src/policy/mcp-access.js");
+const { classifyToolCapability, toolAccessError } = await import("./src/policy/mcp-access.js");
+const { RequestContextStore } = await import("./src/policy/auth.context.js");
 
 const SECRET = "JBSWY3DPEHPK3PXP";
 const T0 = 1_700_000_000_000; // স্থির ভিত্তি-সময়
@@ -92,7 +93,7 @@ const viewerCtx = { mode: "viewer", role: "viewer", authenticated: false, tenant
 check("admin + grant নেই + enforced → canAccessCapability পাস করলেও step-up লাগবে (hasActiveStepUp false)", hasActiveStepUp("cl_admin") === false);
 verifyStepUpCode("cl_admin", codeAt(T0), T0);
 check("admin + grant আছে → hasActiveStepUp true", hasActiveStepUp("cl_admin", T0 + 500) === true);
-check("viewer কখনো step-up-এর বিষয় নয় (canAccessCapability আগেই ব্লক)", canAccessCapability(viewerCtx, cap) === false);
+check("viewer কখনো step-up-এর বিষয় নয় (single rule আগেই ব্লক: grant নেই)", RequestContextStore.run({ role: "viewer", accessMode: "viewer", authenticated: true, clientId: "cl_guest", scopes: [] }, () => toolAccessError("tenant_create")) !== null);
 
 // ১২. TTL মেয়াদ + revocation admin-গেটে প্রযোজ্য (hasActiveStepUp-চুক্তির পুনঃপ্রমাণ)
 revokeStepUp("cl_admin");

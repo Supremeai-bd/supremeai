@@ -3,7 +3,6 @@ import { dirname } from "node:path";
 import { RedisQuotaExhaustedError, responseIndicatesQuotaExhaustion, runWithAccountChain, type RedisAccountConfig, buildAccountChain } from "../lib/redis_chain.js";
 import { getSupabaseConfig, supabaseHeaders } from "../adapters/supabase/index.js";
 import { canonicalRole } from "./roles.js";
-import { primeRoleScopes } from "./role-scopes-state.js";
 import { randomBytes } from "node:crypto";
 
 export interface PersistedClientRecord {
@@ -449,31 +448,9 @@ export class SupabaseClientRegistryStore extends NetworkRegistrySnapshot impleme
       this.persistedIds = new Set(records.map((record) => record.id));
       this.lastStableJson = stableJson(this.snapshot);
       this.hydrationVerified = true;
-      // বাংলা (2026-12-27): role_scopes priming — fail-soft। টেবিল অনুপস্থিত/অপঠনীয়
-      // হলে effectiveClientScopes কোডের defaultClientScopes-এ পড়ে (আগের আচরণ);
-      // টেবিলে role-এর scopes থাকলে সেগুলোই জেতে (DB-first)।
-      try {
-        const scopesRes = await fetch(`${url}/rest/v1/role_scopes?select=role,scopes`, {
-          headers: supabaseHeaders(apiKey),
-          signal: AbortSignal.timeout(REGISTRY_CADENCE.timeout),
-        });
-        if (scopesRes.ok) {
-          const rows = (await scopesRes.json()) as Array<{ role?: unknown; scopes?: unknown }>;
-          if (Array.isArray(rows)) {
-            const map: Record<string, string[]> = {};
-            for (const row of rows) {
-              if (typeof row?.role === "string" && Array.isArray(row.scopes)) {
-                map[row.role] = row.scopes.filter((v): v is string => typeof v === "string");
-              }
-            }
-            primeRoleScopes(map);
-          }
-        } else {
-          console.error(`[client-registry] role_scopes fetch HTTP ${scopesRes.status} — code defaults apply`);
-        }
-      } catch {
-        console.error("[client-registry] role_scopes prime failed — code defaults apply");
-      }
+      // বাংলা (single-rule consolidation 2026-12-30): role_scopes DB prime layer
+      // সম্পূর্ণ মুছে দেওয়া হলো — DB role_scopes টেবিল আর পড়া হয় না;
+      // session scopes = client row অথবা code defaultClientScopes।
       return this.load();
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);

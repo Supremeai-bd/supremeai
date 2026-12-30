@@ -33,10 +33,10 @@ import { RequestContextStore, type UserRole } from "./policy/auth.context.js";
 import { hasActiveStepUp, isStepUpEnforced } from "./policy/step_up.js";
 import { recordSlotAudit } from "./policy/slot-audit.js";
 import { deriveWatchdog, recordWatchdogAlarm } from "./health/watchdog.js";
-import { defaultClientScopes, effectiveClientScopes, getClient, initClientRegistry, resolveClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
+import { defaultClientScopes, effectiveClientScopes, getClient, initClientRegistry, resolveClient, roleAllows, type ExternalClient } from "./policy/client-registry.js";
 import { extractClientInfoName, recordPresence, registerIoredis } from "./registry/mcp_presence.js";
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
-import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
+import { clientIpFor, isValidClientName } from "./lib/client_identity.js";
 import { accessModeFor, publicAccessManifest, isPublicSafeResource, toolAccessErrorAsync } from "./policy/mcp-access.js";
 import { assertSlotAuthorization, resolveSlotSession } from "./policy/slot-verification.js";
 import { attachDiscoveryFilter } from "./policy/tool-visibility.js";
@@ -385,8 +385,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         return;
       }
 
-      // #1767 + #2588: Dynamic Auto-Registration for No-Auth AI clients —
-      // VENDOR-AGNOSTIC and shared with /mcp (see policy/auto-register.ts).
+      // Single rule (2026-12-30): no auto-registration — name must match a DB
+      // client row; shared resolver with /mcp (lib/client_identity.ts).
       // #48 Verified Slot Architecture: the URL alone is NEVER authentication.
       // A presented `?client=`/`/agents/<slot>/` identity adopts its stored
       // role ONLY when the request also presents a credential that verifies
@@ -698,11 +698,10 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
           }
         }
 
-        // Zero-manual-registration hook (#2588): a tokenless client — Gemini
-        // Spark, xAI Grok, ANY AI — is auto-registered in the database on its
-        // very first handshake, with protocol, client id, IP and timestamps.
-        // `/mcp/<name>` → the SAME `?client=` resolver (one rule, never two
-        // drifting paths). Must run AFTER /agents/ normalization owns `req.url`.
+        // Single rule (2026-12-30): `/mcp/<name>` → the SAME `?client=` resolver;
+        // the name must match an ACTIVE DB client row (no auto-registration —
+        // unmatched names get 401 in resolveSlotSession).
+        // Must run AFTER /agents/ normalization owns `req.url`.
         if (namedMcpIdentity && !hasPresentedCredential(req)) req.url = withClientParam(req.url, namedMcpIdentity);
         const session = await resolveSlotSession(req, { client, role, tenantId, protocol: "streamable-http" });
         if (session.authDenial && writeNameAuthDenial(res, pathname, session.authDenial)) return;
