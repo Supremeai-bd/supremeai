@@ -1264,6 +1264,10 @@ jobs:
             echo "core_workflow_dispatch.py not on main yet (bootstrap PR) — skipping dispatch"
             exit 0
           fi
+          if [ -z "${PUBLIC_DISPATCH_TOKEN:-}" ]; then
+            echo "PUBLIC_DISPATCH_TOKEN not set — skipping optional Phase 1 public-runner dispatch"
+            exit 0
+          fi
           python3 ops/ci/core_workflow_dispatch.py --dispatch \
             --pr-number "${{ github.event.pull_request.number }}" \
             --sha "${{ github.event.pull_request.head.sha }}" \
