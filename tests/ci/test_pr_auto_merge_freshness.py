@@ -56,7 +56,9 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     assert "branch-freshness" not in jobs
     rank_gate = jobs["rank-gate"]
     # বাংলা মন্তব্য: freshness এখন rank-gate-এর ভেতরেই (একই trusted main VM-এ) চলে।
-    assert set(rank_gate["needs"]) == {"fast-preflight", "priority-retry"}
+    # বাংলা (2026-12-30): rank-gate এখন owner-precheck-এর পরপরই চলে — autofix
+    # fast lane-এর আগে derived push করতে পারে (owner directive: double-run waste শূন্য)।
+    assert set(rank_gate["needs"]) == {"owner-precheck"}
     assert "always()" not in rank_gate["if"]
     for heavy_job in ("checks", "tests", "codeql", "edge-gateway", "trivy", "osv-pr"):
         assert "rank-gate" in jobs[heavy_job]["needs"], heavy_job
@@ -70,6 +72,25 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
             results = {name: "success" for name in dependencies}
             results[dependency] = result
             assert not all(results.get(name) == "success" for name in dependencies)
+
+
+def test_owner_hold_precheck_gates_whole_workflow_and_autofix_precedes_fast_lane():
+    # বাংলা (owner directive 2026-12-30): hold হলে Fast Preflight সহ কোনো lane
+    # নয় — owner-precheck-ই একমাত্র চলমান job (annotation-এ কারণসহ); autofix
+    # fast lane-এর আগে চলে, যাতে pushed=true হলে প্রথম run-এর বাকি খরচ শূন্য হয়।
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    precheck = jobs["owner-precheck"]
+    assert precheck["outputs"]["held"] == "${{ steps.owner-precheck.outputs.held }}"
+    step = next(s for s in precheck["steps"] if s.get("id") == "owner-precheck")
+    assert "owner_approval.py precheck" in step["run"]
+    for job_id in ("fast-preflight", "rank-gate"):
+        assert "needs.owner-precheck.outputs.held != 'true'" in jobs[job_id]["if"], job_id
+    assert set(jobs["autofix-preflight"]["needs"]) == {"owner-precheck", "rank-gate"}
+    assert "autofix-preflight" in jobs["fast-preflight"]["needs"]
+    assert "owner-precheck" in jobs["fast-preflight"]["needs"]
+    assert "needs.autofix-preflight.outputs.pushed != 'true'" in jobs["fast-preflight"]["if"]
+    assert "needs.owner-precheck.outputs.held == 'true'" in jobs["promote-next-rank-1"]["if"]
+    assert "owner-precheck" in jobs["warning-summary"]["needs"]
 
 
 def test_auto_merge_runs_trusted_owner_budget_precheck_and_rechecks_on_review():

@@ -5,6 +5,8 @@
 # pr-queue-events.yml (dispatcher triage) → unified-pipeline PR-mode dispatch (৩১ job,
 # অধিকাংশই skip) → pr-queue-controller.yml (review/workflow_run wake) → আবার queue advance।
 # এখন একটিই workflow per PR push; stale-base sync হলে নতুন head-এ একটি follow-up run:
+#   ⓪ owner-precheck — admin approval লাগলে এই একটাই job চলে, বাকি সব skip
+#      (2026-12-30 owner directive: hold হলে Fast Preflight সহ কোনো lane নয়)
 #   ① checks    — Tier 1: fatal syntax + governance guards + fast suite + readiness
 #   ② tests     — Tier 2: full battery (2 shard) + import-time ratchet + contract fuzz
 #      codeql   — (parallel) fail-closed security scan, changed-language scoped
@@ -38,15 +40,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ── ⓪ Owner-Hold Precheck (owner directive 2026-12-30): admin/owner approval
+  #      লাগলে workflow কার্যত এখানেই থেমে যাবে — এই একটাই job চলবে, Fast
+  #      Preflight সহ বাকি সব job skip হবে এবং এই job-এই কারণটা annotation
+  #      হিসেবে দেখাবে। GitHub-এ trigger হওয়া run পুরোপুরি অদৃশ্য করা যায় না,
+  #      তাই cheapest single-job gate (API-only, ~১০-২০সে) + downstream needs-gate।
+  #      rank-gate-এর ভেতরের একই precheck step অপরিবর্তিত (auto-merge-এর
+  #      held-output চুক্তির জন্য) — held না হলে সেটা দ্বিতীয়বার সস্তায় নিশ্চিত করে।
+  owner-precheck:
+    name: "PR Owner-Hold Precheck (admin approval gate)"
+    if: >-
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
+      github.event.action != 'closed' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      held: ${{ steps.owner-precheck.outputs.held }}
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      # বাংলা: trusted main-এর code-ই সিদ্ধান্ত নেবে; PR code/token execution নয়।
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check admin and code-budget holds from trusted base
+        id: owner-precheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 ops/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+      - name: Announce admin-approval hold (everything else in this run is skipped)
+        if: steps.owner-precheck.outputs.held == 'true'
+        run: |
+          echo "::notice title=HELD — admin approval required::PR #$PR_NUMBER trusted owner/admin approval er jonno hold e ache — tai ei run e Fast Preflight shoho baki shob job skip kora holo (workflow effectively stopped). Current head e Approve korlei porer run e full CI (Fast Preflight + Tier 1/2 + CodeQL/Trivy/OSV) cholbe."
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
   #    ব্যয়বহুল job-গুলোর আগে। পদক্ষেপগুলো checks job-এর হুবহু অংশ (equivalence অক্ষত;
   #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
   fast-preflight:
     name: "PR Fast Preflight (blocking quick gate)"
-    # বাংলা (priority-retry reorder, ২০২৬-১২-২১): ক্রমের শুরু — rank-gate-এর ওপর
-    # নির্ভর নয়। প্রবাহ: fast-preflight → priority-retry (failed job recheck) →
-    # rank-gate (pass হলেই rank list) → ভারী lane।
+    needs: [owner-precheck, autofix-preflight]
+    # বাংলা (owner directive 2026-12-30): প্রবাহ এখন owner-precheck → rank-gate →
+    # autofix-preflight → fast-preflight → priority-retry (failed job recheck) →
+    # ভারী lane। held হলে owner-precheck-ই আটকায়; autofix push করলে
+    # (pushed=true) এই run-এ fast lane-ও skip — নতুন head-এর run-ই পরিষ্কার পথ।
+    # `!cancelled()` থাকায় autofix skipped (rank-2/not-fresh/fork) হলেও fast চলে।
     if: >-
+      !cancelled() &&
+      needs.owner-precheck.result == 'success' &&
+      needs.owner-precheck.outputs.held != 'true' &&
+      (needs.autofix-preflight.result == 'success' || needs.autofix-preflight.result == 'skipped') &&
+      needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || (github.event_name == 'pull_request_review' && github.event.review.state == 'approved')) &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -168,6 +217,7 @@ jobs:
       !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       needs.rank-gate.outputs.fresh == 'true' &&
+      (needs.autofix-preflight.result == 'success' || needs.autofix-preflight.result == 'skipped') &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -851,7 +901,12 @@ jobs:
     # বাংলা মন্তব্য (2026-12-29 perf): ভারী জব (Tier 1/2, CodeQL, Trivy, OSV) শুরু হওয়ার
     # আগেই স্টেল জেনারেটেড ফাইল অটো-রিজেনারেট ও পুশ করা হয়। পুশ হলে ভারী জবগুলো স্কিপ করে
     # নতুন কমিটে একবারে ক্লিন রান হয় (~১৫-২০ রানার-মিনিট সাশ্রয়)।
-    needs: [rank-gate, fast-preflight, priority-retry]
+    # বাংলা (owner directive 2026-12-30): autofix এখন fast lane-এর আগেই চলে
+    # (rank-gate-এর পরপরই) — push হলে Fast Preflight/priority-retry-ও এই run-এ
+    # skip, তাই প্রথম run-এর খরচ ~১ মিনিটে নামে। পূর্ণ lane নতুন head-এর run-এই
+    # চলে: GitHub check-attribution head SHA-তে বাঁধা, তাই head-বদলালে নতুন run
+    # অনিবার্য (একই run-এ নতুন commit টেস্ট করলে required-check/auto-merge pin ভাঙে)।
+    needs: [owner-precheck, rank-gate]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       needs.rank-gate.outputs.fresh == 'true' &&
@@ -900,16 +955,23 @@ jobs:
           else
             echo "pushed=false" >> "$GITHUB_OUTPUT"
           fi
-
+      - name: Announce autofix push (this run stops here by design)
+        if: steps.autofix.outputs.pushed == 'true'
+        run: |
+          echo "::notice title=Autofix pushed — fresh run on new head::Derived files auto-regenerated and pushed as a new head commit. Remaining jobs in THIS run (Fast Preflight, Tier 1/2 tests incl. test files, CodeQL, Trivy, OSV) are skipped by design — the new head's run executes the full lane cleanly. GitHub attributes checks to the head SHA, so a head-moving autofix commit necessarily gets its own run."
   # ── ③.5 Dynamic Rank-1 Gate: only lowest-numbered non-failing open PR may merge ──
   rank-gate:
     name: "Dynamic Rank-1 Gate"
-    # বাংলা (priority-retry reorder): failed-job recheck pass হলেই rank list-এ
-    # যায়; retry fail হলে rank-gate + ভারী lane skip = সস্তা লাল run।
+    # বাংলা (owner directive 2026-12-30): rank-gate এখন owner-precheck-এর পরপরই
+    # চলে (API ranking মাত্র) — যাতে autofix-preflight fast lane-এর আগেই derived
+    # push করে দিতে পারে। priority-retry fail হলে heavy lane তার needs/if দিয়ে
+    # আটকায় (fail-fast অপরিবর্তিত; retry এখন fast lane-এর অংশ)।
     # বাংলা (perf): ai-review এখন শুধু auto-merge-এ ওয়্যার করা — rank-gate ~10s-এ শেষ হয়ে
     # checks/tests/codeql/trivy-এর সাথে ai-review একসাথে প্যারালালি চলবে (~45-60s সাশ্রয়)।
-    needs: [fast-preflight, priority-retry]
+    needs: [owner-precheck]
     if: >-
+      needs.owner-precheck.result == 'success' &&
+      needs.owner-precheck.outputs.held != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.action != 'closed' &&
       github.event.pull_request.base.ref == 'main' &&
@@ -1069,12 +1131,12 @@ jobs:
   # ── ⑤ Promote Next Rank-1: inside the same run after auto-merge OR Rank-1 failure ──
   promote-next-rank-1:
     name: "Promote Next Rank-1 PR"
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, trivy, osv-pr, auto-merge]
+    needs: [owner-precheck, rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, trivy, osv-pr, auto-merge]
     if: >-
       always() &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
-      (needs.rank-gate.outputs.held == 'true' || (needs.rank-gate.outputs.is_rank_1 == 'true' && (needs.auto-merge.result == 'success' || contains(needs.*.result, 'failure'))))
+      (needs.owner-precheck.outputs.held == 'true' || needs.rank-gate.outputs.held == 'true' || (needs.rank-gate.outputs.is_rank_1 == 'true' && (needs.auto-merge.result == 'success' || contains(needs.*.result, 'failure'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -1279,7 +1341,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, autofix-preflight, auto-merge, trivy, osv-pr, fail-fast-cancel, dispatch-core-ci]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, autofix-preflight, auto-merge, trivy, osv-pr, fail-fast-cancel, dispatch-core-ci, owner-precheck]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
