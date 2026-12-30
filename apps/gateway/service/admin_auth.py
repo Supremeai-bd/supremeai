@@ -1274,3 +1274,78 @@ async def admin_me(authorization: str | None = Header(None)):
     token = authorization.split(" ", 1)[1]
     payload = verify_admin_jwt(token)
     return {"status": "ok", "admin": payload}
+
+
+# ── Tiny Brain capability proposals (scout → admin approval → staging) ──
+# বাংলা: brain নিজে দরকার চিহ্নিত করে proposal পাঠায়; platform owner
+# dashboard থেকে approve/reject করে; approve হলে staging manifest-এ
+# register হয় (external code এখানে execute হয় না)। Store logic SSOT:
+# core.self_evolution.capability_onboarding (CLI-ও একই module ব্যবহার করে)।
+
+
+def _capability_onboarding():
+    from core.self_evolution import capability_onboarding as _onb
+
+    return _onb
+
+
+def _capability_now() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).isoformat()
+
+
+@router.get("/capability-proposals")
+async def list_capability_proposals(authorization: str | None = Header(None),
+                                    proposal_status: str | None = None,
+                                    states: str | None = None):
+    """Pending/all brain capability proposals (admin dashboard feed)।"""
+    _require_platform_owner(authorization)
+    _onb = _capability_onboarding()
+    rows = _onb.load_store(_onb.store_path())
+    wanted = proposal_status or states
+    if wanted:
+        rows = [r for r in rows if r.get("status") == wanted]
+    return {"proposals": rows, "total": len(rows)}
+
+
+@router.post("/capability-proposals/{proposal_id}/approve")
+@router.post("/capability-proposals/{proposal_id}/reject")
+async def decide_capability_proposal(proposal_id: str, request: Request,
+                                     authorization: str | None = Header(None)):
+    """Platform owner সিদ্ধান্ত: approve (safety-blocked হলে override_reason) / reject।"""
+    claims = _require_platform_owner(authorization)
+    approver = str(claims.get("email") or "platform-owner")
+    _onb = _capability_onboarding()
+    try:
+        payload = await request.json()
+    except Exception:  # noqa: BLE001 — empty body = plain approve/reject
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    rows = _onb.load_store(_onb.store_path())
+    approve = request.url.path.endswith("/approve")
+    try:
+        decided = _onb.decide(rows, proposal_id, approve, approver,
+                              override_reason=payload.get("override_reason"),
+                              now=_capability_now())
+    except KeyError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Proposal not found.")
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    _onb.save_store(_onb.store_path(), rows)
+    return {"proposal": decided}
+
+
+@router.post("/capability-proposals/install-approved")
+async def install_approved_capabilities(authorization: str | None = Header(None)):
+    """Approved proposals → staging manifest-এ register (execute হয় না)।"""
+    _require_platform_owner(authorization)
+    _onb = _capability_onboarding()
+    rows = _onb.load_store(_onb.store_path())
+    staging = _onb.load_staging(_onb.staging_path())
+    result = _onb.apply_installs(rows, staging, _capability_now())
+    _onb.save_store(_onb.store_path(), rows)
+    _onb.save_staging(_onb.staging_path(), staging)
+    return {"status": "ok", **result, "staging": _onb.staging_path()}
