@@ -41,13 +41,18 @@ on:
         options:
           - smoke
           - train-lora-qwen35
-      models:
-        description: "Comma-separated HF model ids for Stage-2 compare (max 2, ≤1B)"
+      tiny_brain_model:
+        description: "Our current Tiny Brain base model (always included as baseline)"
         required: false
-        default: "Qwen/Qwen2.5-0.5B-Instruct,Qwen/Qwen3.5-0.8B"
+        default: "Qwen/Qwen2.5-0.5B-Instruct"
+        type: string
+      candidate_models:
+        description: "1 or 2 candidate HF models to compare against Tiny Brain (comma-separated, ≤1B)"
+        required: false
+        default: "Qwen/Qwen3.5-0.8B"
         type: string
       adapter:
-        description: "Optional PEFT LoRA adapter repo/path to compare against base model"
+        description: "Optional PEFT LoRA adapter repo/path for our Tiny Brain"
         required: false
         default: ""
         type: string
@@ -170,10 +175,13 @@ jobs:
           python -m pip install --quiet "transformers>=4.50" peft accelerate safetensors
       - name: Run compare trial
         env:
-          MODELS: ${{ inputs.models }}
+          TINY_BRAIN_MODEL: ${{ inputs.tiny_brain_model }}
+          CANDIDATE_MODELS: ${{ inputs.candidate_models }}
           ADAPTER: ${{ inputs.adapter }}
           LIMIT: ${{ inputs.limit }}
         run: |
+          MODELS="$TINY_BRAIN_MODEL"
+          if [ -n "$CANDIDATE_MODELS" ]; then MODELS="${MODELS},${CANDIDATE_MODELS}"; fi
           ARGS=(--run --confirm-models "$MODELS" --models "$MODELS" --out stage2_compare_report.json)
           if [ -n "$ADAPTER" ]; then ARGS+=(--adapter "$ADAPTER"); fi
           if [ -n "$LIMIT" ]; then ARGS+=(--limit "$LIMIT"); fi
