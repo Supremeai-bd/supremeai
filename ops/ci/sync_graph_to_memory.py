@@ -11,6 +11,9 @@
      transitive blast count, impacted pytest ফাইলসমূহ, layer violations এবং import cycles বের করে।
   ৩. `audit_graph_health()`: পুরো রিপোর God nodes, circular import cycles, layer violations
      এবং zero-importer dead-code প্রার্থীদের রিপোর্ট তৈরি করে।
+  ৪. `--query/--trace/--blast-radius/--audit` মোডে গ্রাফ তাজা বানানো হলে (মেশিনে বিদ্যমান
+     graph.json না থাকলে) `_persist_graph_for_ci()` সেটি ডকুমেন্টেড দ্বিতীয় পাথেও লেখে —
+     নইলে নাইটলি graph-health-sweep চললেও কোনো workspace graph artifact থাকে না।
 """
 from __future__ import annotations
 
@@ -54,9 +57,25 @@ def _write_graph_dual(data: str) -> None:
     try:
         OUT_COMMITTED.parent.mkdir(parents=True, exist_ok=True)
         OUT_COMMITTED.write_text(data, encoding="utf-8")
-        print(f"wrote {OUT_COMMITTED} (committable mirror)")
+        # বাংলা মন্তব্য: সাফল্যে কোনো print নেই — কেউ এই বার্তা খায় না এবং
+        # --audit মোডের stdout বিশুধ JSON থাকতে হবে (nightly sweep redirect);
+        # ফাইলের অস্তিত্বই প্রমাণ। ব্যর্থ হলেই সতৎ stderr সতর্কবার্তা — নীরব
+        # ব্যর্থতা নয়।
     except OSError as exc:
         print(f"WARN: mirror write to {OUT_COMMITTED} failed: {exc}", file=sys.stderr)
+
+
+def _persist_graph_for_ci(existing: Path | None, graph: dict[str, Any]) -> None:
+    """বাংলা মন্তব্য: query/trace/blast-radius/audit মোডে গ্রাফ তাজা বানালে (মেশিনে কোনো
+    graph.json না থাকলে) ডকুমেন্টেড dual-path চুক্তি অনুযায়ী রুট + docs/generated মিররে
+    persist করি — নইলে weekly graph-health-sweep চললেও workspace-এ কোনো graph.json
+    থাকে না এবং Tower-এর checkout লেন ফাঁকা থাকে। বিদ্যমান ফাইল থাকলে একই বাইট
+    পুনর্লেখা বর্জ্য (Rule 19) — তখন আর লিখি না। রুট-লেখা ব্যর্থ হলে ব্যতিক্রম
+    প্রোপাগেট করে — নাইটলি job লাল হয়ে লাউড fail-closed সংকেত দেয় (নীরব
+    ব্যর্থতা নয়); মিরর-লেখার ব্যর্থতা _write_graph_dual-এই stderr WARN দেয়।"""
+    if existing is not None:
+        return
+    _write_graph_dual(json.dumps(graph, ensure_ascii=False))
 
 
 def _normalize_rel_path(raw_path: str) -> str:
@@ -627,7 +646,9 @@ def main(argv: list[str] | None = None) -> int:
         return rc
 
     if args.query or args.trace or args.blast_radius or args.audit:
+        existing_graph = find_existing_graph_file(ROOT)
         graph = load_or_build_graph(ROOT, refresh=args.refresh)
+        _persist_graph_for_ci(existing_graph, graph)
         if args.query:
             print(json.dumps(query_symbol(graph, args.query), indent=2, ensure_ascii=False))
         elif args.trace:
