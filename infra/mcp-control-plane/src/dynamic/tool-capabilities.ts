@@ -67,6 +67,9 @@ const SEED_RULES: ToolCapabilityRule[] = [
   { patternType:"exact", pattern:"system_deep_diagnose", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:"system:read", approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"slot_status", access:"safe", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"infisical_verify_keys", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
+  // বাংলা (২০২৬-১২-৩০): inventory/status — নাম ও sync অবস্থা মাত্র, কোনো মান নয়।
+  { patternType:"exact", pattern:"infisical_audit_secrets", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
+  { patternType:"exact", pattern:"infisical_sync_status", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
   // exact safe R1 public (agent + bridge)
   { patternType:"exact", pattern:"agent_status", access:"safe", riskLevel:"R1", dataClass:"public", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"agent_heartbeat", access:"safe", riskLevel:"R1", dataClass:"public", requiredScope:null, approvalRequired:false, priority:200 },
@@ -87,8 +90,16 @@ const SEED_RULES: ToolCapabilityRule[] = [
   { patternType:"exact", pattern:"client_role_set", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"client_profile_set", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"github_list_secrets", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
-  { patternType:"exact", pattern:"render_get_env_vars", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
-  { patternType:"exact", pattern:"render_get_env_var_keys", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
+  // বাংলা (২০২৬-১২-৩০): ফাইল লেখা/মোছা — schema R1-এর সাথে মিল; আসল branch-governance
+  // ও secret-scan টুল-ভিতরে (foreign branch → HITL)। delete-এ approvalRequired সত্য
+  // (টুল foreign branch-এ HITL তৈরি করে; agent-namespace branch-এ স্বায়ত্ত)।
+  { patternType:"exact", pattern:"github_push_file", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
+  { patternType:"exact", pattern:"github_delete_file", access:"restricted", riskLevel:"R2", dataClass:"internal", requiredScope:null, approvalRequired:true, priority:200 },
+  // বাংলা (২০২৬-১২-৩০): দুটো টুলই নাম/উপস্থিতি-মাত্র (মান কখনো ফেরত নয় — টুল-contract) —
+  // secret-class হলে agent (rank>=1) canAccessCapability-তে ব্লক হতো; এখন internal
+  // restricted = agent+ অ্যাক্সেস, admin DB reclassification দিয়ে বদলাতে পারে।
+  { patternType:"exact", pattern:"render_get_env_vars", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
+  { patternType:"exact", pattern:"render_get_env_var_keys", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"supabase_insert", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"supabase_update", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"supabase_auth_users", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
@@ -109,7 +120,9 @@ const SEED_RULES: ToolCapabilityRule[] = [
   { patternType:"exact", pattern:"client_approve", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"client_revoke", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"client_rotate_token", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
-  { patternType:"exact", pattern:"action_render_deploy", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
+  // বাংলা (২০২৬-১২-৩০): agent redeploy *initiate* করতে পারে — executor policy
+  // (render/deploy = R2) HITL approval ছাড়া execute করে না, approvalRequired:true তাই।
+  { patternType:"exact", pattern:"action_render_deploy", access:"restricted", riskLevel:"R2", dataClass:"internal", requiredScope:null, approvalRequired:true, priority:200 },
   { patternType:"exact", pattern:"policy_approve", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"remote_call", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"system_execute", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
@@ -138,6 +151,10 @@ const SEED_RULES: ToolCapabilityRule[] = [
   // prefix
   { patternType:"prefix", pattern:"slot_", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:150 },
   { patternType:"prefix", pattern:"tenant_", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:150 },
+  // বাংলা (২০২৬-১২-৩০): prefix secret-ই থাকে (get/set_secret জাতীয় মান-ঘেঁষা টুল
+  // admin-only) — শুধু metadata-inventory টুলদুটো নিচে exact internal rule পায়
+  // (priority 200 > 150, exact জিতে): কোন secret আছে/সমন্বয় অবস্থা agent দেখতে পারে,
+  // মান পড়া/লেখা নয়। নতুন মান-প্রকাশকারী infisical_* টুল এলে prefix-ই তাকে admin-এ রাখবে।
   { patternType:"prefix", pattern:"infisical_", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:150 },
   // default
   { patternType:"exact", pattern:"__default__", access:"restricted", riskLevel:"R2", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:1 },

@@ -11,13 +11,22 @@
  *
  * এটি `mcp-access.ts`-এর `toolAccessErrorAsync` এ সংযুক্ত হয় — Dynamic system অক্ষত থাকে,
  * কিন্তু admin দিয়ে runtime-তে role/client tool grant বদলাতে পারেন।
+ *
+ * বাংলা (allow-override, ২০২৬-১২-৩০): স্পষ্ট DB `allow` grant এখন static deny-ও
+ * override করতে পারে — শর্ত: caller rank >= 1 (agent+)। viewer/public (rank 0)
+ * কাঠামোগতভাবে কখনোই override পায় না, admin grant দিয়েও নয়। অর্থাৎ admin
+ * Supabase `tool_access_policy` টেবিলে (বা `tool_policy_set` টুলে) সারি বদলালেই
+ * পরবর্তী cache window-এ (≤30s) role-wise tool access বদলে যায় — code deploy লাগে না।
+ * Slot authorization ও TOTP step-up এই override-এর বাইরে (mcp-access-এ অক্ষত)।
  */
 import {
   listToolAccessGrants,
   resolveToolAccess,
   getControlPlaneHealth,
   type ControlPlaneHealth,
+  type ToolAccessGrant,
 } from "./control-plane-db.js";
+import { roleRank, type UserRole } from "../policy/auth.context.js";
 
 export type ToolAccessDecision = "allow" | "deny";
 
@@ -31,24 +40,59 @@ export interface ToolAccessRequest {
 }
 
 /**
+ * Pure grant resolution over an already-loaded grant list: client > role >
+ * profile scope precedence, highest priority first within a scope (same
+ * semantics as resolveToolAccess). Returns null when no grant matches.
+ * Exported for unit tests (hermetic, no DB).
+ */
+export function explicitGrantEffect(
+  grants: readonly ToolAccessGrant[],
+  req: Pick<ToolAccessRequest, "role" | "clientId" | "toolName" | "profile">,
+): ToolAccessDecision | null {
+  const sorted = [...grants].sort((a, b) => b.priority - a.priority);
+  const scopes = [
+    ["client", req.clientId],
+    ["role", req.role],
+    ["profile", req.profile],
+  ] as const;
+  for (const [scopeType, scopeValue] of scopes) {
+    if (!scopeValue) continue;
+    const match = sorted.find(
+      (g) => g.scope_type === scopeType && g.scope_value === scopeValue && g.tool_name === req.toolName,
+    );
+    if (match) return match.effect;
+  }
+  return null;
+}
+
+/** rank >= 1 (agent+) হলেই DB allow static deny override করতে পারে। */
+export function canDbAllowOverrideStaticDeny(role: string | undefined): boolean {
+  return roleRank(role as UserRole | undefined) >= 1;
+}
+
+/**
  * Single entry point for the layered decision.
  * staticFallback দিয়ে আসে — dynamic layer খালি থাকলে সেটাই ফেরত (fail-closed safe)।
  */
 export async function decideToolAccess(req: ToolAccessRequest): Promise<ToolAccessDecision> {
-  // বাংলা মন্তব্য: dynamic allow কখনো static hard denial উল্টাবে না।
-  if (!req.staticAllows) return "deny";
   const health = await getControlPlaneHealth();
-  // denyMode বা SSOT অনুপস্থিত → static fallback (dynamic নেই তাই static নীতি চলবে)
+  // denyMode বা SSOT অনুপস্থিত → static fallback (dynamic নেই তাই static নীতি চলবে;
+  // DB ছাড়া allow-override সম্ভব নয় — সেটাই fail-closed)।
   if (!health.ssotAvailable || health.denyMode) {
     return req.staticAllows ? "allow" : "deny";
   }
-  return resolveToolAccess(
-    req.role,
-    req.clientId,
-    req.toolName,
-    req.staticAllows ? "allow" : "deny",
-    req.profile
-  );
+  const grants = await listToolAccessGrants();
+  const grantEffect = explicitGrantEffect(grants, req);
+  if (grantEffect === "deny") return "deny";
+  if (grantEffect === "allow") {
+    // বাংলা: static deny থাকলেও স্পষ্ট DB allow জিতবে — viewer/public (rank 0) ছাড়া।
+    if (!req.staticAllows && !canDbAllowOverrideStaticDeny(req.role)) return "deny";
+    return "allow";
+  }
+  // grant নেই → আগের আচরণ হুবহু: static deny = deny; static allow = resolveToolAccess
+  // (SSOT উপস্থিত থাকলে grant-required চেক, কোনো grant না মিললে deny)।
+  if (!req.staticAllows) return "deny";
+  return resolveToolAccess(req.role, req.clientId, req.toolName, "allow", req.profile);
 }
 
 /**
@@ -77,6 +121,13 @@ export async function resolveDynamicDeniedTools(
     if (!health.ssotAvailable || health.denyMode) return staticDenied();
     const grants = await listToolAccessGrants();
     if (grants.length === 0) return staticDenied();
+    // বাংলা (২০২৬-১২-৩০): SSOT-উপস্থিত পথেও static baseline থেকে শুরু — আগের কোড
+    // শুধু DB-deny যোগ করত, ফলে static-denied টুল catalog-এ দেখাত অথচ invoke-এ
+    // capabilityDenial ব্লক করত (catalog/execution অমিল)। এখন: static baseline
+    // − DB-allow (rank>=1) + DB-deny = execution-এর আসল সিদ্ধান্ত।
+    if (staticAllows) {
+      for (const n of staticDenied()) denied.add(n);
+    }
     const sorted = [...grants].sort((a, b) => b.priority - a.priority);
     const scopes = [
       ["client", clientId],
@@ -98,6 +149,16 @@ export async function resolveDynamicDeniedTools(
       }
       if (decided === "deny") {
         denied.add(toolName);
+      }
+    }
+    // বাংলা (allow-override, ২০২৬-১২-৩০): catalog-ও execution-এর সাথে একই সিদ্ধান্ত
+    // দেখাবে — static deny কিন্তু DB-allow (rank>=1) থাকা টুল denied set থেকে সরবে,
+    // যাতে agent-এর catalog-এ সেই টুল দৃশ্যমান থাকে (tower_describe/invoke সত্যিই কাজ করবে)।
+    if (canDbAllowOverrideStaticDeny(role)) {
+      for (const toolName of [...denied]) {
+        if (explicitGrantEffect(grants, { role, clientId, toolName, profile }) === "allow") {
+          denied.delete(toolName);
+        }
       }
     }
   } catch (err) {

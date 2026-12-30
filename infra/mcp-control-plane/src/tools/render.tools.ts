@@ -7,8 +7,15 @@ import {
   getServiceEnvVars,
   getEnvVarKeys,
   listLogs,
+  listServiceDeploys,
+  rollbackServiceDeploy,
   RenderLogFilters,
 } from "../adapters/render/index.js";
+import {
+  approvalTarget,
+  gateTargetedWrite,
+  hitlPendingPayload,
+} from "./integrations.tools.js";
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
 
 export function assertRenderAccess(toolName: string, minRole: UserRole): string | null {
@@ -192,7 +199,9 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ accountId, serviceId, keysOnly }) => {
-      const denial = assertRenderAccess("render.get_env_vars", "admin");
+      // বাংলা (২০২৬-১২-৩০): নাম/উপস্থিতি-মাত্র (মান কখনো নয়) — agent role-এও খোলা;
+      // মান দেখার পথ Tower-এ ইচ্ছাকৃতভাবে নেই।
+      const denial = assertRenderAccess("render.get_env_vars", "agent");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
       try {
         const envVars = await getServiceEnvVars(accountId, serviceId, keysOnly ?? false);
@@ -218,7 +227,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ accountId, serviceId }) => {
-      const denial = assertRenderAccess("render.get_env_var_keys", "admin");
+      const denial = assertRenderAccess("render.get_env_var_keys", "agent");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
       try {
         const keys = await getEnvVarKeys(accountId, serviceId);
@@ -227,6 +236,86 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
         };
       } catch (err) {
   console.error(err instanceof Error ? err.name : "error");
+        return {
+          isError: true,
+          content: [{ type: "text", text: `Error: ${(err as Error).message}` }],
+        };
+      }
+    }
+  );
+
+  // বাংলা মন্তব্য (২০২৬-১২-৩০): rollback-এর target খোঁজার read tool (R0) —
+  // কোন deployId-তে ফিরবো তা না জেনে rollback করা যায় না; agent-রা নিজেই
+  // list করে target নির্বাচন করতে পারে, কিন্তু rollback execute HITL-gated।
+  server.tool(
+    "render.list_deploys",
+    "List recent deploys for a Render service (newest first; read-only). Use to find a deployId before render.rollback.",
+    {
+      accountId: z.string().optional().describe("The account ID (defaults to 'render-primary')"),
+      serviceId: z.string().describe("The Render service ID (e.g. srv-abc12345)"),
+      limit: z.number().int().min(1).max(100).optional().describe("Max deploys to return (default 10)"),
+    },
+    { readOnlyHint: true, idempotentHint: true },
+    async ({ accountId, serviceId, limit }) => {
+      const denial = assertRenderAccess("render.list_deploys", "agent");
+      if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
+      try {
+        const deploys = await listServiceDeploys(accountId?.trim() || "render-primary", serviceId, limit ?? 10);
+        return { content: [{ type: "text", text: JSON.stringify(deploys, null, 2) }] };
+      } catch (err) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: `Error: ${(err as Error).message}` }],
+        };
+      }
+    }
+  );
+
+  // বাংলা মন্তব্য (২০২৬-১২-৩০): deploy-এর জোড়া — rollback। Policy R2 (render/rollback)।
+  // github.merge_pr-এর একই প্যাটার্ন: প্রথম কলে target-bound HITL request তৈরি হয়
+  // (কিছুই execute হয় না), admin 'policy.approve' দিয়ে অনুমোদন করলে একই কল
+  // approvalRequestId সহ retry-তে তবেই rollback চলে। Approval replay অন্য
+  // service/deploy-এ কাজ করবে না (approvalTarget binding)।
+  server.tool(
+    "render.rollback",
+    "Roll back a Render service to a previous deploy (by deployId). HITL-gated: first call returns an approval request; an admin must approve via policy.approve, then retry with approvalRequestId. Use render.list_deploys to find target deploy IDs.",
+    {
+      accountId: z.string().optional().describe("The account ID (defaults to 'render-primary')"),
+      serviceId: z.string().min(1).describe("The Render service ID (e.g. srv-abc12345)"),
+      deployId: z.string().min(1).describe("Target deploy to roll back to (from render.list_deploys)"),
+      approvalRequestId: z
+        .string()
+        .optional()
+        .describe("HITL request ID from a prior call, already APPROVED by an admin"),
+    },
+    { readOnlyHint: false, destructiveHint: true },
+    async ({ accountId, serviceId, deployId, approvalRequestId }) => {
+      const denial = assertRenderAccess("render.rollback", "agent");
+      if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
+      const resolvedAccount = (accountId?.trim() || "render-primary");
+      try {
+        const pending = await gateTargetedWrite(
+          "render",
+          "rollback",
+          approvalTarget({ serviceId, deployId }),
+          { accountId: resolvedAccount, serviceId, deployId, requestedBy: RequestContextStore.getRole() },
+          approvalRequestId,
+        );
+        if (pending) {
+          return {
+            content: [{
+              type: "text",
+              text: JSON.stringify(hitlPendingPayload(
+                pending,
+                { serviceId, deployId },
+                "No rollback was executed.",
+              ), null, 2),
+            }],
+          };
+        }
+        const data = await rollbackServiceDeploy(resolvedAccount, serviceId, deployId);
+        return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+      } catch (err) {
         return {
           isError: true,
           content: [{ type: "text", text: `Error: ${(err as Error).message}` }],

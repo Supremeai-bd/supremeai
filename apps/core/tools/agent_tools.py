@@ -9,6 +9,8 @@ import hashlib
 import json
 import os
 import re
+import subprocess
+import sys
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -281,6 +283,77 @@ async def execute_python_code(code: str) -> str:
     return "Code execution unavailable: DockerSandbox module not found."
 
 
+# ── R1 Sandbox Lane (২০২৬-১২-৩০) ─────────────────────────────
+# বাংলা: raw execute (R5, Docker/E2B, approval ছাড়া chat-এ unavailable) থেকে
+# আলাদা confined lane — এজেন্ট নিজের লেখা কোড চালিয়ে test করতে পারে।
+# Policy: tool_provider_action sandbox_execute → agent_tools/sandbox_execute = R1।
+# সৎ সীমা: LocalSandboxRunner process-local policy enforcement (cwd-জেল +
+# env-scrub + dangerous-pattern screen + timeout + output cap)। OS-স্তরের
+# network/process confinement নয় — সেটা Docker/E2B provider-এর কাজ (R5 পথ)।
+# Kill-switch: SUPREMEAI_SANDBOX_LANE_DISABLED=1 সঙ্গে সঙ্গে lane বন্ধ করে।
+_SANDBOX_LANE_MAX_TIMEOUT_S = 60.0
+_SANDBOX_LANE_MAX_CODE_CHARS = 20_000
+
+
+def _sandbox_lane_root() -> Path:
+    env_root = os.getenv("SUPREMEAI_SANDBOX_ROOT", "").strip()
+    if env_root:
+        return Path(env_root).expanduser().resolve()
+    return (_WORKSPACE_ROOT / ".sandbox-lane").resolve()
+
+
+async def sandbox_execute(code: str, timeout_s: float = 30.0) -> str:
+    """Run agent-written Python in the R1 confined lane (LocalSandboxRunner).
+
+    Workspace-write tier inside a dedicated sandbox root: environment is
+    scrubbed to a minimal allowlist (no secrets leak into guest code), cwd is
+    jailed to the sandbox root, dangerous argv patterns are screened, and
+    output/time are capped. Use this to execute and self-test generated code;
+    production-grade execution (Docker/E2B) remains ``execute_python_code`` (R5).
+    """
+    if os.getenv("SUPREMEAI_SANDBOX_LANE_DISABLED", "").strip().lower() in (
+        "1", "true", "yes",
+    ):
+        return "Refused: sandbox lane disabled (SUPREMEAI_SANDBOX_LANE_DISABLED)."
+    if not code or not code.strip():
+        return "Refused: code is required."
+    if len(code) > _SANDBOX_LANE_MAX_CODE_CHARS:
+        return f"Refused: code exceeds {_SANDBOX_LANE_MAX_CODE_CHARS} chars limit."
+    try:
+        timeout = max(1.0, min(float(timeout_s or 30.0), _SANDBOX_LANE_MAX_TIMEOUT_S))
+    except (TypeError, ValueError):
+        timeout = 30.0
+    try:
+        from core.policy.capability_seam import SandboxTier
+        from core.sandbox.runner import LocalSandboxRunner, SandboxViolation
+    except ImportError as exc:
+        return f"Sandbox lane unavailable: runner module missing ({exc})."
+
+    root = _sandbox_lane_root()
+    root.mkdir(parents=True, exist_ok=True)
+    script = root / "guest.py"
+    script.write_text(code, encoding="utf-8")
+    runner = LocalSandboxRunner(root)
+    argv = [sys.executable, "-I", str(script)]
+    logger.info(f"🧪 [TOOL] sandbox_execute (timeout={timeout}s, {len(code)} chars)")
+    try:
+        result = await asyncio.to_thread(
+            runner.run, argv, SandboxTier.WORKSPACE_WRITE, root, timeout,
+        )
+    except SandboxViolation as exc:
+        return f"Refused by sandbox policy: {exc}"
+    except subprocess.TimeoutExpired:
+        return f"Sandbox execution timed out after {timeout:.0f}s (killed)."
+    except Exception as exc:  # fail-honest: ভুয়া success কখনোই নয়
+        return f"Sandbox execution failed: {exc}"
+    parts = [f"exit_code={result.returncode}"]
+    if result.stdout:
+        parts.append(f"stdout:\n{result.stdout}")
+    if result.stderr:
+        parts.append(f"stderr:\n{result.stderr}")
+    return "\n".join(parts)
+
+
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # সব টুলের তালিকা — AI-কে দেওয়া হবে
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -298,8 +371,30 @@ _TOWER_TOKEN_ENV = ("MCP_TOWER_TOKEN", "MCP_API_KEY")
 _TOWER_DESTRUCTIVE_FRAGMENTS = (
     "restart", "deploy", "delete", "drop", "suspend", "kill", "flushall",
     "purge", "reset", "destroy", "revoke", "remove", "wipe", "hard_reset",
+    # বাংলা (২০২৬-১২-৩০): merge/rollback — chat-এ approval পথ নেই, তাই bridge-স্তরেই
+    # block। github.merge_pr ও render.rollback শুধু admin HITL flow-এ (Tier R2);
+    # agent PR খুলতে (create_pr, R1) ও rollback-এর তথ্য দেখতে (list_deploys, R0) পারে।
+    "merge", "rollback",
 )
 _TOWER_META_TOOLS = {"tower_catalog", "tower_describe", "tower_invoke"}
+
+# বাংলা (২০২৬-১২-৩০): bridge-এর একমাত্র argument-aware ব্যতিক্রম — agent-namespace
+# branch-এ github.delete_file। Tower টুলের নিজের governance (pushFileHitlReasons)
+# foreign branch-এ HITL দেয়, তাই bridge branch-এর নামমাত্র যাচাই করে পাস করে;
+# আসল সুরক্ষা টুল-স্তরেই (bridge-কে বাইপাস করে Tower-সরাসরি কলেও প্রযোজ্য)।
+# Prefix তালিকা integrations.tools.ts PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES-এর সমকক্ষ।
+_AGENT_NAMESPACE_PREFIXES = (
+    "agent/", "bridge/", "feature/", "chore/", "fix/", "docs/", "refactor/",
+)
+
+
+def _is_agent_namespace_delete(tool: str, arguments: dict | None) -> bool:
+    if tool.lower() not in ("github.delete_file", "github_delete_file"):
+        return False
+    branch = str((arguments or {}).get("branch") or "").strip().lower()
+    if branch.startswith("refs/heads/"):
+        branch = branch[len("refs/heads/"):]
+    return any(branch.startswith(p) for p in _AGENT_NAMESPACE_PREFIXES)
 
 
 async def _call_tower_tool(name: str, arguments: dict | None = None) -> dict:
@@ -437,10 +532,13 @@ async def mcp_tower_invoke(tool: str, arguments: dict | None = None, confirm: bo
         return "Refused: the agent bridge never forwards 'confirm: true'. Destructive Tower tools require an admin/human approval flow."
     low = tool.lower()
     if any(frag in low for frag in _TOWER_DESTRUCTIVE_FRAGMENTS):
-        return (
-            f"Refused: target tool '{tool}' looks destructive and is blocked by the "
-            "agent bridge (fail-closed). Route through an admin approval flow."
-        )
+        # বাংলা: agent-namespace delete_file একমাত্র ব্যতিক্রম (উপরে helper) —
+        # অন্য সব fragment (merge/rollback/deploy/...) আগের মতোই fail-closed block।
+        if not _is_agent_namespace_delete(tool, arguments):
+            return (
+                f"Refused: target tool '{tool}' looks destructive and is blocked by the "
+                "agent bridge (fail-closed). Route through an admin approval flow."
+            )
     # বাংলা (#2374 MCP credentials): Tower-এর আগে DB-backed tenant/category যাচাই।
     # fail-closed: owner/tenant না থাকলে, নিষ্ক্রিয় হলে, বা DB না পেলে কল যায় না।
     from core.mcp_runtime.tower_authz import TowerAuthzDenied, authorize_tower_invoke
@@ -618,7 +716,16 @@ async def web_fetch(url: str, max_chars: int = 8000) -> str:
 
 # ── Workspace file tools (path-guarded) ────────────────
 _WORKSPACE_ROOT = Path(os.getenv("SUPREMEAI_WORKSPACE_ROOT", ".")).resolve()
-_SECRET_FRAGMENTS = (".env", "credentials", ".git", "id_rsa", "service-account", ".netrc", "secret")
+# বাংলা (allowlist hardening ২০২৬-১২-৩০): key-material suffix/segment যোগ —
+# আগে .pem/.key/.p12/.pfx/.ssh/.aws/private_key পথ file_write (R1)-এ পাস করত।
+_SECRET_FRAGMENTS = (
+    ".env", "credentials", ".git", "id_rsa", "service-account",
+    ".netrc", "secret",
+    ".pem", ".key", ".p12", ".pfx", ".keystore",
+    ".ssh", ".aws", ".gnupg", "private_key", "private-key",
+)
+# বাংলা: এক লেখায় সর্বোচ্চ আকার — অসীম content দিয়ে workspace ভরাট প্রতিরোধ (DoS-guard)।
+_MAX_WRITE_CHARS = 1_000_000
 
 
 def _safe_workspace_path(path: str):
@@ -652,6 +759,8 @@ async def file_read(path: str) -> str:
 
 async def file_write(path: str, content: str) -> str:
     """Write a file inside the workspace (path-guarded; refuses secrets/escape)."""
+    if len(content or "") > _MAX_WRITE_CHARS:
+        return f"Refused: content exceeds {_MAX_WRITE_CHARS} chars limit."
     safe = _safe_workspace_path(path)
     if safe is None:
         return "Refused: path is outside the workspace or matches a secret pattern."
@@ -776,6 +885,7 @@ SUPREME_TOOLS = [
     search_database,
     check_system_health,
     execute_python_code,
+    sandbox_execute,
     mcp_tower_catalog,
     mcp_tower_describe,
     mcp_tower_invoke,
