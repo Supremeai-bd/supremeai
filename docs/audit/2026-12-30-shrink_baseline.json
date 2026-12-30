@@ -1,0 +1,9 @@
+{
+ "def_total": 16700,
+ "def_excl_tests_ci": 14583,
+ "dead_ops": [
+  "ops/ops/auto_doctor.py",
+  "ops/tower/work_queue_query_reference.py"
+ ],
+ "note": "Shrink Batch-0 baseline (AST import-graph closure). Regenerate with: python3 ops/ci/shrink_closure_check.py --write-baseline"
+}

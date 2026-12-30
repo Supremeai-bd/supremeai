@@ -1,11 +1,11 @@
 {
   "counts": {
     "manual_missing_on_disk": 0,
-    "manual_tools": 80,
-    "ops_cli": 337,
+    "manual_tools": 81,
+    "ops_cli": 338,
     "tower_tools": 215
   },
-  "generatedAt": "2026-12-30T17:18:47Z",
+  "generatedAt": "2026-12-30T17:42:42Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -3811,6 +3811,26 @@
       },
       "path": "ops/ci/session_state.py",
       "purpose": "JSON session state (C6 হালকা সংস্করণ) — multi-step ops-এর resume-able state।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--dead",
+        "--def-count",
+        "--check",
+        "--write-baseline",
+        "--baseline",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/shrink_closure_check.py --dead",
+        "help_safe": true
+      },
+      "path": "ops/ci/shrink_closure_check.py",
+      "purpose": "shrink_closure_check.py — import-graph closure proof for shrink batches.",
       "supports_json": true
     },
     {

@@ -592,3 +592,11 @@ tools:
     command: python3 ops/ci/core_workflow_dispatch.py --check --pr-number 0 --sha 0000000
     requires: Python 3.11+; network + PUBLIC_DISPATCH_TOKEN only for --dispatch
     help_safe: true
+
+  - path: ops/ci/shrink_closure_check.py
+    category: ops
+    purpose: AST import-graph closure harness for codebase shrink batches - proves ops scripts dead or live across sibling/lib/relative imports, shell executors, pre-commit and constitution entrypoints, and guards the test def-count baseline; replaced string-pattern closure which gave false dead verdicts.
+    when: Before retiring any ops script; def-count invariant gate via --check against docs/audit/2026-12-30-shrink_baseline.json.
+    command: python3 ops/ci/shrink_closure_check.py --dead
+    requires: Python 3.11+; git checkout present (uses git ls-files)
+    help_safe: true

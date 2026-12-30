@@ -403,14 +403,14 @@
     ]
   },
   "graph": {
-    "modules": 2237,
-    "edges": 5934,
+    "modules": 2238,
+    "edges": 5936,
     "edge_kinds": {
-      "dispatch": 396,
+      "dispatch": 397,
       "dynamic": 61,
       "import": 4561,
       "shell": 18,
-      "string": 894,
+      "string": 895,
       "type_checking": 4
     }
   },
@@ -475,7 +475,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2225,
+    "reachable": 2226,
     "unreachable": 12,
     "reachable_pct": 99.5
   },
@@ -789,11 +789,11 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2225,
+    "reachable_total": 2226,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1901,
+      "import": 1902,
       "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
@@ -804,7 +804,7 @@
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2106,
+      "@docs/runbooks/manual_tools.yml": 2107,
       "@.github/constitution/rules.yml": 2054,
       "@.github/workflows/ci-pr.yml": 2049,
       "@.github/workflows/_nightly-audits.yml": 2045,
@@ -2734,6 +2734,7 @@
         "ops.ci.satellite_residue_guard",
         "ops.ci.select_tests",
         "ops.ci.service_entrypoint_census",
+        "ops.ci.shrink_closure_check",
         "ops.ci.silent_exception_ratchet",
         "ops.ci.sync_graph_to_memory",
         "ops.ci.tower_read_file_artifact_probe",
@@ -68241,6 +68242,7 @@
         "ops.ci.service_inventory_owner_guard",
         "ops.ci.service_latency_probe",
         "ops.ci.session_state",
+        "ops.ci.shrink_closure_check",
         "ops.ci.silent_exception_ratchet",
         "ops.ci.silent_failure_guard",
         "ops.ci.skill_conformance_guard",
@@ -74627,6 +74629,15 @@
       "kind": "import"
     },
     "ops.ci.session_state": {
+      "entrypoints": [
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "via": [
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "kind": "import"
+    },
+    "ops.ci.shrink_closure_check": {
       "entrypoints": [
         "@docs/runbooks/manual_tools.yml"
       ],
