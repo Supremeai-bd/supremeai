@@ -78,7 +78,7 @@ jobs:
       - name: Announce admin-approval hold (everything else in this run is skipped)
         if: steps.owner-precheck.outputs.held == 'true'
         run: |
-          echo "::notice title=HELD — admin approval required::PR #$PR_NUMBER trusted owner/admin approval er jonno hold e ache — tai ei run e Fast Preflight shoho baki shob job skip kora holo (workflow effectively stopped). Current head e Approve korlei porer run e full CI (Fast Preflight + Tier 1/2 + CodeQL/Trivy/OSV) cholbe."
+          echo "::notice title=HELD — admin approval required::PR #${{ github.event.pull_request.number }} trusted owner/admin approval er jonno hold e ache — tai ei run e Fast Preflight shoho baki shob job skip kora holo (workflow effectively stopped). Current head e Approve korlei porer run e full CI (Fast Preflight + Tier 1/2 + CodeQL/Trivy/OSV) cholbe."
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
   #    ব্যয়বহুল job-গুলোর আগে। পদক্ষেপগুলো checks job-এর হুবহু অংশ (equivalence অক্ষত;
   #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
