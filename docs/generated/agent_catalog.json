@@ -5,7 +5,7 @@
     "ops_cli": 335,
     "tower_tools": 215
   },
-  "generatedAt": "2026-12-30T07:27:46Z",
+  "generatedAt": "2026-12-30T07:49:58Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -4144,7 +4144,8 @@
         "--dataset",
         "--model-out",
         "--report-out",
-        "--augment-per-class"
+        "--augment-per-class",
+        "--seeds"
       ],
       "has_format_flag": false,
       "has_main": true,

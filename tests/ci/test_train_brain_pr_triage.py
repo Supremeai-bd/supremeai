@@ -279,7 +279,8 @@ def test_trainer_excludes_mixed_panel_rows_from_train(tmp_path):
     ds = tmp_path / "ds.jsonl"
     ds.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     mo, ro = tmp_path / "m.json", tmp_path / "r.json"
-    trainer.main(["--dataset", str(ds), "--model-out", str(mo), "--report-out", str(ro)])
+    trainer.main(["--dataset", str(ds), "--model-out", str(mo), "--report-out", str(ro),
+                  "--seeds", str(tmp_path / "no_seeds.jsonl")])  # seed-less: count assertion-এর জন্য
     report = json.loads(ro.read_text(encoding="utf-8"))
     assert report["degenerate_teachers_excluded"] == ["cohere-const"]
     assert report["degenerate_rows_excluded"] == 6
@@ -384,3 +385,60 @@ def test_fit_temperature_uses_real_rows_when_enough():
     # আসল rows-এ perfectly separable → সবচেয়ে ছোট temperature; synthetic majority
     # (বিপরীত label) কে filter না করলে temperature বড় হতো।
     assert trainer.fit_temperature(model, real + synth) == trainer.TEMPERATURE_GRID[0]
+
+
+def test_load_seed_rows_forces_train_only(tmp_path):
+    """Seed file-এ split=eval লেখা থাকলেও কোড train-only জোর করে (honesty)।"""
+    feats = {"n_files": 2, "additions": 60, "deletions": 15, "churn": 75, "test_ratio": 0.25,
+             "admin_path_count": 0, "secret_hits": 1, "title_len": 20, "ci_state": "passed",
+             "ci_kind": "", "workflow_touch": False, "docs_only": False,
+             "secret_test_only": False, "revert_signal": False, "author_bot": False}
+    seed_path = tmp_path / "seeds.jsonl"
+    seed_path.write_text(json.dumps(
+        {"label": "CHANGES", "features": feats, "split": "eval", "source": "synthetic",
+         "pr_number": 123, "title": "fix leaked key", "paths": ["apps/core/config.py"]}) + "\n",
+        encoding="utf-8")
+    rows = trainer.load_seed_rows(str(seed_path))
+    assert len(rows) == 1
+    assert rows[0]["split"] == "train"
+    assert rows[0]["source"] == "seed"
+    assert rows[0]["pr_number"] < 0
+    assert trainer.load_seed_rows(str(tmp_path / "missing.jsonl")) == []
+
+
+def test_main_seeds_counted_in_train_never_eval(tmp_path):
+    """main(): seeds train_rows-এ যায়, eval n বাড়ে না (সৎ evaluation)।"""
+    dataset = tmp_path / "dataset.jsonl"
+    dataset.write_text("".join(json.dumps(r) + "\n" for r in _synthetic()), encoding="utf-8")
+    feats = {"n_files": 6, "additions": 700, "deletions": 200, "churn": 900, "test_ratio": 0.0,
+             "admin_path_count": 0, "secret_hits": 1, "title_len": 20, "ci_state": "passed",
+             "ci_kind": "", "workflow_touch": False, "docs_only": False,
+             "secret_test_only": False, "revert_signal": False, "author_bot": False}
+    seeds = tmp_path / "seeds.jsonl"
+    seeds.write_text("".join(json.dumps(
+        {"label": label, "features": feats, "split": "eval",
+         "title": f"curated {label.lower()} case", "paths": ["apps/core/config.py"]}) + "\n"
+        for label in ("CHANGES", "REVIEW")), encoding="utf-8")
+    report_out = tmp_path / "report.json"
+    trainer.main(["--dataset", str(dataset), "--model-out", str(tmp_path / "model.json"),
+                  "--report-out", str(report_out), "--seeds", str(seeds)])
+    report = json.loads(report_out.read_text(encoding="utf-8"))
+    assert report["seed_train_rows"] == 2
+    assert report["train_rows"] == 26  # 24 real train + 2 seeds, synthetic 0
+    assert report["metrics"]["n_eval"] == 10  # শুধু dataset-এর eval rows — seeds নয়
+
+
+def test_fold_pairs_include_seed_rows_in_train_only():
+    """CV fold-train-এ seeds যায় (recipe parity), test fold real-only থাকে।"""
+    feats = {"n_files": 2, "additions": 40, "deletions": 5, "churn": 45, "test_ratio": 0.5,
+             "admin_path_count": 0, "secret_hits": 0, "title_len": 31, "ci_state": "passed",
+             "ci_kind": "", "workflow_touch": False, "docs_only": False,
+             "secret_test_only": False, "revert_signal": False, "author_bot": False}
+    tr = [_row("MERGE", dict(feats), "train", i) for i in range(6)]
+    te = [_row("MERGE", dict(feats), "eval", 100)]
+    seed = _row("CHANGES", {**feats, "secret_hits": 1}, "train", -1)
+    pairs = trainer._fold_pairs([(tr, te)], 0, set(), [seed])
+    model, test_rows = pairs[0]
+    assert "CHANGES" in model["classes"]  # seed ছাড়া এই fold-এ CHANGES থাকত না
+    assert model["params"]["CHANGES"]["n"] == 1
+    assert test_rows == te  # test fold-এ seed নেই

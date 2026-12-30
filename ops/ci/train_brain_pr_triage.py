@@ -51,6 +51,30 @@ def load_rows(path: str) -> list[dict[str, Any]]:
     return rows
 
 
+def load_seed_rows(path: str) -> list[dict[str, Any]]:
+    """Train-only curated seeds (config/brain_pr_triage_seeds.jsonl)।
+
+    বাংলা (train-only curation): হাতে-বাছাই করা বাস্তবসম্মত CHANGES/REVIEW
+    উদাহরণ — mined dataset-এ বিরল class-এর সংকেত বাড়াতে। Honesty contract:
+    কোড নিজে split="train" ও source="seed" জোর করে দেয় (ফাইলে eval লেখা
+    থাকলেও), তাই seed কখনোই eval বা CV folds-এ যেতে পারে না — evaluation
+    সর্বদা শুধু আসল mined PR-এর ওপর। ফাইল না থাকলে [] (local run-safe)।
+    """
+    import os
+
+    if not os.path.exists(path):
+        return []
+    rows = load_rows(path)
+    for i, r in enumerate(rows):
+        r["split"] = "train"
+        r["source"] = "seed"
+        r.setdefault("created_at", "seed")
+        r.setdefault("repo", "curated-seed")
+        if not isinstance(r.get("pr_number"), int) or r["pr_number"] >= 0:
+            r["pr_number"] = -(i + 1)
+    return rows
+
+
 def model_constituents(row: dict[str, Any]) -> list[str]:
     """Panel row-এর teacher তালিকা: ``model`` comma-joined হলে constituent-গুলো।"""
     return [s.strip() for s in str(row.get("model") or "").split(",") if s.strip()]
@@ -179,7 +203,7 @@ def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1")
 
 def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
     # বাংলা: synthetic row কখনো eval-এ নয় — defensively বাদ (gate honesty)।
-    rows = [r for r in rows if r.get("source") != "synthetic"]
+    rows = [r for r in rows if r.get("source") not in ("synthetic", "seed")]
     agree = close_total = close_hit = leak_total = leak_hit = abstain = 0
     outcome_total = outcome_agree = 0
     rules_agree = actionable_total = actionable_agree = 0
@@ -451,12 +475,16 @@ def _expanding_folds(rows: list[dict[str, Any]]):
     return folds
 
 
-def _fold_pairs(folds, per_class: int, deg_set: set[str]):
-    """প্রতি fold: train (panel-degenerate বাদ + একই synth recipe) → model, test rows।"""
+def _fold_pairs(folds, per_class: int, deg_set: set[str], seed_rows=()):
+    """প্রতি fold: train (panel-degenerate বাদ + একই synth recipe) → model, test rows।
+
+    বাংলা: seed_rows fold-train-এও যায় (deploy recipe-এর সাথে CV মিল রাখতে);
+    test fold সর্বদা real rows-ই থাকে — তাই CV/সাধারণীকরণ পরিমাপ সৎ থাকে।
+    """
     pairs = []
     for tr, te in folds:
         tr = [r for r in tr if not has_degenerate_constituent(r, deg_set)]
-        rows_in = tr + (bootstrap_synth_rows(tr, per_class) if per_class > 0 else [])
+        rows_in = tr + list(seed_rows) + (bootstrap_synth_rows(tr, per_class) if per_class > 0 else [])
         pairs.append((train_nb(rows_in), te))
     return pairs
 
@@ -558,6 +586,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report-out", default="brain_pr_triage_report.json")
     ap.add_argument("--augment-per-class", type=int, default=0,
                     help="synthetic train-only rows per class (eval/gate-এ কখনো নয়)")
+    ap.add_argument("--seeds", default="config/brain_pr_triage_seeds.jsonl",
+                    help="train-only curated seed rows (eval/CV-তে কখনো নয়)")
     args = ap.parse_args(argv)
     rows = load_rows(args.dataset)
     filtered_rows, degenerate_teachers = filter_degenerate_teachers(rows)
@@ -577,7 +607,10 @@ def main(argv: list[str] | None = None) -> int:
                   and not has_degenerate_constituent(r, deg_set)]
     # বাংলা (v12): synthetic = real-row bootstrap (hand-template-এর বদলে; <3 real/class-এ template fallback)।
     synth_rows = bootstrap_synth_rows(real_train, args.augment_per_class) if args.augment_per_class > 0 else []
-    usable = real_train + synth_rows
+    # বাংলা: curated seeds শুধু train-এ (load_seed_rows split জোর করে train করে) —
+    # eval_rows/CV folds real mined rows-এই থাকে, তাই gate honesty অটুট।
+    seed_rows = [r for r in load_seed_rows(args.seeds) if r.get("features") and r.get("label")]
+    usable = real_train + synth_rows + seed_rows
     skipped_self_labeled = sum(1 for r in filtered_rows if r.get("brain_skip"))
     if len(usable) < 10:
         raise SystemExit(f"trainable rows too few: {len(usable)} (need >=10 with features+label)")
@@ -585,7 +618,7 @@ def main(argv: list[str] | None = None) -> int:
     eval_usable = [r for r in eval_rows if r.get("features") and not r.get("brain_skip")]
     # বাংলা (v12): stratified CV (recipe signal) + expanding-window CV (deployment honesty)
     # + OOF margin calibration — gate metrics calibrated artifact-এর উপরেই মাপা হয়।
-    strat_pairs = _fold_pairs(_stratified_folds(real_train), args.augment_per_class, deg_set) \
+    strat_pairs = _fold_pairs(_stratified_folds(real_train), args.augment_per_class, deg_set, seed_rows) \
         if len(real_train) >= 10 else []
     chosen_margin, calib_info = calibrate_margin(strat_pairs)
     if chosen_margin is not None:
@@ -594,11 +627,12 @@ def main(argv: list[str] | None = None) -> int:
     cv_block = {
         "stratified": _pool_metrics(strat_pairs),
         "expanding": _pool_metrics(_fold_pairs(
-            _expanding_folds(real_train + eval_usable), args.augment_per_class, deg_set)),
+            _expanding_folds(real_train + eval_usable), args.augment_per_class, deg_set, seed_rows)),
     }
     report = {"train_rows": len(usable), "synthetic_train_rows": len(synth_rows),
               "synthetic_bootstrap_rows": sum(1 for r in synth_rows if r.get("synth_origin") == "bootstrap"),
               "synthetic_template_rows": sum(1 for r in synth_rows if r.get("synth_origin") == "template"),
+              "seed_train_rows": len(seed_rows),
               "cv": cv_block, "calibration": calib_info,
               "brain_skip_rows_excluded": skipped_self_labeled,
               "degenerate_teachers_excluded": degenerate_teachers,
