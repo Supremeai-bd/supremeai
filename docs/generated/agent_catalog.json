@@ -3,9 +3,9 @@
     "manual_missing_on_disk": 0,
     "manual_tools": 81,
     "ops_cli": 338,
-    "tower_tools": 215
+    "tower_tools": 218
   },
-  "generatedAt": "2026-12-30T18:31:06Z",
+  "generatedAt": "2026-12-30T18:38:05Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -37,16 +37,14 @@
       "supports_json": false
     },
     {
-      "flags": [
-        "--dry-run",
-        "--json"
-      ],
+      "flags": [],
       "has_format_flag": false,
-      "has_main": true,
+      "has_main": false,
       "manual": null,
+      "parse_error": true,
       "path": "ops/ci/active_slot_status.py",
-      "purpose": "Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summary.",
-      "supports_json": true
+      "purpose": "",
+      "supports_json": false
     },
     {
       "flags": [
@@ -4873,6 +4871,13 @@
       "wire_name": "github_create_pr"
     },
     {
+      "description": "Delete a file from an authorized GitHub repository via Contents API. Agent-namespace branches (agent/, bridge/, feature/, chore/, fix/, docs/, refactor/) delete autonomously like github.push_file; any other branch requires admin HITL approval (first call returns HITL_APPROVAL_REQUIRED — retry with a",
+      "domain": "github",
+      "name": "github.delete_file",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "github_delete_file"
+    },
+    {
       "description": "Fail-closed cleanup: delete remote branches that are NOT main and have NO open PR (#1061 / #1419).",
       "domain": "github",
       "name": "github.delete_stale_branches",
@@ -5461,6 +5466,13 @@
       "wire_name": "render_get_logs"
     },
     {
+      "description": "List recent deploys for a Render service (newest first; read-only). Use to find a deployId before render.rollback.",
+      "domain": "render",
+      "name": "render.list_deploys",
+      "source_file": "render.tools.ts",
+      "wire_name": "render_list_deploys"
+    },
+    {
       "description": "List all services in a specific Render account.",
       "domain": "render",
       "name": "render.list_services",
@@ -5473,6 +5485,13 @@
       "name": "render.manage",
       "source_file": "render.tools.ts",
       "wire_name": "render_manage"
+    },
+    {
+      "description": "Roll back a Render service to a previous deploy (by deployId). HITL-gated: first call returns an approval request; an admin must approve via policy.approve, then retry with approvalRequestId. Use render.list_deploys to find target deploy IDs.",
+      "domain": "render",
+      "name": "render.rollback",
+      "source_file": "render.tools.ts",
+      "wire_name": "render_rollback"
     },
     {
       "description": "Get detailed health and deploy status for a specific Render service.",
