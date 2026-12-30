@@ -365,7 +365,6 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
-      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -405,13 +404,13 @@
   },
   "graph": {
     "modules": 2233,
-    "edges": 5926,
+    "edges": 5927,
     "edge_kinds": {
       "dispatch": 392,
       "dynamic": 61,
       "import": 4558,
       "shell": 18,
-      "string": 893,
+      "string": 894,
       "type_checking": 4
     }
   },
@@ -5932,7 +5931,6 @@
         "ops.ci.production_release_gate",
         "ops.ci.provider_key_inventory",
         "ops.ci.readiness_contract",
-        "ops.ci.secret_hygiene_guard",
         "ops.ci.silent_exception_ratchet",
         "ops.ci.sop_checklist",
         "ops.ci.sync_graph_to_memory",
@@ -23541,7 +23539,8 @@
         "apps.core.config_registry",
         "apps.core.configuration.config_control_plane",
         "apps.core.configuration.config_validator",
-        "ops.ci.line_budget_guard"
+        "ops.ci.line_budget_guard",
+        "ops.ci.secret_hygiene_guard"
       ],
       "kind": "import"
     },
@@ -23612,7 +23611,8 @@
         "apps.core.config",
         "ops.ci.check_config_control_plane",
         "ops.ci.check_hardcoded_deployment_config",
-        "ops.ci.production_release_gate"
+        "ops.ci.production_release_gate",
+        "ops.ci.secret_hygiene_guard"
       ],
       "kind": "import"
     },

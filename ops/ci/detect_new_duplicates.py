@@ -182,8 +182,8 @@ SUGGESTION_BY_PREFIX: list[tuple[str, str]] = [
     ("apps/core/testing", "reuse the shared fakes in core/testing/ (e.g. hitl_fake_store)"),
     ("tests/", "use the shared fixtures/fakes under core/testing/; keep suite headers dissimilar"),
     ("ops/ci/", "extract a shared ops/ci helper module; guards must stay single-path"),
-    ("gateway/", "extract to a gateway shared helper or reuse an existing one"),
-    ("core/", "extract to a core/ shared module — single source of logic (Operator Creed)"),
+    ("apps/gateway/", "extract to a gateway shared helper or reuse an existing one"),  # বাংলা মন্তব্য (#2631): মৃত gateway/ → লাইভ apps/gateway/
+    ("apps/core/", "extract to a core/ shared module — single source of logic (Operator Creed)"),  # বাংলা মন্তব্য (#2631): মৃত core/ → লাইভ apps/core/
     ("src/", "reuse a src/ shared module or extract one beside the consumers"),
 ]
 
