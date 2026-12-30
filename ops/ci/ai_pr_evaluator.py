@@ -1256,7 +1256,7 @@ def _is_high_risk_path(path: Any) -> bool:
     # Only block workflow changes that touch security-critical files (not pip cache, timeouts, etc.)
     if p.startswith(".github/workflows/") and any(k in p for k in ("security", "auth", "secret", "keygen", "migration")):
         return True
-    if p.startswith("infrastructure/supabase/"):
+    if p.startswith("infra/supabase/"):  # বাংলা মন্তব্য (#2631): মৃত infrastructure/ → লাইভ infra/
         return True
     if p.startswith("migrations/"):
         return True
