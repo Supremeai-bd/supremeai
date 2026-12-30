@@ -1230,11 +1230,47 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" || true
 
+  # বাংলা (Private-Core/Free-Compute Phase 1): হালকা dispatcher (~10s) — ভারী
+  # Tier-1/2 + CodeQL + AI Review এখন public repo-র core-ci-runner.yml-এ চলে
+  # (free minutes)। এই job শুধু repository_dispatch পাঠায়; core ci-pr-এর ভারী
+  # job গুলো Phase 1-এ অপরিবর্তিত (parallel verify), Phase 4 flip-এর পর সরানো
+  # হবে। PUBLIC_DISPATCH_TOKEN না থাকলে script honest-skip (rc=2) দেয়।
+  dispatch-core-ci:
+    name: "Dispatch PR CI to public runner (Phase 1)"
+    needs: [rank-gate, autofix-preflight]
+    if: >-
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.rank-gate.outputs.fresh == 'true' &&
+      needs.autofix-preflight.outputs.pushed != 'true' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Dispatch core-pr-ci to Supremeai-bd/supremeai-public
+        env:
+          PUBLIC_DISPATCH_TOKEN: ${{ secrets.PUBLIC_DISPATCH_TOKEN }}
+        run: |
+          python3 ops/ci/core_workflow_dispatch.py --dispatch \
+            --pr-number "${{ github.event.pull_request.number }}" \
+            --sha "${{ github.event.pull_request.head.sha }}" \
+            --base-sha "${{ github.event.pull_request.base.sha }}" \
+            --head-repo "${{ github.event.pull_request.head.repo.full_name }}"
+
   warning-summary:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, autofix-preflight, auto-merge, trivy, osv-pr, fail-fast-cancel]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, autofix-preflight, auto-merge, trivy, osv-pr, fail-fast-cancel, dispatch-core-ci]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
