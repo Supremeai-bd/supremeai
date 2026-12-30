@@ -295,17 +295,16 @@ def test_write_graph_dual_mirror_failure_warns_on_stderr(tmp_path, monkeypatch, 
     assert "WARN: mirror write" in captured.err  # নীরব ব্যর্থতা নয়
 
 
-def test_persist_graph_failure_warns_without_breaking_audit(monkeypatch, capsys):
+def test_persist_graph_failure_is_loud_fail_closed(monkeypatch):
     import ops.ci.sync_graph_to_memory as engine
 
     def broken_write(payload):
         raise OSError("disk full")
 
     monkeypatch.setattr(engine, "_write_graph_dual", broken_write)
-    engine._persist_graph_for_ci(None, {"nodes": [1]})
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "WARN: graph persist failed" in captured.err
+    # বাংলা মন্তব্য: রুট-লেখা ব্যর্থ মানে নাইটলি job লাল — লাউড সংকেত, নীরব ব্যর্থতা নয়।
+    with pytest.raises(OSError):
+        engine._persist_graph_for_ci(None, {"nodes": [1]})
 
 
 def test_main_audit_persists_fresh_graph_and_keeps_stdout_pure_json(tmp_path, monkeypatch, capsys):
