@@ -14,7 +14,7 @@ import { clientIpFor } from "../policy/auto-register.js";
 import { executeGeminiFunctionCall, geminiAdapterInfo, listGeminiTools } from "../adapters/gemini/gemini.adapter.js";
 import { accessModeFor } from "../policy/mcp-access.js";
 import { resolveSlotSession } from "../policy/slot-verification.js";
-import { type RouteContext, writeJson, writeNameAuthDenial, MAX_REQUEST_BYTES } from "./common.js";
+import { type RouteContext, readBoundedUtf8Body, writeJson, writeNameAuthDenial, MAX_REQUEST_BYTES } from "./common.js";
 
 export async function handleGeminiRoutes(ctx: RouteContext): Promise<boolean> {
   const { req, res, pathname, role, client, tenantId, isGlobalAdmin, serverFactory } = ctx;
@@ -84,11 +84,8 @@ export async function handleGeminiRoutes(ctx: RouteContext): Promise<boolean> {
         writeJson(res, 413, { error: "Gemini function call exceeds the maximum size" });
         return true;
       }
-      let geminiBody = "";
-      // বাংলা মন্তব্য: Buffer-chunk সরাসরি toString() করলে chunk-সীমায় ভাঙা বহু-বাইট UTF-8 অক্ষর (বাংলা) U+FFFD হয়ে যায় — setEncoding Node-এর StringDecoder দিয়ে অক্ষর জোড়া লাগায়
-      req.setEncoding("utf8");
-      req.on("data", (chunk) => { geminiBody += chunk.toString(); });
-      req.on("end", async () => {
+      // বাংলা (২০২৬-১২-৩০): bounded streaming reader (common.ts) — /mcp-এর একই helper।
+      readBoundedUtf8Body(req, MAX_REQUEST_BYTES, async (geminiBody) => {
         let parsedGeminiBody: { name?: unknown; args?: unknown; arguments?: unknown };
         try {
           parsedGeminiBody = geminiBody ? JSON.parse(geminiBody) : {};
@@ -119,7 +116,9 @@ export async function handleGeminiRoutes(ctx: RouteContext): Promise<boolean> {
             writeJson(res, 503, { ok: false, tool: functionName, error: "Gemini function call failed at the transport layer" });
           }
         }
-      });
+        },
+        () => writeJson(res, 413, { error: "Gemini function call exceeds the maximum size" }),
+      );
       return true;
     }
 

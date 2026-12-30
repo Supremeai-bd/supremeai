@@ -1,6 +1,8 @@
 import { ActionPlan } from "../../actions/plan.js";
 import { env } from "../../lib/env.js";
 import { httpRequest, bearerAuth } from "../../lib/http.js";
+import { createHash } from "node:crypto";
+import { deleteServiceEnvVar, getEnvVarKeys, getServiceEnvVarValue, setServiceEnvVar } from "./index.js";
 
 // বাংলা মন্তব্য (হেলথ-গেট, ২০২৬-১২-৩০): আগের verifyFn ছিল ভুয়া ("we simulate" — সবসময়
 // true), ফলে ব্যর্থ deploy "SUCCESS" হিসেবে রেকর্ড হতো আর rollback-এর কোনো পথই ছিল না।
@@ -114,6 +116,56 @@ export function buildRenderDeployAction(serviceId: string, clearCache: boolean =
       });
       if (!res.ok) {
         throw new Error(`Render rollback failed (HTTP ${res.status}): ${JSON.stringify(res.data)}`);
+      }
+    },
+  };
+}
+
+/** বাংলা: env মানের SHA-256 (hex) — approval/audit-এ শুধু এই hash থাকে, মান নয়। */
+export function renderEnvValueHash(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+/**
+ * বাংলা (২০২৬-১২-৩০, plan P1-5): env var SET — executor-action, R2 HITL।
+ * মান শুধু এই closure-তেই থাকে: parameters/result/audit-এ কখনো যায় না (শুধু
+ * valueHash — executor audit `plan.parameters` লিখলেও leak নেই)। execute-এর
+ * আগে আগের মান (যদি থাকে) closure-তে ধরা হয় — verify ব্যর্থ হলে rollback
+ * আগের মান ফেরত দেয় বা (আগে না থাকলে) key মুছে দেয়। verify = key উপস্থিতি
+ * পুনরায় পড়া (presence-only; মান কখনো পড়া/echo হয় না)।
+ */
+export function buildRenderSetEnvAction(
+  accountId: string,
+  serviceId: string,
+  key: string,
+  value: string,
+): ActionPlan {
+  let previousValue: string | undefined;
+  let captured = false;
+  const valueHash = renderEnvValueHash(value);
+
+  return {
+    context: { provider: "render", action: "set_env_var" },
+    description: `Set env var ${key} on Render Service ${serviceId} (value hash ${valueHash.slice(0, 12)}…; value never printed) with presence verification and rollback to the previous value on failure`,
+    parameters: { accountId, serviceId, key, valueHash },
+    executeFn: async () => {
+      previousValue = await getServiceEnvVarValue(accountId, serviceId, key);
+      captured = true;
+      await setServiceEnvVar(accountId, serviceId, key, value);
+      return { serviceId, key, previouslySet: previousValue !== undefined };
+    },
+    verifyFn: async (): Promise<boolean> => {
+      const keys = await getEnvVarKeys(accountId, serviceId);
+      return keys.includes(key);
+    },
+    rollbackFn: async (): Promise<void> => {
+      if (!captured) {
+        throw new Error("Env-set rollback unavailable: previous value was not captured before execute");
+      }
+      if (previousValue !== undefined) {
+        await setServiceEnvVar(accountId, serviceId, key, previousValue);
+      } else {
+        await deleteServiceEnvVar(accountId, serviceId, key);
       }
     },
   };

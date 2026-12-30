@@ -8,8 +8,9 @@ import { RequestContextStore, roleRank } from "../policy/auth.context.js";
 import { globalApprovalManager, type ApprovalRequest } from "../policy/approvals/lifecycle.js";
 import { globalHITLManager } from "../policy/approvals/hitl.js";
 import { globalRiskEngine } from "../policy/risk.engine.js";
-import { assertBranchWriteAllowed, claimBranch } from "../lib/branch_claim.js"; // #1099 multi-agent branch-ownership guard
+import { assertBranchWriteAllowed, claimBranch, listBranchClaims } from "../lib/branch_claim.js"; // #1099 multi-agent branch-ownership guard
 import { applyPrQueueOp, assertValidEntries, parsePrQueue, serializePrQueue, reconcileLiveQueue, planQueueLabels, QUEUE_PATH, QUEUE_REPO, KNOWN_REPOS } from "../lib/pr_queue.js"; // rank-changer core (pr_pipeline_policy.agent_re_rank_via_mcp)
+import { env } from "../lib/env.js";
 
 // বাংলা মন্তব্য: agent, admin ও supremeadmin রোলের জন্য অনুমতি যাচাই।
 function requireAgentOrAbove(): void {
@@ -331,6 +332,40 @@ export function secretContentReasons(content: string): string[] {
   return reasons;
 }
 
+/**
+ * বাংলা (২০২৬-১২-৩০, lockfile incident): decoded আকার (আসল ফাইলের বাইট) —
+ * utf8 হলে সরাসরি byte-length; base64-ঘোষিত হলে প্যাডিং বাদে আনুমানিক decoded
+ * দৈর্ঘ্য (পুরো blob materialize না করে)।
+ */
+export function pushFileDecodedBytes(content: string, encoding: "utf8" | "base64"): number {
+  if (encoding !== "base64") return Buffer.byteLength(content, "utf8");
+  const compact = content.replace(/\s/g, "");
+  const padding = compact.endsWith("==") ? 2 : compact.endsWith("=") ? 1 : 0;
+  return Math.max(0, Math.floor((compact.length * 3) / 4) - padding);
+}
+
+/**
+ * বাংলা: oversize স্তরবিন্যাস — (1) ceiling-এর উপরে হলে honest refusal (GitHub
+ * Contents API >1MB ফাইল নেয় না; অনুমোদনও সেই ফাইল publish করতে পারবে না বলে
+ * approval তৈরি করে লাভ নেই), (2) autonomous সীমা (ডিফল্ট 256KB) cross করলে
+ * HITL reason (content-hash-bound approval — secret-scan-এর একই পথ)।
+ */
+export function pushFileOversizeReason(content: string, encoding: "utf8" | "base64"): string | null {
+  const bytes = pushFileDecodedBytes(content, encoding);
+  const ceiling = env.runtime.pushFileMaxContentBytes;
+  if (bytes > ceiling) {
+    throw new Error(
+      `push_file content is ${bytes} bytes — exceeds the ${ceiling}-byte GitHub Contents API ceiling ` +
+        `(TOWER_PUSH_FILE_MAX_CONTENT_BYTES). Split the file or use a git blob/tree flow; ` +
+        `admin approval cannot publish a file this API rejects.`,
+    );
+  }
+  const threshold = env.runtime.pushFileOversizeBytes;
+  return bytes > threshold
+    ? `content is large (${bytes} bytes > ${threshold}-byte autonomous limit) — human approval required before publish`
+    : null;
+}
+
 /** Why a push needs human approval (empty = autonomous agent-branch write is allowed). */
 export function pushFileHitlReasons(
   branch: string | undefined,
@@ -447,7 +482,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
   // ── GitHub: Push File & Merge PR ──
   server.tool(
     "github.push_file",
-    "Create or update a file in an authorized GitHub repository via Contents API (main branch direct-push blocked).",
+    "Create or update a file in an authorized GitHub repository via Contents API (main branch direct-push blocked). Content larger than TOWER_PUSH_FILE_OVERSIZE_BYTES (default 256KB) requires admin HITL approval bound to the exact content hash; content above the GitHub Contents API ceiling (default 1MB) is refused honestly.",
     {
       owner: z.string(),
       repo: z.string(),
@@ -503,6 +538,11 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         // বদলানো content-এ replay ব্যর্থ হবে। base64-ঘোষিত ডেটায় scan প্রযোজ্য নয়
         // (explicit flag-এ কaller-এর দায়িত্ব; বাইনারি blob-এ pattern মিলবে না)।
         if (encoding !== "base64") reasons.push(...secretContentReasons(content));
+        // বাংলা (২০২৬-১২-৩০): oversize — 256KB cross করলে admin approval (refusal নয়;
+        // dispatch cap-এর পুরনো hard-refuse-এর বদলে content-hash-bound HITL),
+        // Contents API ceiling cross করলে helper আগেই honest refusal ছোঁড়ে।
+        const oversizeReason = pushFileOversizeReason(content, encoding);
+        if (oversizeReason) reasons.push(oversizeReason);
         if (reasons.length) {
           const binding = pushFileBinding(owner, repo, branch, path, content);
           const pending = await requestWriteApproval("push_file", {
@@ -661,6 +701,32 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         return ok(data);
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_delete_file");
+        return err(e);
+      }
+    }
+  );
+
+  // বাংলা (২০২৬-১২-৩০, plan P2-11): branch-claim visibility — read-only (R0)।
+  // এজেন্ট push-এর আগে দেখতে পারে কোন ব্রাঞ্চ কার claim-এ আছে (409 এড়ানো)।
+  server.tool(
+    "github.branch_claims",
+    "List live branch-ownership claims (branch → agentId, expiry) registered via github.create_branch/push_file. Read-only: check before writing to a branch another agent may own. Pass agentId to see only your own claims.",
+    {
+      agentId: z.string().optional().describe("Filter to claims owned by this agent id (omit for all live claims)"),
+    },
+    { readOnlyHint: true, idempotentHint: true },
+    async ({ agentId }) => {
+      try {
+        requireAgentOrAbove();
+        const all = listBranchClaims();
+        const claims = agentId ? all.filter((c) => c.agentId === agentId.trim()) : all;
+        return ok({
+          count: claims.length,
+          claims,
+          note: "Claims live in Tower process memory (2h TTL) — empty here does not prove a branch is unclaimed on another Tower instance.",
+        });
+      } catch (e) {
+  console.error(e instanceof Error ? e.name : "error");
         return err(e);
       }
     }

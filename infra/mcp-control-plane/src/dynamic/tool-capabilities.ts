@@ -67,6 +67,9 @@ const SEED_RULES: ToolCapabilityRule[] = [
   { patternType:"exact", pattern:"system_deep_diagnose", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:"system:read", approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"slot_status", access:"safe", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"infisical_verify_keys", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
+  // বাংলা (২০২৬-১২-৩০): rotation *request* (metadata-only) — exact rule prefix-এর
+  // (infisical_ R4 secret) উপরে জিতে; আসল মান-লেখা admin-ই করে dashboard-এ।
+  { patternType:"exact", pattern:"infisical_request_rotation", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
   // বাংলা (২০২৬-১২-৩০): inventory/status — নাম ও sync অবস্থা মাত্র, কোনো মান নয়।
   { patternType:"exact", pattern:"infisical_audit_secrets", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"infisical_sync_status", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
@@ -109,6 +112,8 @@ const SEED_RULES: ToolCapabilityRule[] = [
   { patternType:"exact", pattern:"supabase_update_auth_config", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"github_approve_workflow_run", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"github_rerun_workflow", access:"safe", riskLevel:"R2", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
+  // বাংলা (২০২৬-১২-৩০): branch-claim visibility read-only (R0) — handler-এও agent+ gate।
+  { patternType:"exact", pattern:"github_branch_claims", access:"safe", riskLevel:"R0", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
   // #2295 follow-up: workflow cancel — rerun/approve-এর সমপর্যায়ের mutator
   // (handler-এ assertWorkflowRunMutatorও আছে; secret default মানেই agent-deny)।
   { patternType:"exact", pattern:"github_cancel_workflow_run", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
@@ -123,6 +128,11 @@ const SEED_RULES: ToolCapabilityRule[] = [
   // বাংলা (২০২৬-১২-৩০): agent redeploy *initiate* করতে পারে — executor policy
   // (render/deploy = R2) HITL approval ছাড়া execute করে না, approvalRequired:true তাই।
   { patternType:"exact", pattern:"action_render_deploy", access:"restricted", riskLevel:"R2", dataClass:"internal", requiredScope:null, approvalRequired:true, priority:200 },
+  // বাংলা (২০২৬-১২-৩০): env SET — executor R2 HITL (deploy-এর একই স্তর); মান কখনো
+  // ফেরত নয়, approval value-hash-এ বাঁধা (action.render_set_env_var)।
+  { patternType:"exact", pattern:"action_render_set_env_var", access:"restricted", riskLevel:"R2", dataClass:"internal", requiredScope:null, approvalRequired:true, priority:200 },
+  // বাংলা (২০২৬-১২-৩০): approval mining report — read-only, handler-এ admin-scope gate।
+  { patternType:"exact", pattern:"tool_policy_mining_report", access:"restricted", riskLevel:"R2", dataClass:"internal", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"policy_approve", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"remote_call", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"system_execute", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },

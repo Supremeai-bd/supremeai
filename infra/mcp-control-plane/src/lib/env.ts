@@ -248,7 +248,33 @@ export const env = {
     get mcpRateLimitMax(): number { return positiveInt("MCP_RATE_LIMIT_MAX", 60); },
     get mcpRateLimitWindowMs(): number { return positiveInt("MCP_RATE_LIMIT_WINDOW_MS", 60_000); },
     /** Tool governance caps (#686). */
-    get toolPayloadMaxBytes(): number { return positiveInt("MCP_TOOL_PAYLOAD_MAX_BYTES", 262_144); },
+    // বাংলা (২০২৬-১২-৩০, lockfile incident): dispatch hard-cap আগে 256KB ছিল —
+    // 520K package-lock.json push dispatch-এই refuse হতো, HITL-এর সুযোগই ছিল না।
+    // এখন স্তরবদ্ধ: dispatch hard-cap 2MB (transport-সমতুল্য), আর >256KB-র *tool*
+    // push_file-এ content-hash-bound HITL দিয়ে যায় (নিচের pushFile* knob) —
+    // refusal নয়, অনুমোদন। ছোট knob deployment-এ ইচ্ছেমতো ছোট করা যায়।
+    get toolPayloadMaxBytes(): number { return positiveInt("MCP_TOOL_PAYLOAD_MAX_BYTES", 2_097_152); },
+    /** push_file oversize HITL threshold: decoded content এর চেয়ে বড় হলে admin approval (স্বয়ংক্রিয় নয়)। */
+    get pushFileOversizeBytes(): number { return positiveInt("TOWER_PUSH_FILE_OVERSIZE_BYTES", 262_144); },
+    /** push_file absolute ceiling: এর চেয়ে বড় decoded content GitHub Contents API নেয় না — honest refusal। */
+    get pushFileMaxContentBytes(): number { return positiveInt("TOWER_PUSH_FILE_MAX_CONTENT_BYTES", 1_048_576); },
+    /** CI-repair loop-guard: একই workflow run-এ agent-tier rerun-এর window-ভিত্তিক cap (plan P0-2)। */
+    get githubRerunLoopCap(): number { return positiveInt("GITHUB_RERUN_LOOP_CAP", 2); },
+    get githubRerunLoopWindowMs(): number { return positiveInt("GITHUB_RERUN_LOOP_WINDOW_MS", 3_600_000); },
+    /** Error-budget autonomy (plan P2-10): per-action ব্যর্থতার হার budget cross করলে
+     *  R0/R1 auto-allow → REQUIRE_APPROVAL-এ নামে। admin-এর off-switch:
+     *  ERROR_BUDGET_AUTONOMY_ENABLED=0। window-ভিত্তিক বলে সাফল্য জমলে নিজে থেকে সারে। */
+    get errorBudgetEnabled(): boolean {
+      const raw = (process.env.ERROR_BUDGET_AUTONOMY_ENABLED ?? "true").trim().toLowerCase();
+      return !["0", "false", "off", "no"].includes(raw);
+    },
+    get errorBudgetMinSamples(): number { return positiveInt("ERROR_BUDGET_MIN_SAMPLES", 5); },
+    get errorBudgetMinFailures(): number { return positiveInt("ERROR_BUDGET_MIN_FAILURES", 3); },
+    get errorBudgetMaxFailureRate(): number {
+      const parsed = Number.parseFloat(process.env.ERROR_BUDGET_MAX_FAILURE_RATE ?? "");
+      return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : 0.34;
+    },
+    get errorBudgetWindow(): number { return positiveInt("ERROR_BUDGET_WINDOW", 20); },
     get toolResultMaxBytes(): number { return positiveInt("MCP_TOOL_RESULT_MAX_BYTES", 524_288); },
     get toolTimeoutMs(): number { return positiveInt("MCP_TOOL_TIMEOUT_MS", 30_000); },
     get toolRateLimitMax(): number { return positiveInt("MCP_TOOL_RATE_LIMIT_MAX", 20); },
@@ -396,6 +422,15 @@ export function validateRuntimeKnobs(): void {
   void env.runtime.mcpRateLimitMax;
   void env.runtime.mcpRateLimitWindowMs;
   void env.runtime.toolPayloadMaxBytes;
+  void env.runtime.pushFileOversizeBytes;
+  void env.runtime.pushFileMaxContentBytes;
+  void env.runtime.githubRerunLoopCap;
+  void env.runtime.githubRerunLoopWindowMs;
+  void env.runtime.errorBudgetEnabled;
+  void env.runtime.errorBudgetMinSamples;
+  void env.runtime.errorBudgetMinFailures;
+  void env.runtime.errorBudgetMaxFailureRate;
+  void env.runtime.errorBudgetWindow;
   void env.runtime.toolResultMaxBytes;
   void env.runtime.toolTimeoutMs;
   void env.runtime.toolRateLimitMax;

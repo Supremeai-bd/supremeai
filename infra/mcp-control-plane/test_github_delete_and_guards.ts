@@ -150,6 +150,40 @@ async function main(): Promise<void> {
       const prData2 = JSON.parse(prDegraded.content[0].text);
       assert.equal(prData2.number, 7, "PR still created when drift check fails");
       assert.equal(prData2.baseDrift.status, "unknown");
+
+      // 8. oversize (lockfile incident, ২০২৬-১২-৩০): >256KB content agent branch-এও
+      // HITL (refusal নয়) — content-hash-bound approval-এর পর PUT চলে।
+      dispatched = [];
+      const bigLine = '{"name":"lock-line","version":"1.0.0","resolved":"https://example.test/x.tgz"}\n';
+      const bigContent = bigLine.repeat(4000); // ~332KB decoded
+      assert.ok(Buffer.byteLength(bigContent, "utf8") > 262_144, "fixture must exceed the 256KB autonomous limit");
+      const bigPush = await runAs("agent", () => pushFile({
+        ...base, path: "package-lock.json", branch: "feature/frontend-audit-fixes", message: "lock",
+        content: bigContent,
+      }));
+      assert.equal(bigPush.isError, undefined, bigPush.content[0]?.text);
+      const bigPending = JSON.parse(bigPush.content[0].text);
+      assert.equal(bigPending.action, "HITL_APPROVAL_REQUIRED");
+      assert.match(JSON.stringify(bigPending.reasons), /256KB|autonomous limit|content is large/, "oversize reason present");
+      assert.deepEqual(dispatched, [], "no PUT before admin approval for oversize");
+      globalApprovalManager.resolveRequest(bigPending.requestId, "APPROVED");
+      const bigRetry = await runAs("agent", () => pushFile({
+        ...base, path: "package-lock.json", branch: "feature/frontend-audit-fixes", message: "lock",
+        content: bigContent, approvalRequestId: bigPending.requestId,
+      }));
+      assert.equal(bigRetry.isError, undefined, bigRetry.content[0]?.text);
+      assert.ok(dispatched.some((d) => d.method === "PUT" && d.url.includes("/contents/package-lock.json")), "approved oversize push PUTs");
+
+      // 9. ceiling: decoded >1MB → honest refusal (GitHub Contents API), approval তৈরি হয় না।
+      dispatched = [];
+      const hugeContent = bigLine.repeat(14_000); // ~1.16MB decoded
+      assert.ok(Buffer.byteLength(hugeContent, "utf8") > 1_048_576, "fixture must exceed the 1MB ceiling");
+      const hugePush = await runAs("agent", () => pushFile({
+        ...base, path: "huge.json", branch: "agent/work-1", message: "huge", content: hugeContent,
+      }));
+      assert.equal(hugePush.isError, true);
+      assert.match(hugePush.content[0].text, /Contents API ceiling/);
+      assert.deepEqual(dispatched, [], "no HTTP for over-ceiling content");
     });
     console.log("github.delete_file + secret-scan + create_pr drift (offline handler) PASS");
   } finally {

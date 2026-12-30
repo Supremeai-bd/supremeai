@@ -56,7 +56,7 @@ import { initTaskRegistry } from "./tasks/task-registry.js";
 // বাংলা মন্তব্য: route বডিগুলো src/http/*.ts-এ (line-budget hotspot ভাঙা); caller-resolution ও
 // auth/step-up/CORS gate এখনো এই ফাইলেই, সব handler-এর আগে চলে। src/http/ পুরোটাই
 // tiny_brain_pr_guard SECRET_PREFIXES-এ — তাই সরানো route-ও মানুষের রিভিউ ছাড়া বদলায় না।
-import { isMcpInitializeRequest, MAX_REQUEST_BYTES, requestPath, setRequestAcceptsGzip, startHealthWatchdog, writeJson, writeNameAuthDenial, type RouteContext } from "./http/common.js";
+import { isMcpInitializeRequest, MAX_REQUEST_BYTES, readBoundedUtf8Body, requestPath, setRequestAcceptsGzip, startHealthWatchdog, writeJson, writeNameAuthDenial, type RouteContext } from "./http/common.js";
 import { handleHealthLiveRoutes, handleHealthOpsRoutes } from "./http/health_routes.js";
 import { handleCiAttestationRoutes } from "./http/ci_routes.js";
 import { handleClientRoutes } from "./http/client_routes.js";
@@ -567,11 +567,9 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       // forever — the live Gemini Spark failure. Canonical stateful pattern:
       // existing requests route by Mcp-Session-Id header; only a fresh
       // `initialize` (no header) mints a NEW per-session transport + server.
-      let body = "";
-      // বাংলা মন্তব্য: Buffer-chunk সরাসরি toString() করলে chunk-সীমায় ভাঙা বহু-বাইট UTF-8 অক্ষর (বাংলা) U+FFFD হয়ে যায় — setEncoding Node-এর StringDecoder দিয়ে অক্ষর জোড়া লাগায়
-      req.setEncoding("utf8");
-      req.on("data", (chunk) => { body += chunk.toString(); });
-      req.on("end", async () => {
+      // বাংলা (২০২৬-১২-৩০): bounded streaming reader (common.ts) — chunked
+      // Content-Length bypass বন্ধ; multi-byte UTF-8 split-ও সেখানে সামলানো।
+      readBoundedUtf8Body(req, MAX_REQUEST_BYTES, async (body) => {
         let parsedBody: any;
         try {
           if (body) parsedBody = JSON.parse(body);
@@ -772,7 +770,9 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         if (httpTransport.sessionId && !dropped) {
           httpSessions.set(httpTransport.sessionId, { transport: httpTransport, server: sessionServer, client: effectiveClient, lastActivityMs: Date.now(), slot: slotBinding });
         }
-      });
+        },
+        () => writeJson(res, 413, { error: "MCP request exceeds the maximum size" }),
+      );
       return;
     }
 
