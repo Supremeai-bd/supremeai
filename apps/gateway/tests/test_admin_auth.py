@@ -637,3 +637,50 @@ def test_production_jwt_secret_fails_closed_without_configured_key(monkeypatch):
         auth.get_jwt_secret()
 
     assert exc_info.value.status_code == 503
+
+
+def _capability_headers(client):
+    res = client.post("/api/admin/login", json={"email": "admin@supremeai.com", "password": "secret123"})
+    if res.status_code == 200 and "token" in res.json():
+        token = res.json()["token"]
+    else:  # full-suite run-এ আগের test-এর env leak (TOTP) login আটকাতে পারে — সরাসরি token
+        token = issue_admin_jwt(uid="admin-123", email="admin@supremeai.com", role="admin")
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _seed_capability_proposal(tmp_path, monkeypatch):
+    monkeypatch.setenv("BRAIN_CAPABILITY_PROPOSALS_PATH", str(tmp_path / "props.jsonl"))
+    monkeypatch.setenv("BRAIN_CAPABILITY_STAGING_PATH", str(tmp_path / "staging.json"))
+    from core.self_evolution import capability_onboarding as onb
+
+    entry = {"id": "demo-entry", "name": "Demo", "kind": "agent-skill", "license": "MIT",
+             "risk": "low", "trust_tier": "official", "install_mode": "skill-manifest",
+             "url": "https://example.com/demo", "repo": "o/demo",
+             "addresses_needs": ["skill_authoring"]}
+    rec = {"id": "demo-entry", "score": 1.2, "matched_needs": ["skill_authoring"]}
+    rows = onb.make_proposals([rec], [entry], [], "2026-12-30T00:00:00Z")
+    onb.save_store(onb.store_path(), rows)
+    return rows[0]["id"]
+
+
+def test_capability_proposals_require_platform_owner(client):
+    res = client.get("/api/admin/capability-proposals")
+    assert res.status_code in (401, 403)
+
+
+def test_capability_proposal_admin_approve_and_install_flow(client, tmp_path, monkeypatch):
+    pid = _seed_capability_proposal(tmp_path, monkeypatch)
+    headers = _capability_headers(client)
+
+    listed = client.get("/api/admin/capability-proposals?status=pending", headers=headers)
+    assert listed.status_code == 200
+    assert [p["id"] for p in listed.json()["proposals"]] == [pid]
+
+    approved = client.post(f"/api/admin/capability-proposals/{pid}/approve",
+                           json={}, headers=headers)
+    assert approved.status_code == 200
+    assert approved.json()["proposal"]["status"] == "approved"
+
+    installed = client.post("/api/admin/capability-proposals/install-approved", headers=headers)
+    assert installed.status_code == 200
+    assert installed.json()["installed"] == 1
