@@ -404,9 +404,9 @@
   },
   "graph": {
     "modules": 2232,
-    "edges": 5924,
+    "edges": 5925,
     "edge_kinds": {
-      "dispatch": 390,
+      "dispatch": 391,
       "dynamic": 61,
       "import": 4558,
       "shell": 18,
@@ -823,8 +823,8 @@
       "@.github/workflows/_nightly-monitors.yml": 1758,
       "@.github/workflows/ops-maintenance.yml": 1757,
       "@.github/workflows/_cd-deploy.yml": 1697,
+      "@.github/workflows/brain-dataset-refresh.yml": 1691,
       "@.github/workflows/_ci-mirror-sync.yml": 1690,
-      "@.github/workflows/brain-dataset-refresh.yml": 1689,
       "@.github/workflows/_cd-rollback.yml": 7,
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
@@ -70119,6 +70119,7 @@
     "ops.ci.check_opportunistic_audit": {
       "entrypoints": [
         "@.github/workflows/_nightly-governance.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/unified-pipeline.yml"
@@ -73791,11 +73792,13 @@
     },
     "ops.ci.resolve_execution_tier": {
       "entrypoints": [
+        "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/unified-pipeline.yml"
       ],
       "via": [
+        "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/unified-pipeline.yml"
