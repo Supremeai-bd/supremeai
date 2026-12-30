@@ -177,7 +177,7 @@ class SkillManager:
                     "__builtins__": _SAFE_SKILL_BUILTINS,
                     "BaseSkill": BaseSkill,
                 }
-                exec(code_content, exec_globals, local_env)  # nosemgrep: semgrep.supremeai-no-raw-eval -- gated by require_in_process_codegen_allowed + AST-vetted
+                exec(code_content, exec_globals, local_env)  # nosemgrep: semgrep.supremeai-no-raw-eval -- gated by inprocess_codegen_enabled() (core.security.codegen_gate, L118-এ hard-deny) + AST-vetted
 
                 for item in local_env.values():
                     if isinstance(item, type) and issubclass(item, BaseSkill) and item != BaseSkill:
