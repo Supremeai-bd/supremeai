@@ -42,11 +42,12 @@ on:
           - cpu
           - v5e1
       colab_mode:
-        description: "Colab task: smoke (GPU check) or train-lora-qwen35 (LoRA SFT on Qwen3.5-0.8B)"
+        description: "Colab task: smoke-and-train-lora-qwen35 (default: GPU smoke + LoRA SFT), smoke, or train-lora-qwen35"
         required: false
-        default: "smoke"
+        default: "smoke-and-train-lora-qwen35"
         type: choice
         options:
+          - smoke-and-train-lora-qwen35
           - smoke
           - train-lora-qwen35
       tiny_brain_model:
@@ -299,10 +300,10 @@ jobs:
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
           INFISICAL_ALLOW_EMPTY: "1"
           COLAB_SPEC: ${{ inputs.colab_spec || 't4' }}
-          COLAB_MODE: ${{ inputs.colab_mode || 'smoke' }}
+          COLAB_MODE: ${{ inputs.colab_mode || 'smoke-and-train-lora-qwen35' }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$COLAB_MODE" = "train-lora-qwen35" ]; then
+          if [ "$COLAB_MODE" = "train-lora-qwen35" ] || [ "$COLAB_MODE" = "smoke-and-train-lora-qwen35" ]; then
             cat <<'PY' > /tmp/colab_train_qwen35.py
           import json, os, subprocess, sys
           def sh(cmd):
@@ -311,6 +312,8 @@ jobs:
               if r.stdout: print(r.stdout[-1500:])
               if r.stderr: print(r.stderr[-1000:], file=sys.stderr)
               if r.returncode != 0: raise SystemExit(r.returncode)
+          import torch
+          print("SMOKE:", sys.version.split()[0], "torch=", torch.__version__, "cuda=", torch.cuda.is_available())
           sh("nvidia-smi --query-gpu=name,memory.total --format=csv")
           sh("pip install -q 'transformers>=4.50' peft trl accelerate datasets safetensors")
           sh("rm -rf /tmp/repo && git clone --depth 1 https://github.com/Supremeai-bd/supremeai.git /tmp/repo")
