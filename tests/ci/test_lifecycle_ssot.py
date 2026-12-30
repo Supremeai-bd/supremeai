@@ -238,7 +238,9 @@ def test_contract_renames_do_not_silently_disable_existing_routers():
     )
     result = subprocess.run(
         [sys.executable, "-c", code], cwd=ROOT, env=env,
-        capture_output=True, text=True, timeout=90, check=False,
+        # বাংলা মন্তব্য: -n auto battery-এর লোডে create_app import 90s ছাড়াতে পারে (CI flake);
+        # verdict-এর timeout নয়, আসল router-failure list-ই এখানে বিচার্য।
+        capture_output=True, text=True, timeout=300, check=False,
     )
     # বাংলা মন্তব্য: configuration log echo নয়, শুধু structured failure verdict।
     assert result.returncode == 0

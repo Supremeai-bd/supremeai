@@ -103,7 +103,9 @@ SHARED_BASENAMES = (
 )
 #: বাংলা: import alias-এর source root (PYTHONPATH=.:core; scripts/ci-তে sibling import)।
 # বাংলা মন্তব্য (#2631): মৃত core/|src/|scripts/ রুট → লাইভ apps/* রুট (pytest.ini pythonpath = . apps apps/core অনুযায়ী)।
-SOURCE_ROOTS = ("apps/core/", "apps/gateway/", "apps/browser/", "ops/ci/", "ops/lib/")
+# বাংলা মন্তব্য: "apps/" root-ও যোগ — PYTHONPATH-এ apps/ থাকায় `core.billing.*` /
+# `gateway.services.*` top-level import হিসেবে আসে (নইলে সেই import মিস হয়ে FULL দরকারি PR reuse পেয়ে যেত)।
+SOURCE_ROOTS = ("apps/", "apps/core/", "apps/gateway/", "apps/browser/", "ops/ci/", "ops/lib/")
 #: বাংলা: এত সাধারণ নাম যে reference-মিল অর্থহীন শব্দ-মিল হতো।
 GENERIC_BASENAMES = {"__init__.py", "README.md", "index.ts", "index.js", "main.py", "app.py", "utils.py"}
 MIN_REFERENCE_LEN = 6
