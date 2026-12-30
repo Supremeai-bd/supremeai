@@ -40,7 +40,7 @@ Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, 
 
 ## Module map (`core/*.py`, #1052)
 
-`core/` keeps 137 modules flat at its root. This map groups them by subsystem so a
+`core/` keeps 136 modules flat at its root. This map groups them by subsystem so a
 
 module can be found without scrolling the whole directory. It is enforced by
 `tests/ci/test_core_flat_ratchet.py`:
@@ -53,7 +53,7 @@ module can be found without scrolling the whole directory. It is enforced by
 | Configuration & flags | `config.py`, `config_registry.py`, `feature_flags.py`, `feature_flag_service.py`, `ld_client.py`, `logging_config.py` | `core/config/` (data files), `core/cache/` (`cache/config_cache.py`), `core/configuration/` (config_* + parsers/validation/proxy/constants/operational_configs) |
 | App bootstrap & lifecycle | `__init__.py`, `main.py`, `app.py`, `app_builder.py`, `lifespan.py`, `shutdown.py`, `startup_validator.py`, `selfcheck.py`, `factory.py`, `base.py`, `exceptions.py`, `service_container.py`, `service_registry.py`, `bg_tasks.py`, `worker.py`, `in_process_dispatcher.py`, `scheduled_task_sweep.py`, `release_info.py`, `version.py`, `conftest.py` | `core/api/` |
 | Database & state | `db.py`, `db_ssl.py`, `db_schema_gate.py`, `neon_repository.py`, `state_store.py`, `schema_exporter.py`, `schema_validator.py`, `presence_registry.py`, `connection_registry.py` | `core/database/` |
-| Security, policy & sandboxing | `secret_policy.py`, `secret_utils.py`, `action_policy.py`, `effective_policy.py`, `execution_policy.py`, `task_policy.py`, `url_policy.py`, `upload_validator.py`, `ip_blocklist_manager.py`, `firebase_auth.py`, `otp_router.py`, `ast_security_scanner.py`, `container_auditor.py`, `microvm_sandbox.py`, `autonoguard_engine.py`, `immune_system.py`, `sentinel_agent.py`, `enum_guard.py`, `admin_god.py`, `universal_rules.py`, `rules_mutator.py`, `api_key_vault.py`, `web_learning_policy.py` | `core/security/` |
+| Security, policy & sandboxing | `secret_policy.py`, `secret_utils.py`, `action_policy.py`, `effective_policy.py`, `execution_policy.py`, `task_policy.py`, `url_policy.py`, `upload_validator.py`, `ip_blocklist_manager.py`, `firebase_auth.py`, `otp_router.py`, `ast_security_scanner.py`, `container_auditor.py`, `microvm_sandbox.py`, `autonoguard_engine.py`, `immune_system.py`, `sentinel_agent.py`, `enum_guard.py`, `universal_rules.py`, `rules_mutator.py`, `api_key_vault.py`, `web_learning_policy.py` | `core/security/` |
 | Agents & orchestration | `agent_chat_loop.py`, `agent_factory.py`, `agent_heartbeat.py`, `agent_mailbox.py`, `agent_registry.py`, `agent_review_workflow.py`, `agent_supervisor.py`, `agent_tool_policy.py`, `agent_tool_specs.py`, `dag_planner.py`, `decision_engine.py`, `task_contract.py`, `task_router.py`, `tool_loop.py`, `loop_guard.py`, `skill_manager.py`, `skill_catalog.py`, `multi_platform_orchestrator.py`, `kaggle_orchestrator.py`, `swarm_pubsub.py` | `core/agents/` |
 | MCP, tools & capabilities | `tower_tool_response.py`, `capability_activation.py`, `capability_discovery.py`, `capability_gateway.py`, `capability_seam.py`, `integration_layer.py`, `marketplace_registry_sync.py`, `target_registry.py` | `core/mcp_runtime/`, `core/tools/` |
 | Browser & web sessions | `browser_compat_store.py`, `browser_session_catalog.py`, `browser_session_manager.py`, `browser_session_vault.py`, `playwright_manager.py`, `web_ai_session_bridge.py`, `human_behavior.py`, `http_client.py` | `core/tools/browser/` |

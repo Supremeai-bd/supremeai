@@ -140,7 +140,7 @@ AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, n
 - **`DEC-4` support window পিন:** **`30 দিন` (`2026-12-15` → `2027-01-14`) অথবা `2টি release cycle` (যেটি পরে হয়)** — এর আগে কোনো `sys.modules` alias বা facade মুছে ফেলা হবে না।
 - **`DEC-1` (`core/knowledge/`):** বিদ্যমান সব ফাইল (8টি) ও নতুন সরানো ৩টি ফাইলে `boundary_sanitization_guard.py`-এর Layer-1/2 content স্ক্যানে `0 violations` পাওয়া যাওয়ায় [`scripts/ci/boundary_sanitization_guard.py`](../../ops/ci/boundary_sanitization_guard.py)-এর `APPROVED_SUBTREES["core"]`-এ `"knowledge"` যোগ করা হয়েছে।
 - **R3 Batch 1a (`cluster-knowledge-indexing` — অংশ ১/২):** `< 100,000` char PR diff সীমা (`rules.yml` / `#1766`) মানতে ব্যাচটি দুই ভাগে ভাগ করা হয়েছে:
-  - **সরানো (৩টি, thin `sys.modules` alias সহ):** `core/code_indexer.py`, `core/markdown_indexer.py`, `core/context_synthesizer.py` → `core/knowledge/*.py`। সব ২টি production caller ও ২টি test caller canonical পথে হালনাগাদ। চুক্তি টেস্ট: [`tests/ops/test_knowledge_indexing_relocation.py`](../../tests/ops/test_knowledge_indexing_relocation.py)।
+  - **সরানো (৩টি, thin `sys.modules` alias সহ):** `core/code_indexer.py`, `core/markdown_indexer.py`, `core/context_synthesizer.py` → `core/knowledge/*.py`। সব ২টি production caller ও ২টি test caller canonical পথে হালনাগাদ। চুক্তি টেস্ট: [`tests/ops/test_module_relocations.py`](../../tests/ops/test_module_relocations.py)।
   - **পুনঃশ্রেণিবিন্যাস (সরানো হয়নি):** `core/memory_manager.py` হলো `FreeTierMemoryManager` (Render 512MB `psutil`/`gc` RAM গার্ড — knowledge/RAG মেমোরি নয়, `test_memory_ownership_1093.py:8`)। তাই এটিকে `core/knowledge/`-এ না সরিয়ে monitoring/health পর্যালোচনা বা R4-এর জন্য রাখা হয়েছে।
   - **R3 Batch 1b (পরবর্তী PR):** `core/unified_memory.py` ও `core/embeddings.py` (563L > 450L `new_code_budget_guard` সীমা; `_STOPWORDS` টেবিলটি আলাদা `core/knowledge/_embedding_stopwords.py`-এ ভাগ করে ও সংশ্লিষ্ট caller-সহ পরবর্তী ব্যাচে সরানো হবে)।
 
@@ -148,38 +148,38 @@ AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, n
 
 - **PR `#2343`:** `c016890090265a87e90d48a89c576584b45cd4a4` (R3 Batch 1a মার্জ)।
 - **R3 Batch 1b (`cluster-knowledge-indexing` সম্পন্ন):** `core/unified_memory.py` → `core/knowledge/unified_memory.py` (291L, `store_long_term_memory` → `_store_long_term_with_summary` ডেলিগেশন) এবং `core/embeddings.py` → `core/knowledge/embeddings.py` (393L) + `core/knowledge/_embedding_stopwords.py` (21L, 157 stopword, `embeddings._STOPWORDS` হিসেবে re-export)।
-- **Alias ও Caller:** ৬-লাইনের `sys.modules` shim বহাল (`33 → 35`, `DEC-4` উইন্ডো পর্যন্ত)। ১৪ prod, ৭ test ও ৩ script/guard (`check_gateway_bypass.py:54` সহ) caller `core.knowledge.*`-এ হালনাগাদ; [`test_knowledge_indexing_relocation.py`](../../tests/ops/test_knowledge_indexing_relocation.py) সম্প্রসারিত। `core/memory_manager.py` ও `silent_errors_baseline.json` অপরিবর্তিত; ৫টি `DEC-6` অবশিষ্ট ব্রাঞ্চ অপরিবর্তিত।
+- **Alias ও Caller:** ৬-লাইনের `sys.modules` shim বহাল (`33 → 35`, `DEC-4` উইন্ডো পর্যন্ত)। ১৪ prod, ৭ test ও ৩ script/guard (`check_gateway_bypass.py:54` সহ) caller `core.knowledge.*`-এ হালনাগাদ; [`test_module_relocations.py`](../../tests/ops/test_module_relocations.py) সম্প্রসারিত। `core/memory_manager.py` ও `silent_errors_baseline.json` অপরিবর্তিত; ৫টি `DEC-6` অবশিষ্ট ব্রাঞ্চ অপরিবর্তিত।
 
 ## ১২. R3 Batch 2a — `core/routing/` (PR 1/7, base `70f56582`)
 
 - **PR `#2345`:** `893b834a088bc2edd8a38aa10261010775b49e0f` (R3 Batch 1b মার্জ; `#2346` `70f56582`-এ পূর্বের similarity-lock ফিক্স)।
 - **সরানো (৪টি, ৬-লাইনের `sys.modules` alias সহ, `35 → 39`):** `intent_router`, `intent_router_v2` (পৃথক শ্রেণি বহাল; ডুপ্লিকেশন এড়াতে `score_action_keywords` / `chat_fallback_action` / `select_best_action` শেয়ার), `ai_routing` (`parents[2]`/`parents[1]` আপেক্ষিক পাথ হালনাগাদ), `dag_planner` → `core/routing/`। সব caller (`gateway/service/compat/admin_platform.py:116` সহ) ও টেস্ট হালনাগাদ।
-- **`DEC-1` (`core/routing/`):** `0` Layer-1/2 violation নিশ্চিত করে [`boundary_sanitization_guard.py`](../../ops/ci/boundary_sanitization_guard.py)-এ `"routing"` যুক্ত। `bandit_sast_baseline.json` ও `silent_errors_baseline.json`-এ `core/ai_routing.py` → `core/routing/ai_routing.py` (1:1)। চুক্তি টেস্ট: [`test_routing_orchestration_relocation.py`](../../tests/ops/test_routing_orchestration_relocation.py)।
+- **`DEC-1` (`core/routing/`):** `0` Layer-1/2 violation নিশ্চিত করে [`boundary_sanitization_guard.py`](../../ops/ci/boundary_sanitization_guard.py)-এ `"routing"` যুক্ত। `bandit_sast_baseline.json` ও `silent_errors_baseline.json`-এ `core/ai_routing.py` → `core/routing/ai_routing.py` (1:1)। চুক্তি টেস্ট: [`test_module_relocations.py`](../../tests/ops/test_module_relocations.py)।
 
 ## ১৩. R3 Batch 2b — `core/routing/task_router.py` (PR 2/7, base `35f292e0`)
 
 - **PR `#2348`:** `35f292e0ce055034c59dbc93a80529cd2ce798b4` (R3 Batch 2a মার্জ; `#2347` `5e287ff0`-এ deploy reconciliation ledger-এর ওপর রিবেস ও `intent_router_v2.py` `py/polynomial-redos` ফিক্সসহ)।
 - **সরানো (১টি, ৬-লাইনের `sys.modules` alias সহ, `39 → 40`):** `core/task_router.py` → `core/routing/task_router.py` (৪৫০L সীমার মধ্যে রাখতে মডেল/ধ্রুবক `core/routing/_task_router_models.py`-এ বিভক্ত; পূর্বের lease-grant/verify ডুপ্লিকেশন `_grant_lease_locked` ও `_require_active_lease_locked`-এ একীভূত)। ৪টি prod (`mesh.py`, `mesh_tasks.py`, `github_webhook.py`, `mcp_server.py`) ও ৩টি test caller হালনাগাদ।
-- **বেসলাইন/টেস্ট:** `scripts/ops/silent_errors_baseline.json`-এ `core/task_router.py:521` → `core/routing/task_router.py:369` (1:1); [`test_routing_orchestration_relocation.py`](../../tests/ops/test_routing_orchestration_relocation.py)-এ `task_router` যুক্ত।
+- **বেসলাইন/টেস্ট:** `scripts/ops/silent_errors_baseline.json`-এ `core/task_router.py:521` → `core/routing/task_router.py:369` (1:1); [`test_module_relocations.py`](../../tests/ops/test_module_relocations.py)-এ `task_router` যুক্ত।
 
 ## ১৪. R3 Batch 2c-i — `multi_platform_orchestrator` (PR 3a, base `1b22e3b0`)
 
 - **PR `#2350`:** `1b22e3b06b26f70031ae288f2595c23cee1862b2` (R3 Batch 2b মার্জ)।
 - **বিভাজন নোট:** `rules.yml`-এর `< 100,000` char diff সীমা কঠোরভাবে মানতে Batch 2c দুটি অংশে ভাগ করা হয়েছে — 2c-i (`multi_platform_orchestrator`) ও 2c-ii (`kaggle_orchestrator`)।
 - **সরানো (১টি, ৬-লাইনের `sys.modules` alias সহ, `40 → 41`):** `core/multi_platform_orchestrator.py` → `core/routing/multi_platform_orchestrator.py` (ব্যাকট্র্যাকিং রেজেক্সের বদলে `O(n)` লিনিয়ার fenced-block স্ক্যানার — `py/polynomial-redos` প্রতিরোধ)। `web_ai_proxy.py` ও ৩টি test caller হালনাগাদ।
-- **বেসলাইন/টেস্ট:** `bandit_sast_baseline.json` (`B404`/`B603`) ও `silent_errors_baseline.json` (`286,308 → 386,408`) 1:1 রিনেম; [`test_routing_orchestration_relocation.py`](../../tests/ops/test_routing_orchestration_relocation.py)-এ `multi_platform_orchestrator` ও লিনিয়ার পার্সার টেস্ট যুক্ত।
+- **বেসলাইন/টেস্ট:** `bandit_sast_baseline.json` (`B404`/`B603`) ও `silent_errors_baseline.json` (`286,308 → 386,408`) 1:1 রিনেম; [`test_module_relocations.py`](../../tests/ops/test_module_relocations.py)-এ `multi_platform_orchestrator` ও লিনিয়ার পার্সার টেস্ট যুক্ত।
 
 ## ১৫. R3 Batch 2c-ii — `kaggle_orchestrator` (PR 3b, base `cbbc1fdc`)
 
 - **PR `#2352`:** `cbbc1fdc6bb70cde51c43f86bdf763a0f5d33aff` (R3 Batch 2c-i মার্জ)।
 - **সরানো (১টি, ৬-লাইনের `sys.modules` alias সহ, `41 → 42`; `cluster-routing-orchestration` ৭/৭ সম্পন্ন):** `core/kaggle_orchestrator.py` → `core/routing/kaggle_orchestrator.py` (dispatch failure লগ `status_code`/`type(e).__name__`-এ সীমিত) + `core/routing/_kaggle_kernel_template.py` (৩টি LoRA রেসিপি `_run_lora_finetune`-এ একীভূত, `404L → 315L`)। ২টি prod (`kaggle.py`, `worker_service.py`) ও ১টি test (`test_kaggle_orchestrator_dual_brain.py`) caller হালনাগাদ।
-- **বেসলাইন/টেস্ট:** `bandit_sast_baseline.json` (`B107`) ও `env_registry.json` (`CALLBACK_TOKEN`) 1:1 রিনেম; [`test_routing_orchestration_relocation.py`](../../tests/ops/test_routing_orchestration_relocation.py)-এ `kaggle_orchestrator` ও `KERNEL_TEMPLATE` কম্পাইল টেস্ট যুক্ত।
+- **বেসলাইন/টেস্ট:** `bandit_sast_baseline.json` (`B107`) ও `env_registry.json` (`CALLBACK_TOKEN`) 1:1 রিনেম; [`test_module_relocations.py`](../../tests/ops/test_module_relocations.py)-এ `kaggle_orchestrator` ও `KERNEL_TEMPLATE` কম্পাইল টেস্ট যুক্ত।
 
 ## ১৬. R3 Batch 3a — `core/security/` (৪টি মডিউল, PR 4, base `60193b1e`)
 
 - **PR `#2353`:** `60193b1eeff2d42e267fed331bd1a6732540555d` (R3 Batch 2c-ii মার্জ; `cluster-routing-orchestration` ৭/৭ সম্পন্ন)।
 - **সরানো (৪টি, ৬-লাইনের `sys.modules` alias সহ, `42 → 46`):** `api_key_vault`, `ast_security_scanner`, `ip_blocklist_manager`, `upload_validator` → `core/security/` (ইতিমধ্যেই `APPROVED_SUBTREES["core"]`-এ অনুমোদিত; `DEC-1`-এর ২টি flagged root target নিষ্পন্ন)। `secret_utils`, `secret_policy`, `url_policy`, ও `firebase_auth` রুটেই রাখা (`core.security.__init__`-এর eager `fastapi`/`core.config` ইমপোর্টের কারণে)।
-- **Caller/বেসলাইন/টেস্ট:** `core/immune_system.py`, `core/rules_mutator.py`, `gateway/service/compat/admin_platform.py:103` (`_core("core.security.api_key_vault")`), ৫টি `upload_validator` prod caller, ও ৫টি test caller হালনাগাদ; `scripts/ci/provider_key_inventory.json` 1:1 রিনেম; নতুন চুক্তি টেস্ট [`test_security_mcp_relocation.py`](../../tests/ops/test_security_mcp_relocation.py)।
+- **Caller/বেসলাইন/টেস্ট:** `core/immune_system.py`, `core/rules_mutator.py`, `gateway/service/compat/admin_platform.py:103` (`_core("core.security.api_key_vault")`), ৫টি `upload_validator` prod caller, ও ৫টি test caller হালনাগাদ; `scripts/ci/provider_key_inventory.json` 1:1 রিনেম; নতুন চুক্তি টেস্ট [`test_module_relocations.py`](../../tests/ops/test_module_relocations.py)।
 
 ## ১৭. R3 Batch 3b-i — `core/mcp_runtime/` (`mcp_allowlist`, `mcp_audit`, `mcp_client`, PR 5, base `0d1794ab`)
 
@@ -192,7 +192,7 @@ AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, n
 
 - **PR `#2356`:** `0a0710789fe5dcb36b1a17fe66e97c815da76e64` (R3 Batch 3b-i মার্জ)। **গুরুত্বপূর্ণ CI পর্যবেক্ষণ:** `PR Checks (Tier 1)`-এ `Enforce Semgrep invariants` ধাপটি পূর্ব-বিদ্যমান `core/skill_manager.py:173`-এর `exec(...)` (`supremeai-no-raw-eval`) ধরে ব্যর্থ হয় (১-লাইন import বদলানোয় ফাইলটি স্ক্যান হয়েছিল); তবে `.github/workflows/ci-pr.yml:485`-এ `auto-merge` জবের `if: !cancelled()` এবং `main`-এ `required_status_checks.checks: []` থাকায় `tests`/`codeql`/`edge-gateway` চলার আগেই PR `#2356` auto-merge হয়ে যায়। এই CI নিরাপত্তা-ফাঁক মালিকের কাছে আলাদাভাবে রিপোর্ট করা হয়েছে এবং `0a071078`-এর ওপর PR 6-এ পূর্ণ Tier 1/2/CodeQL পুনরায় চালানো হচ্ছে।
 - **সরানো (২টি, ৬-লাইনের `sys.modules` alias সহ, `49 → 51`; `cluster-security-mcp` ৯/৯ অনুমোদিত মডিউল সম্পন্ন; R3-এর মোট ২১/২১ (knowledge ৫ + routing ৭ + security/MCP ৯) অনুমোদিত রিলোকেশন সম্পন্ন):** `mcp_policy` (পূর্বের ডুপ্লিকেট ৬৩-এন্ট্রি `TOOL_PROVIDER_ACTION` ডিক্ট সরিয়ে সরাসরি `mcp_policy_schema_generated.TOOL_PROVIDER_ACTION` SSoT থেকে নেওয়া হয়েছে) ও `mcp_policy_schema_generated` → `core/mcp_runtime/`।
-- **জেনারেটর/প্যারিটি/ওয়ার্কফ্লো:** `scripts/ci/generate_mcp_policy.py` (`PY_OUT`), `scripts/ci/check_mcp_policy_parity.py`, `.github/workflows/ci-pr.yml` ও `.github/workflows/unified-pipeline.yml` (উভয় `tower` `paths-filter`-এ পুরনো shim ও নতুন `core/mcp_runtime/` পাথ উভয়ই রাখা)। ৪টি prod (`agent_tool_policy`, `memory/mcp_server`, `tool_loop`, `tools/mcp/mcp_server`) ও ৫টি test caller হালনাগাদ; [`test_security_mcp_relocation.py`](../../tests/ops/test_security_mcp_relocation.py)-এ `mcp_policy` + `mcp_policy_schema_generated` alias ও `TOOL_PROVIDER_ACTION` প্যারিটি যোগ।
+- **জেনারেটর/প্যারিটি/ওয়ার্কফ্লো:** `scripts/ci/generate_mcp_policy.py` (`PY_OUT`), `scripts/ci/check_mcp_policy_parity.py`, `.github/workflows/ci-pr.yml` ও `.github/workflows/unified-pipeline.yml` (উভয় `tower` `paths-filter`-এ পুরনো shim ও নতুন `core/mcp_runtime/` পাথ উভয়ই রাখা)। ৪টি prod (`agent_tool_policy`, `memory/mcp_server`, `tool_loop`, `tools/mcp/mcp_server`) ও ৫টি test caller হালনাগাদ; [`test_module_relocations.py`](../../tests/ops/test_module_relocations.py)-এ `mcp_policy` + `mcp_policy_schema_generated` alias ও `TOOL_PROVIDER_ACTION` প্যারিটি যোগ।
 
 ## ১৯. R4–R8 ক্লোজআউট — অবশিষ্ট caller, `DEC-1` সম্পূর্ণতা ও চুক্তি টেস্ট (PR 7/8, চূড়ান্ত, base `be1f7383`)
 
