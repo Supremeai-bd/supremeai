@@ -75,7 +75,7 @@ export function validateNewIssueLabels(labels: readonly string[], existing: Read
 }
 
 type Request = (url: string, opts?: HttpOptions) => Promise<HttpResponse<unknown>>;
-const scopedBase = /^https:\/\/api\.github\.com\/repos\/Supremeai-bd\/(supremeai|supremeai-public)$/i;
+const scopedBase = /^https:\/\/api\.github\.com\/repos\/Supremeai-bd\/(supremeai|supremeai-public|supremeai-blood)$/i;
 
 export async function prepareIssueLabels(
   labels: readonly string[], baseUrl: string, headers: Record<string, string>, request: Request = httpRequest,

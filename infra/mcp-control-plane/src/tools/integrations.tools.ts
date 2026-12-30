@@ -190,7 +190,7 @@ function infisicalCtx(environment?: string, secretPath?: string) {
 
 // বাংলা মন্তব্য: সুপ্রিম এআই অনুমোদিত রিপোজিটরি তালিকা (Allowlist - Default-Deny)
 export const ALLOWED_ORGS = new Set(["supremeai-bd"]);
-export const ALLOWED_REPOS = new Set(["supremeai", "supremeai-public"]);
+export const ALLOWED_REPOS = new Set(["supremeai", "supremeai-public", "supremeai-blood"]);
 
 export function assertAuthorizedRepo(owner: string, repo: string, tool: string): void {
   if (!ALLOWED_ORGS.has(owner.trim().toLowerCase()) || !ALLOWED_REPOS.has(repo.trim().toLowerCase())) {
@@ -1744,7 +1744,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
     {
       action: z.enum(["promote", "demote", "set_position", "add", "remove", "set_status"]).describe("Rank operation to apply"),
       pr: z.number().int().positive().describe("PR number"),
-      repo: z.enum(["supremeai", "supremeai-public"]).optional().describe("Cross-repo dimension (default: supremeai)"),
+      repo: z.enum(["supremeai", "supremeai-public", "supremeai-blood"]).optional().describe("Cross-repo dimension (default: supremeai)"),
       position: z.number().int().min(1).optional().describe("1-based target rank (set_position/add)"),
       level: z.number().int().min(1).max(3).optional().describe("Priority level 1/2/3 (add)"),
       lane: z.enum(["bridge", "agent", "owner-merge"]).optional().describe("Merge lane (add)"),
@@ -1886,7 +1886,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
       body: JSON.stringify(payload),
     });
   };
-  const issueRepoSchema = z.enum(["supremeai", "supremeai-public"]).optional().default("supremeai");
+  const issueRepoSchema = z.enum(["supremeai", "supremeai-public", "supremeai-blood"]).optional().default("supremeai");
   const issueOwnerSchema = z.literal("Supremeai-bd").optional().default("Supremeai-bd");
 
   server.tool(
