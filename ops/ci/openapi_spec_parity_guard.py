@@ -33,6 +33,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
 import json
 import os
@@ -285,7 +286,7 @@ def check_gateway(*, allow_missing_fastapi: bool = False) -> int:
     return result.returncode
 
 
-def run_self_test() -> int:
+def run_self_test(as_json: bool = False) -> int:
     """বাংলা: নেটওয়ার্ক ও অ্যাপ ছাড়া গার্ডের নিজের যুক্তি প্রমাণ।"""
     failures: list[str] = []
     spec = {"paths": {"/a": {"get": {"operationId": "a_get"}, "parameters": [{}]},
@@ -303,8 +304,12 @@ def run_self_test() -> int:
     if failures:
         for failure in failures:
             print(f"❌ {failure}", file=sys.stderr)
+        if as_json:
+            print(json.dumps({"ok": False, "mode": "self-test", "failures": failures}, ensure_ascii=False, indent=2))
         return 1
-    print("✅ openapi spec parity self-test: inventory, empty spec and decorator regex all hold")
+    print("✅ openapi spec parity self-test: inventory, empty spec and decorator regex all hold", file=sys.stderr if as_json else sys.stdout)
+    if as_json:
+        print(json.dumps({"ok": True, "mode": "self-test", "failures": []}, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -320,10 +325,16 @@ def main(argv: list[str] | None = None) -> int:
                         help="record today's deficit as the accepted baseline (say why in the PR)")
     parser.add_argument("--write-inventory", action="store_true",
                         help="record every currently documented operation (regenerate after a reviewed loss)")
+    parser.add_argument("--json", action="store_true", help="stdout JSON (agent contract; human lines to stderr)")
     args = parser.parse_args(argv)
     if args.self_test:
-        return run_self_test()
+        return run_self_test(as_json=args.json)
     if args.gateway:
+        if args.json:
+            with contextlib.redirect_stdout(sys.stderr):
+                rc = check_gateway()
+            print(json.dumps({"ok": rc == 0, "mode": "gateway"}, ensure_ascii=False, indent=2))
+            return rc
         return check_gateway()
     if args.write_baseline:
         spec_ops = operations(json.loads(SPEC.read_text(encoding="utf-8")))
@@ -335,7 +346,9 @@ def main(argv: list[str] | None = None) -> int:
                      "এই সংখ্যা বাড়লে গেট লাল; কমলে বেসলাইনও কমাতে হবে (নইলে ফাঁক ফিরে আসতে পারে)। "
                      "exact parity-র জন্য `validate_openapi.py --check` (--live মোড) চালান।"),
         }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(f"✅ baseline লিখিত: max_deficit = {max(0, routes - len(spec_ops))}")
+        print(f"✅ baseline লিখিত: max_deficit = {max(0, routes - len(spec_ops))}", file=sys.stderr if args.json else sys.stdout)
+        if args.json:
+            print(json.dumps({"ok": True, "mode": "write-baseline", "max_deficit": max(0, routes - len(spec_ops))}, ensure_ascii=False, indent=2))
         return 0
     if args.write_inventory:
         spec_ops = operations(json.loads(SPEC.read_text(encoding="utf-8")))
@@ -348,10 +361,25 @@ def main(argv: list[str] | None = None) -> int:
             "note": ("বাংলা: `(METHOD path)` তালিকা — স্পেক থেকে কোনো operation হারালে "
                      "openapi_spec_parity_guard ধরে ফেলে। `dropped` = সচেতনভাবে বাদ দেওয়া।"),
         }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        print(f"✅ inventory লিখিত: {len(entries)} operation")
+        print(f"✅ inventory লিখিত: {len(entries)} operation", file=sys.stderr if args.json else sys.stdout)
         if lost:
-            print(f"   ⚠️ আগের ইনভেন্টরি থেকে {len(lost)}টি বাদ গেছে — `dropped`-এ লিপিবদ্ধ")
+            print(f"   ⚠️ আগের ইনভেন্টরি থেকে {len(lost)}টি বাদ গেছে — `dropped`-এ লিপিবদ্ধ", file=sys.stderr if args.json else sys.stdout)
+        if args.json:
+            print(json.dumps({"ok": True, "mode": "write-inventory", "operations": len(entries), "dropped": lost}, ensure_ascii=False, indent=2))
         return 0
+    if args.json:
+        with contextlib.redirect_stdout(sys.stderr):
+            rc = check_live() if args.live else check_manifest()
+        payload = {"ok": rc == 0, "mode": "live" if args.live else "check"}
+        try:
+            spec_n = len(operations(json.loads(SPEC.read_text(encoding="utf-8"))))
+            payload["spec_operations"] = spec_n
+            payload["code_routes"] = code_route_count()
+            payload["deficit"] = max(0, payload["code_routes"] - spec_n)
+        except Exception:
+            pass
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return rc
     return check_live() if args.live else check_manifest()
 
 
