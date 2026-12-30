@@ -238,5 +238,103 @@ def test_existing_cached_graph_is_loaded_without_fallback_rebuild(tmp_path, monk
     assert json.loads(path.read_text(encoding="utf-8")) == cached
 
 
+# বাংলা মন্তব্য (Rule 16 dual-path চুক্তি): query/trace/blast-radius/audit মোডে গ্রাফ
+# তাজা বানালে সেটি রুট + docs/generated মিররে persist হতে হবে — নইলে weekly
+# graph-health-sweep চললেও workspace-এ কোনো graph.json artifact থাকে না।
+def test_persist_graph_writes_only_when_no_existing_graph(monkeypatch):
+    import ops.ci.sync_graph_to_memory as engine
+
+    calls: list[str] = []
+    monkeypatch.setattr(engine, "_write_graph_dual", lambda payload: calls.append(payload))
+    graph = {"nodes": [{"id": "n1"}], "links": []}
+
+    engine._persist_graph_for_ci(None, graph)
+    assert len(calls) == 1
+    assert calls[0] == json.dumps(graph, ensure_ascii=False)
+
+    # বিদ্যমান ফাইল থাকলে একই বাইট পুনর্লেখা বর্জ্য (Rule 19) — লেখা হবে না।
+    engine._persist_graph_for_ci(tmp_existing(), graph)
+    assert len(calls) == 1
+
+
+def tmp_existing():
+    from pathlib import Path
+
+    return Path("already-built-graph.json")
+
+
+def test_write_graph_dual_silent_success_writes_both_paths(tmp_path, monkeypatch, capsys):
+    import ops.ci.sync_graph_to_memory as engine
+
+    monkeypatch.setattr(engine, "OUT", tmp_path / "graph.json")
+    monkeypatch.setattr(engine, "OUT_COMMITTED", tmp_path / "docs" / "generated" / "graph.json")
+    payload = json.dumps({"nodes": [1], "links": []}, ensure_ascii=False)
+
+    engine._write_graph_dual(payload)
+
+    captured = capsys.readouterr()
+    assert captured.out == ""  # --audit stdout redirect-বান্ধব থাকতে হবে
+    assert captured.err == ""  # সাফল্যে কোনো debug print নেই — ফাইলই প্রমাণ
+    assert (tmp_path / "graph.json").read_text(encoding="utf-8") == payload
+    assert (tmp_path / "docs" / "generated" / "graph.json").read_text(encoding="utf-8") == payload
+
+
+def test_write_graph_dual_mirror_failure_warns_on_stderr(tmp_path, monkeypatch, capsys):
+    import ops.ci.sync_graph_to_memory as engine
+
+    monkeypatch.setattr(engine, "OUT", tmp_path / "graph.json")
+    # বাংলা মন্তব্য: parent-টি ফাইল — mkdir ব্যর্থ হবেই (mirror-write fail-closed লেন)
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(engine, "OUT_COMMITTED", blocker / "generated" / "graph.json")
+
+    engine._write_graph_dual(json.dumps({"nodes": [1]}, ensure_ascii=False))
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "WARN: mirror write" in captured.err  # নীরব ব্যর্থতা নয়
+
+
+def test_persist_graph_failure_is_loud_fail_closed(monkeypatch):
+    import ops.ci.sync_graph_to_memory as engine
+
+    def broken_write(payload):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(engine, "_write_graph_dual", broken_write)
+    # বাংলা মন্তব্য: রুট-লেখা ব্যর্থ মানে নাইটলি job লাল — লাউড সংকেত, নীরব ব্যর্থতা নয়।
+    with pytest.raises(OSError):
+        engine._persist_graph_for_ci(None, {"nodes": [1]})
+
+
+def test_main_audit_persists_fresh_graph_and_keeps_stdout_pure_json(tmp_path, monkeypatch, capsys):
+    import ops.ci.sync_graph_to_memory as engine
+
+    root = tmp_path / "repo"
+    pkg = root / "core" / "pkg"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "a.py").write_text("import core.pkg.b\n\n\ndef fa():\n    return 1\n", encoding="utf-8")
+    (pkg / "b.py").write_text("def fb():\n    return 2\n", encoding="utf-8")
+
+    # বাংলা মন্তব্য: main() গ্লোবাল ROOT/OUT/OUT_COMMITTED call-টাইমে পড়ে, তাই
+    # monkeypatch দিয়ে বাস্তব nightly-sweep পরিবেশ হুবহু অনুকরণ করা যায়।
+    monkeypatch.setattr(engine, "ROOT", root)
+    monkeypatch.setattr(engine, "OUT", root / "graph.json")
+    monkeypatch.setattr(engine, "OUT_COMMITTED", root / "docs" / "generated" / "graph.json")
+
+    rc = engine.main(["--audit"])
+    assert rc == 0
+
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)  # stdout = বিশুধ JSON (redirect-safe)
+    assert "total_files" in report and "import_cycle_count" in report
+
+    graph = json.loads((root / "graph.json").read_text(encoding="utf-8"))
+    assert graph.get("nodes")  # তাজা নির্মিত গ্রাফ এখন persist হয়
+    mirror = json.loads((root / "docs" / "generated" / "graph.json").read_text(encoding="utf-8"))
+    assert mirror == graph
+
+
 if __name__ == "__main__":
     unittest.main()
