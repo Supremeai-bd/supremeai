@@ -113,17 +113,26 @@ def run_compare(models: list[str], cases: list[dict[str, Any]],
 
 
 def hf_generate(model_id: str, messages: list[dict[str, str]]) -> str:
-    """Lazy torch/transformers generate (app.py-র একই পদ্ধতি, greedy bounded)।"""
+    """Lazy torch/transformers generate (app.py-র একই পদ্ধতি, greedy bounded)।
+
+    বাংলা মন্তব্য: ``base_model+adapter_path`` ফরম্যাট দিলে PEFT LoRA adapter লোড করে
+    Base Model বনাম Fine-Tuned Tiny Brain সরাসরি তুলনা করা যায়।
+    """
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     cache = getattr(hf_generate, "_cache", {})
     if model_id not in cache:
-        tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=False)
+        base_id, adapter_id = (model_id.split("+", 1) + [None])[:2] if "+" in model_id else (model_id, None)
+        tokenizer = AutoTokenizer.from_pretrained(base_id, trust_remote_code=False)
         model = AutoModelForCausalLM.from_pretrained(
-            model_id, torch_dtype=torch.float32, trust_remote_code=False)
+            base_id, torch_dtype=torch.float32, trust_remote_code=False)
+        if adapter_id:
+            from peft import PeftModel
+            model = PeftModel.from_pretrained(model, adapter_id)
         model.eval()
         cache[model_id] = (tokenizer, model)
+        setattr(hf_generate, "_cache", cache)
     tokenizer, model = cache[model_id]
     rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     inputs = tokenizer(rendered, return_tensors="pt")
@@ -139,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--golden", default=str(ROOT / "config/brain_golden_evals.jsonl"))
     parser.add_argument("--models", default=",".join(DEFAULT_MODELS))
+    parser.add_argument("--adapter", default="", help="Optional PEFT LoRA adapter path/repo to compare against first base model")
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--out", default="stage2_compare_report.json")
     parser.add_argument("--run", action="store_true", help="আসল run (torch+model download দরকার)")
@@ -147,6 +157,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     models = [m.strip() for m in args.models.split(",") if m.strip()]
+    if args.adapter.strip() and models:
+        models.append(f"{models[0]}+{args.adapter.strip()}")
     cases = load_dynamic_cases(Path(args.golden), args.limit)
     if not cases:
         print("dynamic_plan কেস পাওয়া যায়নি", file=sys.stderr)
