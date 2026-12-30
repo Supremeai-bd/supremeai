@@ -98,15 +98,30 @@ def test_knowledge_corpora_schema() -> None:
 
 
 def test_verify_refs_point_at_existing_tests() -> None:
-    """Every knowledge claim is anchored to a real, existing test file."""
+    """Every knowledge claim is anchored to a real, existing test file.
+
+    Reports *all* broken anchors in one run instead of stopping at the first
+    one (#3130 lesson: a multi-file test consolidation left 21 of 26 surfaces
+    unchecked because the loop asserted on the first missing ref only).
+    """
+    broken: list[str] = []
     for corpus in _corpora():
         for surface in corpus["surfaces"]:
             ref = surface["verify_ref"].split("::")[0]
             path = REPO_ROOT / ref
-            assert path.is_file(), f"{surface['id']}: verify_ref not found: {ref}"
+            if not path.is_file():
+                broken.append(f"{corpus['_file']}#{surface['id']}: verify_ref not found: {ref}")
+                continue
             if path.suffix == ".py":
                 # Syntax-check without importing (app deps may be absent offline).
-                compile(path.read_text(encoding="utf-8"), str(path), "exec")
+                try:
+                    compile(path.read_text(encoding="utf-8"), str(path), "exec")
+                except SyntaxError as exc:
+                    broken.append(f"{corpus['_file']}#{surface['id']}: syntax error in {ref}: {exc}")
+    assert not broken, (
+        f"{len(broken)} broken verify_ref anchor(s) — fix every one before merging:\n"
+        + "\n".join(broken)
+    )
 
 
 def test_corpus_plans_match_route_planner() -> None:
