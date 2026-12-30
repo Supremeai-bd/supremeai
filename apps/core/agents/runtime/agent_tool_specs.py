@@ -74,11 +74,43 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         },
     },
     {
+        "name": "sandbox_execute",
+        "description": (
+            "Run Python in the R1 confined sandbox lane (LocalSandboxRunner, "
+            "workspace-write tier): env scrubbed (no secrets visible to guest "
+            "code), cwd jailed to the sandbox root, timeout + output capped. "
+            "Use this to execute and self-test code you generate. For "
+            "production-grade execution use execute_python_code (R5, approval "
+            "required, unavailable in chat). Honest limit: process-local "
+            "confinement, not OS-level network isolation."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "description": "Python source to execute in the sandbox lane.",
+                    "minLength": 1,
+                    "maxLength": 20_000,
+                },
+                "timeout_s": {
+                    "type": "number",
+                    "description": "Timeout in seconds (default 30, clamped to 1–60).",
+                    "minimum": 1,
+                    "maximum": 60,
+                },
+            },
+            "required": ["code"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "execute_python_code",
         "description": (
             "Run sandboxed Python. Declared for completeness only: policy rates it "
             "R5 (critical), so it never executes without human approval, and chat "
-            "has no approval hook yet — the manifest reports it as unavailable."
+            "has no approval hook yet — the manifest reports it as unavailable. "
+            "For autonomous code execution use sandbox_execute (R1 lane)."
         ),
         "parameters": {
             "type": "object",

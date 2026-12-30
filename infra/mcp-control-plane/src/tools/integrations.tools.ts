@@ -299,6 +299,38 @@ export function looksLikeDoubleEncodedBase64(content: string): boolean {
   return !decoded.toString("utf8").includes("\uFFFD");
 }
 
+// ---------------------------------------------------------------------------
+// ২০২৬-১২-৩০: secret-content scan — credential-আকৃতির content HITL-এ escalate
+// ---------------------------------------------------------------------------
+
+// বাংলা মন্তব্য: ভুল-প্রতিরোধের "weapon" নীতি — আটকানো নয়, মানুষের চোখে পাঠানো।
+// প্যাটার্নগুলো ইচ্ছাকৃতভাবে tight (পরিচিত credential আকৃতি মাত্র) যাতে বৈধ কোড/
+// test-fixture-এ false-positive বিরল হয়; label-ই ফেরত যায়, content কখনো নয়
+// (reason string-এ secret-এর অংশবিশেষও যাবে না)। মিললে push HITL পথে যায় —
+// admin approve করলে fixture-এর fake key-ও যেতে পারে, আটকায় না।
+const SECRET_CONTENT_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
+  { label: "private-key-block", re: /-----BEGIN (?:RSA |EC |OPENSSH |PGP |DSA )?PRIVATE KEY-----/ },
+  { label: "aws-access-key-id", re: /\bAKIA[0-9A-Z]{16}\b/ },
+  { label: "github-token", re: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/ },
+  { label: "slack-token", re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
+  { label: "google-api-key", re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
+  { label: "openai-style-key", re: /\bsk-(?:ant-|proj-)?[A-Za-z0-9]{20,}\b/ },
+];
+
+/** Pure scan: HITL reasons for credential-shaped content (empty = clean). */
+export function secretContentReasons(content: string): string[] {
+  if (!content) return [];
+  const reasons: string[] = [];
+  for (const { label, re } of SECRET_CONTENT_PATTERNS) {
+    if (re.test(content)) {
+      reasons.push(
+        `content matches secret pattern '${label}' — human approval required before publish (possible credential in diff)`,
+      );
+    }
+  }
+  return reasons;
+}
+
 /** Why a push needs human approval (empty = autonomous agent-branch write is allowed). */
 export function pushFileHitlReasons(
   branch: string | undefined,
@@ -466,6 +498,11 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         // বাংলা মন্তব্য (2026-12-07 audit P0): agent-branch-এর বাইরে বা governance path-এ
         // লেখার আগে HITL; অনুমোদন এই নির্দিষ্ট লেখায় (repo/branch/path/content) বাঁধা।
         const reasons = pushFileHitlReasons(branch, path);
+        // বাংলা (২০২৬-১২-৩০ secret-scan): credential-আকৃতির content হলে agent-branch
+        // হলেও HITL — approval binding-এ content hash থাকায় approve করা লেখাই যাবে,
+        // বদলানো content-এ replay ব্যর্থ হবে। base64-ঘোষিত ডেটায় scan প্রযোজ্য নয়
+        // (explicit flag-এ কaller-এর দায়িত্ব; বাইনারি blob-এ pattern মিলবে না)।
+        if (encoding !== "base64") reasons.push(...secretContentReasons(content));
         if (reasons.length) {
           const binding = pushFileBinding(owner, repo, branch, path, content);
           const pending = await requestWriteApproval("push_file", {
@@ -512,9 +549,118 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
           },
           body: JSON.stringify(body),
         });
-        return ok(data);
+        // বাংলা (stale-base drift ২০২৬-১২-৩০): branch-এ push-এর পর main-এর সাথে
+        // compare — main এগিয়ে থাকলে agent সঙ্গে সঙ্গে জানুক (block নয়, তথ্য)।
+        // best-effort: compare ব্যর্থ হলে push-এর সাফল্য অক্ষত থাকে, drift বাদ যায়।
+        let result: Record<string, unknown> = data as Record<string, unknown>;
+        if (branch) {
+          try {
+            const cmp = await httpJson(
+              `https://api.github.com/repos/${owner}/${repo}/compare/main...${encodeURIComponent(branch)}`,
+              { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } },
+            ) as { behind_by?: number; ahead_by?: number; status?: string };
+            result = {
+              ...result,
+              baseDrift: {
+                vs: "main",
+                status: cmp.status ?? "unknown",
+                behindBy: cmp.behind_by ?? null,
+                aheadBy: cmp.ahead_by ?? null,
+                ...((cmp.behind_by ?? 0) > 0
+                  ? { note: `main moved ${cmp.behind_by} commit(s) since this branch point — update/rebase before merge review.` }
+                  : {}),
+              },
+            };
+          } catch {
+            // drift অজানা ≠ push ব্যর্থ।
+          }
+        }
+        return ok(result);
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_2");
+        return err(e);
+      }
+    }
+  );
+
+  // বাংলা মন্তব্য (২০২৬-১২-৩০): push_file-এর জোড়া — Contents API DELETE। Governance
+  // হুবহু একই (pushFileHitlReasons): agent-namespace branch-এ স্বায়ত্তশাসিত মোছা,
+  // অন্য branch-এ target-bound HITL (gateTargetedWrite — merge_pr/delete_monitor-এর
+  // একই চুক্তি: approval owner/repo/branch/path-এ বাঁধা, replay অন্য target-এ ব্যর্থ)।
+  // sha সার্ভার-সাইডে fetch করা হয় (caller-এর দেওয়া sha-ও গ্রহণযোগ্য — mismatch-এ
+  // GitHub 409 error হিসেবে ফিরবে)। main/master-এ assertSafeBranch এমনিতেই ব্লক করে।
+  server.tool(
+    "github.delete_file",
+    "Delete a file from an authorized GitHub repository via Contents API. Agent-namespace branches (agent/, bridge/, feature/, chore/, fix/, docs/, refactor/) delete autonomously like github.push_file; any other branch requires admin HITL approval (first call returns HITL_APPROVAL_REQUIRED — retry with approvalRequestId after admin policy.approve).",
+    {
+      owner: z.string(),
+      repo: z.string(),
+      path: z.string(),
+      message: z.string().optional().describe("Commit message (default: 'Delete <path>')"),
+      branch: z.string().optional(),
+      sha: z.string().optional().describe("Blob SHA of the file to delete; fetched server-side when omitted"),
+      agentId: z.string().optional().describe("#1099 multi-agent guard: caller agent id — blocks deletes on another live agent's claimed branch"),
+      approvalRequestId: z
+        .string()
+        .optional()
+        .describe("HITL request ID from a prior call, already APPROVED by an admin (needed outside agent namespaces)"),
+    },
+    { readOnlyHint: false, destructiveHint: true },
+    async ({ owner, repo, path, message, branch, sha, agentId, approvalRequestId }) => {
+      try {
+        requireAgentOrAbove();
+        assertAuthorizedRepo(owner, repo, "github.delete_file");
+        assertSafeBranch(branch, "github.delete_file");
+        assertSafeFilePath(path, "github.delete_file");
+        if (branch) assertBranchWriteAllowed(branch, agentId);
+
+        const reasons = pushFileHitlReasons(branch, path);
+        if (reasons.length) {
+          const pending = await gateTargetedWrite(
+            "github",
+            "delete_file",
+            approvalTarget({ owner, repo, branch: branch ?? "", path }),
+            { owner, repo, branch: branch ?? "", path, reasons, requestedBy: RequestContextStore.getRole() },
+            approvalRequestId,
+          );
+          if (pending) {
+            return ok(hitlPendingPayload(
+              pending,
+              { owner, repo, branch: branch ?? "", path, reasons },
+              "No file was deleted.",
+            ));
+          }
+        }
+
+        const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+        if (!token) throw new Error("GITHUB_TOKEN / GH_TOKEN not configured");
+        const authHeaders = {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json",
+        };
+        let fileSha = sha;
+        if (!fileSha) {
+          const refQuery = branch ? `?ref=${encodeURIComponent(branch)}` : "";
+          const existing = await httpJson(
+            `https://api.github.com/repos/${owner}/${repo}/contents/${path}${refQuery}`,
+            { headers: authHeaders },
+          ) as { sha?: string };
+          fileSha = existing?.sha;
+          if (!fileSha) throw new Error(`File not found (no blob sha): ${path}${branch ? ` on branch ${branch}` : ""}`);
+        }
+        const data = await httpJson(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`, {
+          method: "DELETE",
+          headers: authHeaders,
+          body: JSON.stringify({
+            message: message ?? `Delete ${path}`,
+            sha: fileSha,
+            ...(branch ? { branch } : {}),
+          }),
+        });
+        return ok(data);
+      } catch (e) {
+  console.error(e instanceof Error ? e.name : "error_delete_file");
         return err(e);
       }
     }
@@ -537,11 +683,15 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         assertAuthorizedRepo(owner, repo, "github.create_branch");
         assertSafeBranch(branch, "github.create_branch");
         const data = await createBranchFromBase(owner, repo, branch, base_branch);
+        // বাংলা (stale-base tracking ২০২৬-১২-৩০): ref object-এর sha = base head at
+        // fork time — agent পরে push/PR-এ drift মাপতে এটা ব্যবহার করতে পারে।
+        const baseHeadSha = (data as { object?: { sha?: string } })?.object?.sha ?? null;
+        const baseInfo = { baseBranch: (base_branch || "main").trim(), baseHeadSha };
         if (agentId) {
           const claim = claimBranch(branch, agentId); // #1099: branch-জন্মমুহূর্তেই মালিকানা-লক
-          return ok({ ...(data as Record<string, unknown>), branchClaim: { agentId: claim.agentId, expiresAt: new Date(claim.expiresAt).toISOString() } });
+          return ok({ ...(data as Record<string, unknown>), ...baseInfo, branchClaim: { agentId: claim.agentId, expiresAt: new Date(claim.expiresAt).toISOString() } });
         }
-        return ok(data);
+        return ok({ ...(data as Record<string, unknown>), ...baseInfo });
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_2");
         return err(e);
@@ -651,7 +801,30 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
           }),
         });
         wakeIssueLifecycle();
-        return ok(data);
+        // বাংলা (২০২৬-১২-৩০ stale-base guard): PR খোলার পর compare দিয়ে base-drift
+        // মাপা হয় — base এগিয়ে গেলে behind_by>0। Block নয় (base প্রতিনিয়ত নড়ে),
+        // কিন্তু agent জানতে পারে rebase/update দরকার হবে merge-এর আগে ভুল ধারণা নিয়ে
+        // পুরনো base-এ কাজ এগিয়ে নেওয়ার আগেই। Compare ব্যর্থ হলে unknown — PR অক্ষত।
+        let baseDrift: Record<string, unknown> = { base, head, status: "unknown" };
+        try {
+          const cmp = await httpJson(
+            `https://api.github.com/repos/${owner}/${repo}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`,
+            { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } },
+          ) as { behind_by?: number; ahead_by?: number; status?: string };
+          baseDrift = {
+            base,
+            head,
+            status: cmp.status ?? "unknown",
+            behindBy: cmp.behind_by ?? null,
+            aheadBy: cmp.ahead_by ?? null,
+            ...((cmp.behind_by ?? 0) > 0
+              ? { note: `Base '${base}' moved ${(cmp.behind_by as number)} commit(s) since the branch point — update/rebase the branch before requesting merge review.` }
+              : {}),
+          };
+        } catch {
+          // drift অজানা ≠ PR ব্যর্থ — তথ্যটা সততার সাথে unknown হিসেবে থাকুক।
+        }
+        return ok({ ...(data as Record<string, unknown>), baseDrift });
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_4");
         return err(e);

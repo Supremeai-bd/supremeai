@@ -115,3 +115,30 @@ hash-chain audit, tenant isolation, args fingerprint, HITL real-record ছাড
 যোগ করলে coding/repair/deploy loop পুরোটা agent-নিজে বন্ধ করতে পারবে; মানুষ থাকবে
 শুধু R3+ সিদ্ধান্তে (migration apply, data ধ্বংস/পরিবর্তন) — সেটাই 0.01%-এর বাস্তব রূপ।
 একই সাথে `file_write` R1-এর scope শক্ত করা (workspace allowlist) P0-এরই অংশ।
+
+---
+
+## সংশোধনী (errata, ২০২৬-১২-৩০ — owner verify-র পর)
+
+**§২-এর "GitHub PR খোলা/merge — tool নেই" দাবিটি ভুল ছিল।** যাচাই করে দেখা গেছে:
+`github.create_pr`, `github.update_pr` ও `github.merge_pr` TS Tower-এ **আগেই ছিল**
+(`integrations.tools.ts`) — `merge_pr` target-bound HITL gate-সহ। এই audit Python
+policy-map + chat-spec surface দেখে TS tools মিস করেছিল। আসল অবস্থা ছিল: tools আছে,
+কিন্তু policy schema-তে explicit action না থাকায় দুটোই default R3 (create-ও
+approval-আটকে), আর chat bridge-এর destructive fragments-এ `merge` ছিল না।
+
+**Implementation (এই PR-এই করা):**
+- Policy SSoT: `github.create_pr`/`update_pr` = **R1** (agent স্বায়ত্ত), `github.merge_pr` = **R2**
+  explicit REQUIRE_APPROVAL; `render.rollback` = R2, `render.list_deploys` = R0;
+  `agent_tools.sandbox_execute` = R1। দুই snapshot regenerate + parity gate PASS
+  (gate-এর legacy path bug-ও সারানো — main-এই ভাঙা ছিল)।
+- Chat bridge: `_TOWER_DESTRUCTIVE_FRAGMENTS`-এ `merge` + `rollback` — chat agent
+  merge চেষ্টাই করতে পারে না; PR খোলা যায়, merge শুধু admin HITL।
+- `render.rollback` tool (নতুন): target-bound `gateTargetedWrite` HITL — প্রথম কলে
+  pending, admin approve-এর পর একই target-এ retry-তেই execute; replay-protected।
+- `sandbox_execute` (R1 lane): `LocalSandboxRunner` workspace-write tier-এর উপর —
+  env-scrub (secret leak যাচাইসহ), cwd-জেল, timeout, output cap; raw prod execute
+  R5-ই থাকে। সৎ সীমা: process-local confinement, OS network isolation নয়।
+- `file_write` hardening: deny-list-এ key-material (`.pem/.key/.p12/.pfx/.ssh/.aws/
+  private_key` ইত্যাদি) + 1M char content cap (আগে workspace jail + মৌলিক secret
+  fragments ছিল — এই audit-এর "scope যাচাই করা হয়নি" মন্তব্যটি আংশিকভাবে ভুল ছিল)।
