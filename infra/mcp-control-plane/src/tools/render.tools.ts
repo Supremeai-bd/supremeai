@@ -199,7 +199,9 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ accountId, serviceId, keysOnly }) => {
-      const denial = assertRenderAccess("render.get_env_vars", "admin");
+      // বাংলা (২০২৬-১২-৩০): নাম/উপস্থিতি-মাত্র (মান কখনো নয়) — agent role-এও খোলা;
+      // মান দেখার পথ Tower-এ ইচ্ছাকৃতভাবে নেই।
+      const denial = assertRenderAccess("render.get_env_vars", "agent");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
       try {
         const envVars = await getServiceEnvVars(accountId, serviceId, keysOnly ?? false);
@@ -225,7 +227,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ accountId, serviceId }) => {
-      const denial = assertRenderAccess("render.get_env_var_keys", "admin");
+      const denial = assertRenderAccess("render.get_env_var_keys", "agent");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
       try {
         const keys = await getEnvVarKeys(accountId, serviceId);

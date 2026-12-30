@@ -253,6 +253,11 @@ def _load_dynamic_grants() -> list[tuple[str, str, str, str, int]]:
         return []
 
 
+#: বাংলা (allow-override হার্ড ফ্লোর ২০২৬-১২-৩০): R5 (code execution) ও R6
+#: (repo/table ধ্বংস) — DB grant দিয়ে কখনোই auto-allow নয়, admin লিখলেও।
+_DYNAMIC_ALLOW_FLOOR_RISKS = ("R5", "R6")
+
+
 def evaluate_tool_with_dynamic_policy(
     tool_name: str,
     *,
@@ -260,14 +265,16 @@ def evaluate_tool_with_dynamic_policy(
     client_id: str = "",
     grants: list[tuple[str, str, str, str, int]] | None = None,
 ) -> tuple[PolicyDecision, RiskLevel]:
-    """Evaluate static policy plus dynamic `tool_access_policy` deny overlay (TASK 12b B2).
+    """Static policy + dynamic `tool_access_policy` overlay (TASK 12b B2, allow-override ২০২৬-১২-৩০).
 
-    বাংলা মন্তব্য: static DENY কখনোই dynamic allow দিয়ে ওভাররাইড হয় না; শুধু dynamic
-    deny (client > role precedence) static ALLOW/REQUIRE_APPROVAL-কে DENY-এ নামাতে পারে।
+    বাংলা মন্তব্য: client > role precedence, priority বেশি আগে। প্রথম মিলে যাওয়া
+    scope-এর সিদ্ধান্তই চূড়ান্ত: deny → সবসময় DENY; allow → R5/R6 হার্ড ফ্লোর
+    ছাড়া ALLOW (static REQUIRE_APPROVAL-ও override হয়) — অর্থাৎ admin DB-তে
+    সারি বদলালেই (cache TTL 15s) chat agent-এর tool access বদলায়, code deploy নয়।
+    কোনো grant না মিললে / DB না থাকলে static সিদ্ধান্ত হুবহু (fail-open-to-static,
+    কারণ static-ই canonical policy; DB শুধু overlay)।
     """
     decision, risk = evaluate_tool(tool_name)
-    if decision == "DENY":
-        return decision, risk
 
     rows = _load_dynamic_grants() if grants is None else sorted(grants, key=lambda r: r[4], reverse=True)
     for scope_type, scope_value in (("client", client_id), ("role", role)):
@@ -277,7 +284,9 @@ def evaluate_tool_with_dynamic_policy(
             if g_type == scope_type and g_val == scope_value and g_tool == tool_name:
                 if g_effect == "deny":
                     return "DENY", risk
-                return decision, risk
+                if risk in _DYNAMIC_ALLOW_FLOOR_RISKS:
+                    return decision, risk
+                return "ALLOW", risk
     return decision, risk
 
 

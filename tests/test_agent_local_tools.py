@@ -377,3 +377,44 @@ def test_policy_levels_for_new_lanes():
     assert evaluate_tool("github.merge_pr") == ("REQUIRE_APPROVAL", "R2")
     assert evaluate_tool("render.rollback") == ("REQUIRE_APPROVAL", "R2")
     assert evaluate_tool("render.list_deploys") == ("ALLOW", "R0")
+
+
+def test_dynamic_policy_overlay_allow_and_deny():
+    # বাংলা (২০২৬-১২-৩০): admin DB grant — allow override (≤R4), deny সবসময়,
+    # R5/R6 হার্ড ফ্লোর, client > role precedence, priority একই scope-এ আগে।
+    from core.mcp_runtime.mcp_policy import evaluate_tool_with_dynamic_policy as ev
+
+    G = lambda st, sv, tool, eff, pri=100: (st, sv, tool, eff, pri)
+
+    # no grants → static unchanged
+    assert ev("sandbox_execute", role="agent", grants=[]) == ("ALLOW", "R1")
+    assert ev("github.merge_pr", role="agent", grants=[]) == ("REQUIRE_APPROVAL", "R2")
+
+    # role allow overrides static REQUIRE_APPROVAL (R2)
+    g = [G("role", "agent", "github.merge_pr", "allow")]
+    assert ev("github.merge_pr", role="agent", grants=g) == ("ALLOW", "R2")
+
+    # R5 floor: DB allow execute_python_code-কে auto-allow করতে পারে না
+    g = [G("role", "agent", "execute_python_code", "allow")]
+    assert ev("execute_python_code", role="agent", grants=g) == ("REQUIRE_APPROVAL", "R5")
+
+    # deny beats static ALLOW
+    g = [G("role", "agent", "sandbox_execute", "deny")]
+    assert ev("sandbox_execute", role="agent", grants=g) == ("DENY", "R1")
+
+    # client scope beats role scope (priority নির্বিশেষে scope আগে)
+    g = [G("role", "agent", "github.merge_pr", "deny", 999),
+         G("client", "tenant-a", "github.merge_pr", "allow", 1)]
+    assert ev("github.merge_pr", role="agent", client_id="tenant-a", grants=g)[0] == "ALLOW"
+    g = [G("role", "agent", "github.merge_pr", "allow", 999),
+         G("client", "tenant-a", "github.merge_pr", "deny", 1)]
+    assert ev("github.merge_pr", role="agent", client_id="tenant-a", grants=g)[0] == "DENY"
+
+    # same scope: higher priority wins
+    g = [G("role", "agent", "github.merge_pr", "allow", 100),
+         G("role", "agent", "github.merge_pr", "deny", 200)]
+    assert ev("github.merge_pr", role="agent", grants=g)[0] == "DENY"
+
+    # other role/client grant প্রযোজ্য নয়
+    g = [G("role", "admin", "github.merge_pr", "allow")]
+    assert ev("github.merge_pr", role="agent", grants=g) == ("REQUIRE_APPROVAL", "R2")

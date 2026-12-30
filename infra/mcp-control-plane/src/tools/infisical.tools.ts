@@ -12,6 +12,11 @@ export async function registerInfisicalTools(server: McpServer): Promise<void> {
     { readOnlyHint: true, idempotentHint: true },
     async () => {
       try {
+        // বাংলা (২০২৬-১২-৩০): explicit agent+ gate (verify_keys-এর ধাঁচ) — metadata/keys-only
+        // হওয়ায় agent-খোলা, কিন্তু layer-বাইরেও defense-in-depth।
+        if (roleRank(RequestContextStore.getRole()) < 1) {
+          throw new Error("Forbidden: agent, admin, or supremeadmin role required");
+        }
         const secrets = await auditSecrets();
         return {
           content: [{ type: "text", text: JSON.stringify(secrets, null, 2) }],
@@ -33,6 +38,9 @@ export async function registerInfisicalTools(server: McpServer): Promise<void> {
     { readOnlyHint: true, idempotentHint: true },
     async () => {
       try {
+        if (roleRank(RequestContextStore.getRole()) < 1) {
+          throw new Error("Forbidden: agent, admin, or supremeadmin role required");
+        }
         const syncs = await getSyncStatus();
         return {
           content: [{ type: "text", text: JSON.stringify(syncs, null, 2) }],

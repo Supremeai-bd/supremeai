@@ -100,15 +100,24 @@ const anon = await RequestContextStore.run({ role: "public" } as unknown as Requ
 assert.equal(anon.isError, true);
 assert.match(anon.content[0].text, /Forbidden/);
 
-// Access policy (owner 2026-12-04): agents may verify; every other infisical_* stays admin-only.
+// Access policy (owner 2026-12-04, revised ২০২৬-১২-৩০): agents may verify AND
+// inspect the metadata inventory (audit_secrets/sync_status — names/status only,
+// never values); value-adjacent infisical_* (get/set/list secret keys) stay
+// admin-only via the secret prefix rule.
 const ctx = (mode: string) => ({ mode, authenticated: true, scopes: [] as string[] }) as any;
 const verifyCap = classifyToolCapability("infisical_verify_keys");
 assert.equal(verifyCap.dataClassification, "internal");
 assert.equal(canAccessCapability(ctx("agent"), verifyCap), true, "agents must be able to test keys");
 assert.equal(canAccessCapability(ctx("viewer"), verifyCap), false);
 assert.equal(canAccessCapability({ mode: "public_viewer", authenticated: false, scopes: [] } as any, verifyCap), false);
-for (const other of ["infisical_get_secret", "infisical_set_secret", "infisical_list_secret_keys", "infisical_audit_secrets"]) {
+for (const other of ["infisical_get_secret", "infisical_set_secret", "infisical_list_secret_keys"]) {
   assert.equal(canAccessCapability(ctx("agent"), classifyToolCapability(other)), false, `${other} must stay admin-only`);
+}
+for (const inv of ["infisical_audit_secrets", "infisical_sync_status"]) {
+  const cap = classifyToolCapability(inv);
+  assert.equal(cap.dataClassification, "internal", `${inv} is metadata-only inventory`);
+  assert.equal(canAccessCapability(ctx("agent"), cap), true, `agents may inspect ${inv}`);
+  assert.equal(canAccessCapability(ctx("viewer"), cap), false, `viewer stays out of ${inv}`);
 }
 _resetKeyProbeCache();
 const asAgent = await RequestContextStore.run({ role: "agent" } as unknown as RequestContext, () => handlers.get("infisical.verify_keys")!({ keys: ["SMTP_PASS"] }));
