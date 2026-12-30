@@ -5,7 +5,7 @@
     "ops_cli": 338,
     "tower_tools": 221
   },
-  "generatedAt": "2026-12-30T20:30:42Z",
+  "generatedAt": "2026-12-30T23:33:22Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -2151,14 +2151,15 @@
         "--check",
         "--self-test",
         "--write-baseline",
-        "--baseline"
+        "--baseline",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/manifest_parity_guard.py",
       "purpose": "manifest_parity_guard.py — তিন ম্যানিফেস্টের সমতা ও অঘোষিত-আমদানি র্যাচেট।",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],
@@ -2622,28 +2623,30 @@
         "--self-test",
         "--gateway",
         "--write-baseline",
-        "--write-inventory"
+        "--write-inventory",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/openapi_spec_parity_guard.py",
       "purpose": "OpenAPI spec parity — committed `core/openapi.json` কোডের সাথে মেলে কি না (#2080)।",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
         "--check",
         "--issue",
         "--stdin",
-        "--self-test"
+        "--self-test",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/owner_action_queue_guard.py",
       "purpose": "Lint the Owner Action Queue issue (owner-action-queue v1) - admin-only done edits.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -3355,7 +3358,7 @@
       "manual": null,
       "path": "ops/ci/resolve_execution_tier.py",
       "purpose": "Evaluate runner availability and compute the execution target for CI/CD and Audits.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -3579,14 +3582,15 @@
     },
     {
       "flags": [
-        "--dry-run"
+        "--dry-run",
+        "--json"
       ],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/schedule_watchdog.py",
       "purpose": "Schedule Watchdog — visibility-flip cron self-heal (#58, Plan-B of #52).",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -4074,7 +4078,7 @@
       "manual": null,
       "path": "ops/ci/tenant_negative_battery.py",
       "purpose": "Tenant isolation negative-test battery (#1343) — bridge-20261027-tenant-dogfood.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [],
@@ -4448,7 +4452,7 @@
       "manual": null,
       "path": "ops/ci/workflow_validity_guard.py",
       "purpose": "Workflow structural validity guard.",
-      "supports_json": false
+      "supports_json": true
     }
   ],
   "tower_tools": [
