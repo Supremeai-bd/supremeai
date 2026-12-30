@@ -5,7 +5,7 @@
     "ops_cli": 338,
     "tower_tools": 215
   },
-  "generatedAt": "2026-12-30T17:42:42Z",
+  "generatedAt": "2026-12-30T18:31:06Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -4768,7 +4768,7 @@
       "wire_name": "devtools_performance_trace"
     },
     {
-      "description": "Audit a target web page (frontend, landing, or customer URL). Uses SupremeAI browser diagnostics to collect console errors, failing network requests, HTTP status, security headers, and accessibility violations.",
+      "description": "Audit a target web page (frontend, landing, or customer URL). Collects console errors, failing network requests, HTTP status and security headers; accessibility via the skill path when available. mode is browser-skill, browser-cdp, or http-diagnostic-fallback (INCOMPLETE) when no browser path can ru",
       "domain": "misc",
       "name": "devtools_audit",
       "source_file": "intelligence.tools.ts",
