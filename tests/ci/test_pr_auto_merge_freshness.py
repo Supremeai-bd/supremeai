@@ -91,6 +91,14 @@ def test_owner_hold_precheck_gates_whole_workflow_and_autofix_precedes_fast_lane
     assert "needs.autofix-preflight.outputs.pushed != 'true'" in jobs["fast-preflight"]["if"]
     assert "needs.owner-precheck.outputs.held == 'true'" in jobs["promote-next-rank-1"]["if"]
     assert "owner-precheck" in jobs["warning-summary"]["needs"]
+    # বাংলা (2026-12-30 regression): autofix skipped হলেও priority-retry চলতে হবে —
+    # status function ছাড়া implicit success() transitive skip টেনে আনে (#2118)।
+    assert "!cancelled()" in jobs["priority-retry"]["if"]
+    assert "needs.fast-preflight.result == 'success'" in jobs["priority-retry"]["if"]
+    # বাংলা (2026-12-30): fail-fast-cancelled (conclusion=cancelled) run-ও Rank-1
+    # eligibility থেকে বাদ — ভাঙা #3136 #3137-কে চিরকাল আটকে রাখছিল।
+    rank_script = "\n".join(str(s.get("run", "")) for s in jobs["rank-gate"]["steps"])
+    assert '"failure"' in rank_script and '"cancelled"' in rank_script
 
 
 def test_auto_merge_runs_trusted_owner_budget_precheck_and_rechecks_on_review():
