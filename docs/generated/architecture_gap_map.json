@@ -375,6 +375,7 @@
       "tests.ci.APPS_DIR.",
       "tests.ci._REPO.",
       "tests.ci.apps.",
+      "tests.ci.mcp_policy_dynamic_bridge__APPS_DIR.",
       "tests.ci.tests.ci.",
       "tests.core.",
       "tests.core_str.",
