@@ -280,6 +280,55 @@ export async function listServices(accountId: string): Promise<unknown> {
   return res.data;
 }
 
+/**
+ * Recent deploys for a service (Render returns newest-first) — used to find a
+ * rollback target deploy id. Read-only (policy: render/list_deploys = R0).
+ */
+export async function listServiceDeploys(
+  accountId: string,
+  serviceId: string,
+  limit: number = 10,
+): Promise<unknown> {
+  const apiKey = getApiKey(accountId);
+  const clamped = Math.min(Math.max(Math.trunc(limit) || 10, 1), 100);
+  const res = await httpRequest(
+    `${BASE_URL}/services/${serviceId}/deploys?limit=${clamped}`,
+    { headers: bearerAuth(apiKey) },
+  );
+  if (!res.ok) {
+    throw new Error(
+      `Render list deploys failed (HTTP ${res.status}): ${JSON.stringify(res.data)}`,
+    );
+  }
+  return res.data;
+}
+
+/**
+ * Roll back a service to a specific previous deploy
+ * (POST /v1/services/{serviceId}/rollback, body {deployId}).
+ * Write operation — callers MUST pass the policy/HITL gate first
+ * (render/rollback = R2; see render.rollback tool's gateTargetedWrite).
+ * A non-2xx response throws instead of returning an error body as success.
+ */
+export async function rollbackServiceDeploy(
+  accountId: string,
+  serviceId: string,
+  deployId: string,
+): Promise<unknown> {
+  const apiKey = getApiKey(accountId);
+  const res = await httpRequest(`${BASE_URL}/services/${serviceId}/rollback`, {
+    method: "POST",
+    headers: bearerAuth(apiKey),
+    body: { deployId },
+  });
+  if (!res.ok) {
+    throw new Error(
+      `Render rollback failed (HTTP ${res.status}): ${JSON.stringify(res.data)}`,
+    );
+  }
+  return res.data;
+}
+
 export async function getServiceHealth(accountId: string, serviceId: string): Promise<unknown> {
   const apiKey = getApiKey(accountId);
   const res = await httpRequest(`${BASE_URL}/services/${serviceId}`, {

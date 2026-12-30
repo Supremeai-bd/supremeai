@@ -102,7 +102,12 @@ async function main() {
     grants = [{ scope_type: "profile", scope_value: "other-profile", tool_name: "probe", effect: "allow", priority: 100 }];
     assert.equal(await db.resolveToolAccess("agent", "client-1", "probe", "allow", "own-profile"), "deny", "another profile never grants access");
     assert.equal(await db.resolveToolAccess("agent", "client-1", "probe", "allow", "other-profile"), "allow", "explicit matching profile works");
-    assert.equal(await policy.decideToolAccess({ role: "agent", clientId: "client-1", toolName: "probe", profile: "other-profile", staticAllows: false }), "deny", "hard denial cannot be bypassed");
+    // বাংলা (allow-override ২০২৬-১২-৩০): স্পষ্ট DB allow (এখানে profile grant) এখন
+    // static deny override করে — তবে শুধু rank>=1 (agent+) হলে। আগের
+    // "hard denial cannot be bypassed" চুক্তি owner-নির্দেশে বদলানো হয়েছে:
+    // admin DB grant-ই এখন role-wise access-এর চূড়ান্ত নিয়ন্ত্রণ (viewer ছাড়া)।
+    assert.equal(await policy.decideToolAccess({ role: "agent", clientId: "client-1", toolName: "probe", profile: "other-profile", staticAllows: false }), "allow", "explicit DB allow overrides static deny for agent+");
+    assert.equal(await policy.decideToolAccess({ role: "viewer", clientId: "client-1", toolName: "probe", profile: "other-profile", staticAllows: false }), "deny", "viewer (rank 0) can never override via DB grant");
     caps.primeCapabilityCache();
     assert.equal((await caps.getToolCapability("dashboard_probe")).access, "restricted");
     assert.equal(reads, 1, "startup seed must not suppress DB read");
@@ -134,6 +139,51 @@ async function main() {
     caps.invalidateCapabilityCache();
     db.invalidateControlPlaneHealth();
   }
+  // ── Test 9 (allow-override ২০২৬-১২-৩০): pure grant resolution, hermetic ─────
+  {
+    const G = (scope_type: string, scope_value: string, tool_name: string, effect: string, priority = 100) =>
+      ({ scope_type, scope_value, tool_name, effect, priority }) as unknown as Parameters<
+        typeof tap.explicitGrantEffect
+      >[0][number];
+    const grants = [
+      G("role", "agent", "github_merge_pr", "deny", 999),
+      G("client", "client-a", "github_merge_pr", "allow", 1),
+      G("role", "agent", "render_rollback", "deny", 200),
+      G("role", "agent", "render_rollback", "allow", 100),
+    ];
+    // client scope beats role scope regardless of priority
+    assert.equal(
+      tap.explicitGrantEffect(grants, { role: "agent", clientId: "client-a", toolName: "github_merge_pr" }),
+      "allow",
+    );
+    assert.equal(
+      tap.explicitGrantEffect(grants, { role: "agent", clientId: "other", toolName: "github_merge_pr" }),
+      "deny",
+    );
+    // same scope: highest priority wins
+    assert.equal(
+      tap.explicitGrantEffect(grants, { role: "agent", toolName: "render_rollback" }),
+      "deny",
+    );
+    // no matching grant → null (static decision stands)
+    assert.equal(tap.explicitGrantEffect(grants, { role: "agent", toolName: "unlisted_tool" }), null);
+    assert.equal(tap.explicitGrantEffect([], { role: "agent", toolName: "github_merge_pr" }), null);
+
+    // rank floor: only agent+ can DB-override a static deny
+    assert.equal(tap.canDbAllowOverrideStaticDeny("agent"), true);
+    assert.equal(tap.canDbAllowOverrideStaticDeny("admin"), true);
+    assert.equal(tap.canDbAllowOverrideStaticDeny("viewer"), false);
+    assert.equal(tap.canDbAllowOverrideStaticDeny("restricted_viewer"), false);
+    assert.equal(tap.canDbAllowOverrideStaticDeny(undefined), false);
+
+    // without SSOT (this test env) decideToolAccess cannot override — static stands
+    const noDbStaticDeny = await tap.decideToolAccess({
+      role: "agent", clientId: "client-a", toolName: "github_merge_pr", staticAllows: false,
+    });
+    assert.equal(noDbStaticDeny, "deny", "no DB → no override (fail-closed)");
+    console.log("✅ allow-override pure resolution + rank floor passed");
+  }
+
   console.log("✅ 8 existing policy checks + 15 dashboard permission/cache assertions passed");
 }
 

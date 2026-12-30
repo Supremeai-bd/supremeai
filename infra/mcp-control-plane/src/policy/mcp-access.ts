@@ -261,29 +261,73 @@ export async function toolAccessErrorAsync(toolName: string): Promise<string | n
     };
     const denial = capabilityDenial(toolName, liveContext);
     if (denial) {
-      recordSlotAudit({
-        slotId,
-        credentialId,
-        role: verdict.role,
-        operation: "tool-call",
-        tool: toolName,
-        outcome: "denied",
-        reason: "live-role-insufficient",
-      });
-      return denial;
+      // বাংলা (allow-override ২০২৬-১২-৩০): slot verdict নিজে override হয় না, কিন্তু
+      // slot-authorized সেশনে স্পষ্ট DB allow grant (rank>=1) থাকলে static RBAC
+      // denial পেরিয়ে যাওয়া যায় — admin DB থেকে role-wise access বদলায়।
+      if (!(await dynamicAllowOverride(toolName, liveContext))) {
+        recordSlotAudit({
+          slotId,
+          credentialId,
+          role: verdict.role,
+          operation: "tool-call",
+          tool: toolName,
+          outcome: "denied",
+          reason: "live-role-insufficient",
+        });
+        return denial;
+      }
     }
-    // Phase-1: Dynamic tool-access layer — static allow হলে admin-driven grant চেক।
-    // বাংলা মন্তব্য: static deny কখনো dynamic grant দিয়ে bypass হয় না (5-Layer Defence অক্ষত) —
-    // dynamic layer শুধু static-allow ফাইলে আরও সীমাবদ্ধ করতে পারে।
+    // Phase-1: Dynamic tool-access layer — static allow (বা DB-allow override) হলে
+    // admin-driven grant চেক: deny-grant এখনো আটকায়, allow-grant পাস করে।
     const dynamicDenial = await dynamicPolicyDenial(toolName, liveContext);
     if (dynamicDenial) return dynamicDenial;
     return null;
   }
 
   const denial = capabilityDenial(toolName, context);
-  if (denial) return denial;
+  if (denial) {
+    // বাংলা (allow-override ২০২৬-১২-৩০): স্পষ্ট DB allow grant (rank>=1) static RBAC
+    // denial override করে; grant না থাকলে/DB না থাকলে আগের denial-ই ফেরত (fail-closed)।
+    if (!(await dynamicAllowOverride(toolName, context))) return denial;
+  }
   // Phase-1: Dynamic tool-access layer (non-slot path একই চুক্তি)।
   return await dynamicPolicyDenial(toolName, context);
+}
+
+/**
+ * বাংলা (allow-override, ২০২৬-১২-৩০): static RBAC denial-এর পর স্পষ্ট DB `allow`
+ * grant আছে কিনা যাচাই (client > role > profile)। শর্তসমূহ — সব মিললেই কেবল override:
+ *  - authenticated context, role rank >= 1 (agent+); viewer/public কখনোই নয়
+ *  - admin-rank (rank>=2) কলে TOTP step-up শর্ত DB grant দিয়ে bypass হয় না
+ *  - DB/SSOT অনুপস্থিত হলে false (static denial অক্ষত — fail-closed)
+ * Slot authorization failure এই ফাংশনের আগেই return হয়ে যায়, তাই override
+ * কখনো slot verdict বাইপাস করে না। সিদ্ধান্ত হলে caller dynamicPolicyDenial-ও
+ * চালায়, তাই deny-grant সবসময় শেষ কথা বলে।
+ */
+async function dynamicAllowOverride(toolName: string, context: McpAccessContext): Promise<boolean> {
+  try {
+    if (!context.authenticated) return false;
+    const rank = roleRank(context.mode as UserRole);
+    if (rank < 1) return false;
+    if (rank >= 2 && isStepUpEnforced() && context.clientId && !hasActiveStepUp(context.clientId)) {
+      return false;
+    }
+    const store = RequestContextStore.get();
+    const decision = await decideToolAccess({
+      role: context.role,
+      clientId: store?.clientId ?? context.clientId,
+      toolName,
+      profile: store?.toolProfile,
+      staticAllows: false,
+    });
+    return decision === "allow";
+  } catch (err) {
+    console.error(
+      `[mcp-access] dynamic allow-override check error (tool='${toolName}', role='${context?.role ?? "unknown"}'):`,
+      err instanceof Error ? err.message : String(err),
+    );
+    return false;
+  }
 }
 
 /**
