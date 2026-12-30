@@ -72,6 +72,7 @@ tests/test_dependency_health_checker.py
 tests/test_guard_inventory.py
 tests/test_memory_graph.py
 tests/test_no_core_browser_duplicate.py
+tests/test_no_new_pricing_loader_duplicates.py
 tests/test_recipe_schema_contract.py
 tests/test_render_canary.py
 tests/test_router_mount_idempotency.py
