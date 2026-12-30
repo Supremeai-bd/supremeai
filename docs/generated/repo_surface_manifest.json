@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T17:18:48Z",
+  "generatedAt": "2026-12-30T17:42:42Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -318,6 +318,7 @@
     "service_inventory_owner_guard.py",
     "service_latency_probe.py",
     "session_state.py",
+    "shrink_closure_check.py",
     "silent_exception_ratchet.py",
     "silent_failure_guard.py",
     "skill_conformance_guard.py",
