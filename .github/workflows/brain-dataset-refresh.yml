@@ -154,6 +154,23 @@ jobs:
             --model-out brain_pr_triage_model.json \
             --report-out brain_pr_triage_report.json \
             --augment-per-class "${{ inputs.augment_per_class || '40' }}" || true
+      - name: Capability scout (advisory — brain needs → catalog rank)
+        continue-on-error: true
+        run: |
+          python3 ops/ci/brain_capability_scout.py \
+            --report brain_pr_triage_report.json \
+            --shadow shadow_report.json \
+            --out capability_report.json || true
+          test -f capability_report.json || echo '{}' > capability_report.json
+
+      - name: Capability proposals (brain → admin approval queue)
+        continue-on-error: true
+        run: |
+          python3 ops/ci/brain_capability_proposals.py propose \
+            --report brain_pr_triage_report.json --shadow shadow_report.json --top 3 || true
+          python3 ops/ci/brain_capability_proposals.py list --status pending || true
+          test -f brain_capability_proposals.jsonl || touch brain_capability_proposals.jsonl
+
       - name: Shadow agreement report (P3 evidence)
         continue-on-error: true
         env:
@@ -189,6 +206,8 @@ jobs:
             failure_traces.jsonl
             brain_pr_triage_report.json
             shadow_report.json
+            capability_report.json
+            brain_capability_proposals.jsonl
           if-no-files-found: error
           retention-days: 90
       - name: Upload NB model artifact (only when trainer wrote it)

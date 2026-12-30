@@ -1,11 +1,11 @@
 {
   "counts": {
     "manual_missing_on_disk": 0,
-    "manual_tools": 80,
-    "ops_cli": 335,
+    "manual_tools": 81,
+    "ops_cli": 338,
     "tower_tools": 215
   },
-  "generatedAt": "2026-12-30T07:49:58Z",
+  "generatedAt": "2026-12-30T17:42:42Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -467,6 +467,42 @@
       "manual": null,
       "path": "ops/ci/brain_benchmark.py",
       "purpose": "Tiny Brain task-success benchmark (P2).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--store",
+        "--staging",
+        "--catalog",
+        "--report",
+        "--shadow",
+        "--compare",
+        "--top",
+        "--status",
+        "--by",
+        "--override-reason"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/brain_capability_proposals.py",
+      "purpose": "Brain capability proposals CLI — scout প্রস্তাব করে, admin সিদ্ধান্ত নেয়।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--catalog",
+        "--report",
+        "--shadow",
+        "--compare",
+        "--out",
+        "--top"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/brain_capability_scout.py",
+      "purpose": "Tiny Brain capability scout — brain নিজের দরকার নিজে চিহ্নিত করে, catalog মেলায়।",
       "supports_json": false
     },
     {
@@ -3775,6 +3811,26 @@
       },
       "path": "ops/ci/session_state.py",
       "purpose": "JSON session state (C6 হালকা সংস্করণ) — multi-step ops-এর resume-able state।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--dead",
+        "--def-count",
+        "--check",
+        "--write-baseline",
+        "--baseline",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/shrink_closure_check.py --dead",
+        "help_safe": true
+      },
+      "path": "ops/ci/shrink_closure_check.py",
+      "purpose": "shrink_closure_check.py — import-graph closure proof for shrink batches.",
       "supports_json": true
     },
     {

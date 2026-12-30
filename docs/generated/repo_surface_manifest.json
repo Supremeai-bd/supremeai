@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T07:27:46Z",
+  "generatedAt": "2026-12-30T17:42:42Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -63,6 +63,8 @@
     "boundary_contract_sentinel.py",
     "boundary_sanitization_guard.py",
     "brain_benchmark.py",
+    "brain_capability_proposals.py",
+    "brain_capability_scout.py",
     "brain_pr_triage.py",
     "brain_report_writer.py",
     "brain_shadow_report.py",
@@ -316,6 +318,7 @@
     "service_inventory_owner_guard.py",
     "service_latency_probe.py",
     "session_state.py",
+    "shrink_closure_check.py",
     "silent_exception_ratchet.py",
     "silent_failure_guard.py",
     "skill_conformance_guard.py",

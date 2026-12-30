@@ -404,14 +404,14 @@
     ]
   },
   "graph": {
-    "modules": 2234,
-    "edges": 5929,
+    "modules": 2237,
+    "edges": 5936,
     "edge_kinds": {
-      "dispatch": 394,
+      "dispatch": 397,
       "dynamic": 61,
-      "import": 4558,
+      "import": 4561,
       "shell": 18,
-      "string": 894,
+      "string": 895,
       "type_checking": 4
     }
   },
@@ -476,8 +476,8 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2222,
-    "unreachable": 12,
+    "reachable": 2226,
+    "unreachable": 11,
     "reachable_pct": 99.5
   },
   "cycles": {
@@ -790,42 +790,42 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2222,
+    "reachable_total": 2226,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1898,
+      "import": 1902,
       "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
-      "apps.gateway.service.app": 1747,
-      "apps.browser.main": 1681,
-      "apps.core.services.brain.main": 1681,
-      "apps.core.worker": 1681,
+      "apps.gateway.service.app": 1748,
+      "apps.browser.main": 1682,
+      "apps.core.services.brain.main": 1682,
+      "apps.core.worker": 1682,
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2105,
-      "@.github/constitution/rules.yml": 2053,
-      "@.github/workflows/ci-pr.yml": 2048,
-      "@.github/workflows/_nightly-audits.yml": 2044,
-      "@.github/actions/deep-audit/action.yml": 2035,
-      "@.github/workflows/_nightly-registries.yml": 2035,
-      "@.github/workflows/pr-ai-review.yml": 2031,
-      "@.github/workflows/unified-pipeline.yml": 2030,
-      "@.github/workflows/_nightly-tests.yml": 2027,
-      "@.github/actions/sync-pr-queue/action.yml": 2026,
-      "@Makefile": 1998,
-      "@.githooks/pre-push": 1996,
-      "@.github/workflows/_nightly-db-security.yml": 1996,
-      "@.github/workflows/_ci-ops-sync.yml": 1775,
-      "@.github/workflows/_nightly-governance.yml": 1765,
-      "@.github/workflows/_nightly-hygiene.yml": 1758,
-      "@.github/workflows/_nightly-monitors.yml": 1758,
-      "@.github/workflows/ops-maintenance.yml": 1757,
-      "@.github/workflows/_cd-deploy.yml": 1697,
-      "@.github/workflows/brain-dataset-refresh.yml": 1692,
-      "@.github/workflows/_ci-mirror-sync.yml": 1690,
+      "@docs/runbooks/manual_tools.yml": 2107,
+      "@.github/constitution/rules.yml": 2054,
+      "@.github/workflows/ci-pr.yml": 2049,
+      "@.github/workflows/_nightly-audits.yml": 2045,
+      "@.github/actions/deep-audit/action.yml": 2036,
+      "@.github/workflows/_nightly-registries.yml": 2036,
+      "@.github/workflows/pr-ai-review.yml": 2032,
+      "@.github/workflows/unified-pipeline.yml": 2031,
+      "@.github/workflows/_nightly-tests.yml": 2028,
+      "@.github/actions/sync-pr-queue/action.yml": 2027,
+      "@Makefile": 1999,
+      "@.githooks/pre-push": 1997,
+      "@.github/workflows/_nightly-db-security.yml": 1997,
+      "@.github/workflows/_ci-ops-sync.yml": 1776,
+      "@.github/workflows/_nightly-governance.yml": 1766,
+      "@.github/workflows/_nightly-hygiene.yml": 1759,
+      "@.github/workflows/_nightly-monitors.yml": 1759,
+      "@.github/workflows/ops-maintenance.yml": 1758,
+      "@.github/workflows/_cd-deploy.yml": 1698,
+      "@.github/workflows/brain-dataset-refresh.yml": 1695,
+      "@.github/workflows/_ci-mirror-sync.yml": 1691,
       "@.github/workflows/_cd-rollback.yml": 7,
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
@@ -836,11 +836,11 @@
     }
   },
   "unreachable_summary": {
-    "total": 12,
+    "total": 11,
     "by_category": {
-      "intentional_isolated": 12
+      "intentional_isolated": 11
     },
-    "frozen_in_baseline": 12,
+    "frozen_in_baseline": 11,
     "actionable_orphans": 0
   },
   "unreachable_modules": [
@@ -852,7 +852,6 @@
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
     "ops.ci.apply_cross_repo_patch",
-    "ops.ops.auto_doctor",
     "ops.orchestrator",
     "ops.orchestrator.auto_budget_guardian",
     "ops.tower.work_queue_query_reference"
@@ -894,11 +893,6 @@
       "frozen_in_baseline": true
     },
     "ops.ci.apply_cross_repo_patch": {
-      "category": "intentional_isolated",
-      "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
-      "frozen_in_baseline": true
-    },
-    "ops.ops.auto_doctor": {
       "category": "intentional_isolated",
       "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
       "frozen_in_baseline": true
@@ -2127,6 +2121,7 @@
         "apps.core.self_evolution.adversarial_defense.defense_system",
         "apps.core.self_evolution.agent_breeder",
         "apps.core.self_evolution.auto_skill_creator",
+        "apps.core.self_evolution.capability_onboarding",
         "apps.core.self_evolution.daily_learner",
         "apps.core.self_evolution.digital_twin",
         "apps.core.self_evolution.digital_twin.remediation_engine",
@@ -2734,6 +2729,7 @@
         "ops.ci.satellite_residue_guard",
         "ops.ci.select_tests",
         "ops.ci.service_entrypoint_census",
+        "ops.ci.shrink_closure_check",
         "ops.ci.silent_exception_ratchet",
         "ops.ci.sync_graph_to_memory",
         "ops.ci.tower_read_file_artifact_probe",
@@ -5487,6 +5483,7 @@
         "apps.core.self_evolution.adversarial_defense.defense_system",
         "apps.core.self_evolution.agent_breeder",
         "apps.core.self_evolution.auto_skill_creator",
+        "apps.core.self_evolution.capability_onboarding",
         "apps.core.self_evolution.daily_learner",
         "apps.core.self_evolution.digital_twin",
         "apps.core.self_evolution.digital_twin.remediation_engine",
@@ -47986,6 +47983,7 @@
         "apps.core.self_evolution.adversarial_defense.defense_system",
         "apps.core.self_evolution.agent_breeder",
         "apps.core.self_evolution.auto_skill_creator",
+        "apps.core.self_evolution.capability_onboarding",
         "apps.core.self_evolution.daily_learner",
         "apps.core.self_evolution.digital_twin",
         "apps.core.self_evolution.digital_twin.remediation_engine",
@@ -48107,6 +48105,41 @@
         "apps.core.self_evolution",
         "apps.core.self_evolution.evolution_engine",
         "apps.core.self_evolution.self_evolution_agent"
+      ],
+      "kind": "import"
+    },
+    "apps.core.self_evolution.capability_onboarding": {
+      "entrypoints": [
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/_cd-deploy.yml",
+        "@.github/workflows/_ci-mirror-sync.yml",
+        "@.github/workflows/_ci-ops-sync.yml",
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-governance.yml",
+        "@.github/workflows/_nightly-hygiene.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/ops-maintenance.yml",
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml",
+        "apps.browser.main",
+        "apps.core.services.brain.main",
+        "apps.core.worker",
+        "apps.gateway.service.app"
+      ],
+      "via": [
+        "apps.core",
+        "apps.gateway.service.admin_auth",
+        "ops.ci.brain_capability_proposals"
       ],
       "kind": "import"
     },
@@ -67945,6 +67978,8 @@
         "ops.ci.boundary_contract_sentinel",
         "ops.ci.boundary_sanitization_guard",
         "ops.ci.brain_benchmark",
+        "ops.ci.brain_capability_proposals",
+        "ops.ci.brain_capability_scout",
         "ops.ci.brain_pr_triage",
         "ops.ci.brain_report_writer",
         "ops.ci.brain_shadow_report",
@@ -68202,6 +68237,7 @@
         "ops.ci.service_inventory_owner_guard",
         "ops.ci.service_latency_probe",
         "ops.ci.session_state",
+        "ops.ci.shrink_closure_check",
         "ops.ci.silent_exception_ratchet",
         "ops.ci.silent_failure_guard",
         "ops.ci.skill_conformance_guard",
@@ -68293,7 +68329,6 @@
         "ops.operations.operational_truth_db",
         "ops.operations.tower_db_bridge",
         "ops.ops.activate_githooks",
-        "ops.ops.auto_doctor",
         "ops.ops.daily_key_verifier",
         "ops.ops.detect_silent_errors",
         "ops.ops.feature_parity_sentinel",
@@ -69638,6 +69673,25 @@
       ],
       "via": [
         "ops.ci.run_all_guards"
+      ],
+      "kind": "import"
+    },
+    "ops.ci.brain_capability_proposals": {
+      "entrypoints": [
+        "@.github/workflows/brain-dataset-refresh.yml"
+      ],
+      "via": [
+        "@.github/workflows/brain-dataset-refresh.yml"
+      ],
+      "kind": "import"
+    },
+    "ops.ci.brain_capability_scout": {
+      "entrypoints": [
+        "@.github/workflows/brain-dataset-refresh.yml"
+      ],
+      "via": [
+        "@.github/workflows/brain-dataset-refresh.yml",
+        "ops.ci.brain_capability_proposals"
       ],
       "kind": "import"
     },
@@ -74569,6 +74623,15 @@
       "kind": "import"
     },
     "ops.ci.session_state": {
+      "entrypoints": [
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "via": [
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "kind": "import"
+    },
+    "ops.ci.shrink_closure_check": {
       "entrypoints": [
         "@docs/runbooks/manual_tools.yml"
       ],
