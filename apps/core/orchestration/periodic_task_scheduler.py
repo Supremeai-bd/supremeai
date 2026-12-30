@@ -78,7 +78,7 @@ class Orchestrator:
                 script_path = os.path.abspath(
                     os.path.join(
                         os.path.dirname(__file__),
-                        "../../../scripts/orchestrator/auto_budget_guardian.py",
+                        "../../../ops/orchestrator/auto_budget_guardian.py",
                     )
                 )
                 if not os.path.exists(script_path):
