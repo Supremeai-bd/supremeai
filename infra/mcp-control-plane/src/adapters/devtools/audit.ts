@@ -205,7 +205,7 @@ export async function collectConsoleErrors(
     return {
       ok: true,
       count: payload.length,
-      meta: { url, chrome: chromePath ?? env.devtools.chromePath, waitMs: wait, durationMs: Date.now() - started, truncated },
+      meta: { url, chrome: chromePath ?? env.devtools.chromePath, waitMs: wait, durationMs: Date.now() - started, truncated, authProfile },
       data: payload,
     };
   } catch (err) {
@@ -278,7 +278,7 @@ export async function collectNetworkFailures(
     return {
       ok: true,
       count: payload.length,
-      meta: { url, chrome: chromePath ?? env.devtools.chromePath, waitMs: wait, durationMs: Date.now() - started, truncated },
+      meta: { url, chrome: chromePath ?? env.devtools.chromePath, waitMs: wait, durationMs: Date.now() - started, truncated, authProfile },
       data: payload,
     };
   } catch (err) {
@@ -357,7 +357,7 @@ export async function collectPerformanceTrace(
     return {
       ok: true,
       count: 1,
-      meta: { url, chrome: chromePath ?? env.devtools.chromePath, waitMs: wait, durationMs: Date.now() - started, truncated },
+      meta: { url, chrome: chromePath ?? env.devtools.chromePath, waitMs: wait, durationMs: Date.now() - started, truncated, authProfile },
       data: payload,
     };
   } catch (err) {
