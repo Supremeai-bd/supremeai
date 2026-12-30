@@ -11,7 +11,7 @@
 export const QUEUE_PATH = "config/pr_pipeline_queue.yaml";
 export const QUEUE_REPO = "Supremeai-bd/supremeai";
 
-export const KNOWN_REPOS = ["supremeai", "supremeai-public"] as const;
+export const KNOWN_REPOS = ["supremeai", "supremeai-public", "supremeai-blood"] as const;
 export const KNOWN_LANES = ["bridge", "agent", "owner-merge"] as const;
 export const KNOWN_STATUSES = ["open", "needs-fix", "blocked"] as const;
 export const QUEUE_HEADER_MARKER = "queue:";
