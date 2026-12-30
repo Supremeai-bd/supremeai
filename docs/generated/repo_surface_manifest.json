@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T19:26:47Z",
+  "generatedAt": "2026-12-30T20:25:16Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -440,7 +440,7 @@
       "tower.catalog.ts",
       "unified.status.tools.ts"
     ],
-    "registrations": 227
+    "registrations": 226
   },
   "workflows": [
     {
