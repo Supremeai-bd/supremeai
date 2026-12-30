@@ -135,7 +135,7 @@ def self_test() -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Enforce code-splitting and zero-blocking landing guard.")
     parser.add_argument("--self-test", action="store_true", help="Run offline contract assertions.")
-    parser.add_argument("--check", type=str, default="studio/src/App.tsx", help="Path to App.tsx to inspect.")
+    parser.add_argument("--check", type=str, default="public-mirror/src/App.tsx", help="Path to App.tsx to inspect.")  # বাংলা মন্তব্য (#2631): মৃত studio/ → লাইভ public-mirror/
     args = parser.parse_args()
 
     if args.self_test:
