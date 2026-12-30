@@ -1,5 +1,22 @@
 [
   {
+    "name": "BRAIN_REPORT_WRITER_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Supabase service-role/writer key used by brain_report_writer.py to persist Brain Dataset Refresh reports."
+  },
+  {
     "name": "ADMIN_AUTHORIZED",
     "classes": [
       "conditional",
