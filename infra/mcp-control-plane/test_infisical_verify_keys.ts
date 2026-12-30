@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { verifyKeys, specFor, assertNoValueLeak, secretMetadataOnly, _resetKeyProbeCache, MAX_KEYS_PER_CALL } from "./src/lib/key_probe.js";
 import { RequestContextStore, type RequestContext } from "./src/policy/auth.context.js";
 import { registerInfisicalTools } from "./src/tools/infisical.tools.js";
-import { canAccessCapability, classifyToolCapability } from "./src/policy/mcp-access.js";
+import { classifyToolCapability, toolAccessError } from "./src/policy/mcp-access.js";
 
 // Synthetic, credential-shaped placeholders (none are live secrets).
 const VAULT = new Map<string, string>([
@@ -107,17 +107,18 @@ assert.match(anon.content[0].text, /Forbidden/);
 const ctx = (mode: string) => ({ mode, authenticated: true, scopes: [] as string[] }) as any;
 const verifyCap = classifyToolCapability("infisical_verify_keys");
 assert.equal(verifyCap.dataClassification, "internal");
-assert.equal(canAccessCapability(ctx("agent"), verifyCap), true, "agents must be able to test keys");
-assert.equal(canAccessCapability(ctx("viewer"), verifyCap), false);
-assert.equal(canAccessCapability({ mode: "public_viewer", authenticated: false, scopes: [] } as any, verifyCap), false);
-for (const other of ["infisical_get_secret", "infisical_set_secret", "infisical_list_secret_keys"]) {
-  assert.equal(canAccessCapability(ctx("agent"), classifyToolCapability(other)), false, `${other} must stay admin-only`);
-}
+// বাংলা (single-rule 2026-12-30): execution gate = DB role tool set. Test env-এ
+// grant নেই বলে agent/viewer deny; adminish allow-all। Prod DB-তে agent-কে
+// verify_keys/audit/sync grant দেওয়া আছে (seed-এ)।
+const gate = (role: string, tool: string) =>
+  RequestContextStore.run({ role, accessMode: role, authenticated: true, scopes: [] } as any, () => toolAccessError(tool));
+assert.ok(gate("agent", "infisical_verify_keys") !== null, "no DB grant in test env → deny (single rule)");
+assert.ok(gate("viewer", "infisical_verify_keys") !== null);
+assert.equal(gate("admin", "infisical_verify_keys"), null, "adminish role reaches all tools");
 for (const inv of ["infisical_audit_secrets", "infisical_sync_status"]) {
   const cap = classifyToolCapability(inv);
   assert.equal(cap.dataClassification, "internal", `${inv} is metadata-only inventory`);
-  assert.equal(canAccessCapability(ctx("agent"), cap), true, `agents may inspect ${inv}`);
-  assert.equal(canAccessCapability(ctx("viewer"), cap), false, `viewer stays out of ${inv}`);
+  assert.ok(gate("viewer", inv) !== null, `viewer stays out of ${inv} without DB grant`);
 }
 _resetKeyProbeCache();
 const asAgent = await RequestContextStore.run({ role: "agent" } as unknown as RequestContext, () => handlers.get("infisical.verify_keys")!({ keys: ["SMTP_PASS"] }));

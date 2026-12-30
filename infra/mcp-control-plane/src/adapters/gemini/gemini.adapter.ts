@@ -125,7 +125,7 @@ export function geminiAdapterInfo(ctx: GeminiAdapterContext): Record<string, unk
     usage: {
       listTools: "GET /gemini/tools → { functionDeclarations: [...] }",
       callTool: "POST /gemini { \"name\": \"<tool_name>\", \"args\": { ... } }",
-      auth: "Optional MCP Bearer token; tokenless callers auto-register as guests (public read-only scope).",
+      auth: "Bearer token, or a registered client name (?client=<name>) matching an active DB client row; unmatched names are denied.",
     },
   };
 }

@@ -21,7 +21,7 @@ const {
   simpleAuthBootReport,
 } = await import("./src/lib/simple_name_auth.js");
 const { writeAuthGuide } = await import("./src/http/common.js");
-const { effectiveClientScopes, primeRoleScopes } = await import("./src/policy/client-scopes.js");
+const { effectiveClientScopes } = await import("./src/policy/client-scopes.js");
 const { registrySourceReport } = await import("./src/lib/simple_name_auth.js");
 
 let passed = 0;
@@ -217,12 +217,9 @@ check("typo role -> deny invalid_role (never silent viewer/privesc)", () => {
   if (decision.kind === "deny") assert.equal(decision.status, "invalid_role");
 });
 
-check("effective scopes: client row > DB role_scopes > code defaults", () => {
+check("effective scopes: client row > code defaults (role_scopes layer removed)", () => {
   const agent = { role: "agent" as const, scopes: [] as string[] };
-  primeRoleScopes({ agent: ["db:scope"] });
-  assert.deepEqual(effectiveClientScopes(agent), ["db:scope"]);
   assert.deepEqual(effectiveClientScopes({ role: "agent", scopes: ["row:scope"] }), ["row:scope"]);
-  primeRoleScopes(null);
   assert.ok(effectiveClientScopes(agent).includes("tools:execute"), "code default fallback intact");
 });
 

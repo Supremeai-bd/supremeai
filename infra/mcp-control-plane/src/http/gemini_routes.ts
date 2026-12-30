@@ -10,7 +10,7 @@ import { consumeMcpRateLimit } from "../lib/mcp_rate_limit.js";
 import { RequestContextStore } from "../policy/auth.context.js";
 import { withTimestamp } from "../lib/timestamps.js";
 import { defaultClientScopes, effectiveClientScopes } from "../policy/client-registry.js";
-import { clientIpFor } from "../policy/auto-register.js";
+import { clientIpFor } from "../lib/client_identity.js";
 import { executeGeminiFunctionCall, geminiAdapterInfo, listGeminiTools } from "../adapters/gemini/gemini.adapter.js";
 import { accessModeFor } from "../policy/mcp-access.js";
 import { resolveSlotSession } from "../policy/slot-verification.js";
@@ -36,8 +36,7 @@ export async function handleGeminiRoutes(ctx: RouteContext): Promise<boolean> {
       return true;
     }
 
-    // Vendor-agnostic zero-manual-registration (#2588 pattern): tokenless
-    // caller → auto-registered guest (public read-only scope পায়)।
+    // Single rule (2026-12-30): tokenless caller → name-auth or 401 (no guests).
     // #48: same verified-slot rule as /sse + /mcp — a `?client=<slot>` URL
     // never authenticates on its own; without a verifying credential the
     // strict viewer fallback applies.

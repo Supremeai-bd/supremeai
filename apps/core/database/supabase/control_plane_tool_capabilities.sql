@@ -11,7 +11,7 @@
 --    access:       safe | restricted
 --    risk_level:   R0–R6
 --    data_class:   public | internal | secret
---    required_scope: optional scope string
+--    required_scope: legacy column — no longer read by code (single-rule 2026-12-30); kept for schema compat
 --    approval_required: boolean
 --    priority:     higher wins (admin override)
 -- ============================================================================

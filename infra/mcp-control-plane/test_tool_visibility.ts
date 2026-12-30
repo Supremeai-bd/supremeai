@@ -8,7 +8,6 @@ import { registerHarnessTools } from "./src/tools/harness.tools.js";
 import { registerTinyBrainTools } from "./src/tools/tiny_brain.tools.js";
 import { RequestContextStore } from "./src/policy/auth.context.js";
 import { defaultClientScopes, changeClientProfile, registerClient } from "./src/policy/client-registry.js";
-import { autoRegisterGuestClient } from "./src/policy/auto-register.js";
 import { toolAccessError } from "./src/policy/mcp-access.js";
 import {
   TOOL_PROFILES,
@@ -61,6 +60,23 @@ for (const name of TOOL_PROFILES.readonly) {
 assert.ok(!TOOL_PROFILES.readonly.includes("notify_telegram"), "readonly excludes the notify write channel");
 assert.ok(!TOOL_PROFILES.readonly.includes("agent_review_workflow_execute"), "readonly excludes workflow execution");
 
+// বাংলা (single-rule 2026-12-30): RBAC স্তর এখন DB role tool-set — test env-এ
+// agent grant গুলো fetch-mock দিয়ে cache-এ তুলি (prod-এ DB-ই এই কাজ করে)।
+process.env.CONTROL_PLANE_SUPABASE_URL = "https://control.example.test";
+process.env.CONTROL_PLANE_SUPABASE_KEY = "test-key";
+globalThis.fetch = (async (input: unknown) => {
+  if (String(input).includes("tool_access_policy")) {
+    return Response.json([
+      "github_read_file", "notify_telegram", "system_diagnose", "echo_with_schema", "system_summary", "system_health", "tiny_brain_top_ai",
+    ].map((tool_name) => ({ scope_type: "role", scope_value: "agent", tool_name, effect: "allow", priority: 100 })));
+  }
+  return Response.json([{ count: 1 }]);
+}) as typeof fetch;
+const { refreshToolAccessCache } = await import("./src/dynamic/tool-access-policy.js");
+const { invalidateControlPlaneHealth } = await import("./src/dynamic/control-plane-db.js");
+invalidateControlPlaneHealth();
+await refreshToolAccessCache(true);
+
 // ─── ২+৩. toolListAccessError matrix (RBAC ∩ profile, fail-closed) ─────────// No context at all → fail-closed: nothing is listable.
 assert.ok(toolListAccessError("system_summary"), "no context must deny listing (fail-closed)");
 assert.ok(toolListAccessError("github_read_file"), "no context must deny listing (fail-closed)");
@@ -68,7 +84,7 @@ assert.ok(toolListAccessError("github_read_file"), "no context must deny listing
 // Anonymous ChatGPT guest (public_viewer): sees ONLY the curated tools that
 // also pass RBAC — before the fix this caller saw the FULL ~90-tool registry.
 await RequestContextStore.run({ role: "viewer", accessMode: "public_viewer", authenticated: false, scopes: [] }, async () => {
-  assert.ok(toolListAccessError("github_read_file")?.includes("agent"), "public_viewer must not see restricted tools");
+  assert.ok(toolListAccessError("github_read_file")?.includes("not granted"), "public_viewer must not see restricted tools");
   assert.ok(toolListAccessError("autonomy_kill_switch"), "public_viewer must never see destructive tools");
 });
 
@@ -76,8 +92,8 @@ await RequestContextStore.run({ role: "viewer", accessMode: "public_viewer", aut
 await RequestContextStore.run({ role: "agent", authenticated: true, scopes: defaultClientScopes("agent") }, async () => {
   assert.equal(toolListAccessError("github_read_file"), null);
   assert.ok(
-    toolListAccessError("autonomy_kill_switch")?.includes("admin"),
-    "#2295 secret-class: RBAC denies agent even with no profile",
+    toolListAccessError("autonomy_kill_switch")?.includes("not granted"),
+    "single rule: agent has no grant for kill switch (DB tool set)",
   );
   assert.equal(toolListAccessError("system_diagnose"), null, "no profile → no profile filtering (agent-visible registry tool)");
   assert.equal(toolListAccessError("echo_with_schema"), null);
@@ -89,8 +105,8 @@ await RequestContextStore.run({ role: "agent", authenticated: true, scopes: defa
   assert.equal(toolListAccessError("notify_telegram"), null);
   assert.ok(toolListAccessError("system_diagnose")?.includes("'chatgpt'"), "profile hides non-curated tools");
   assert.ok(toolListAccessError("echo_with_schema")?.includes("'chatgpt'"), "profile hides unknown tools");
-  assert.ok(toolListAccessError("autonomy_kill_switch")?.includes("admin"), "RBAC denial wins over profile (#2295 secret-class)");
-  assert.ok(toolListAccessError("github_list_secrets")?.includes("admin"), "RBAC denial wins over profile (secret-class)");
+  assert.ok(toolListAccessError("autonomy_kill_switch")?.includes("not granted"), "RBAC denial wins over profile (#2295 secret-class)");
+  assert.ok(toolListAccessError("github_list_secrets")?.includes("not granted"), "RBAC denial wins over profile (secret-class)");
 });
 
 // Agent WITH the readonly profile → notify write channel hidden too.
@@ -176,9 +192,10 @@ assert.deepEqual(agentList, adminList.filter((t) => t !== "autonomy_kill_switch"
 const agentChatgptList = await listToolsUnder(agentChatgptCtx);
 assert.deepEqual(agentChatgptList, ["system_summary", "system_health", "github_read_file", "notify_telegram"]);
 
-// Authenticated viewer, no profile → only the RBAC-visible safe tools.
+// Authenticated viewer, no profile → single rule: no DB grant row for the
+// viewer role in this fixture → empty discovery (admin grants per role in prod).
 const viewerList = await listToolsUnder(viewerCtx);
-assert.deepEqual(viewerList, ["system_summary", "system_health"]);
+assert.deepEqual(viewerList, []);
 
 // No context → empty list (fail-closed).
 {
@@ -395,17 +412,12 @@ const cleared = changeClientProfile(profiled.client.id, null);
 assert.equal(cleared?.toolProfile, undefined);
 assert.throws(() => changeClientProfile(profiled.client.id, "godmode" as never), /toolProfile must be/);
 
-// Guest derivation: chatgpt guests get the curated profile via the REAL
-// auto-register hook; reconnects must never CLEAR an existing profile
-// (derive-once rule), and non-chatgpt providers keep the full surface.
-const guest = autoRegisterGuestClient(fakeReq("ChatGPT-User/1.0", "198.51.100.77"), "sse");
-assert.ok(guest.id.startsWith("guest_chatgpt_"), `unexpected guest id: ${guest.id}`);
-assert.equal(guest.toolProfile, "chatgpt", "chatgpt guests auto-carry the curated profile");
-const guestReconnect = autoRegisterGuestClient(fakeReq("ChatGPT-User/1.0", "198.51.100.77"), "streamable-http");
-assert.equal(guestReconnect.id, guest.id);
-assert.equal(guestReconnect.toolProfile, "chatgpt", "reconnect keeps the profile");
-
-const otherGuest = autoRegisterGuestClient(fakeReq("claude-web/2.1", "198.51.100.78"), "sse");
-assert.equal(otherGuest.toolProfile, undefined, "non-chatgpt guests keep the full surface");
+// Profile derivation (single-rule 2026-12-30): auto-register/guests are gone.
+// Dashboard registration carries the profile explicitly: a chatgpt-profile
+// client keeps it, a full-surface client has none.
+const chatgptClient = registerClient("ChatGPT Visibility Probe", "viewer", defaultClientScopes("viewer"), undefined, "chatgpt", "streamable-http", undefined, undefined, "chatgpt");
+assert.equal(chatgptClient.client.toolProfile, "chatgpt", "registered chatgpt client carries the curated profile");
+const fullClient = registerClient("Claude Visibility Probe", "viewer", defaultClientScopes("viewer"), undefined, "claude", "streamable-http");
+assert.equal(fullClient.client.toolProfile, undefined, "non-chatgpt clients keep the full surface");
 
 console.log("Tool visibility (Tool Exposure Policy) tests passed");

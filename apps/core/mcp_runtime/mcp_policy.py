@@ -284,32 +284,55 @@ def evaluate_tool_with_dynamic_policy(
     *,
     role: str = "",
     client_id: str = "",
+    profile: str = "",
     grants: list[tuple[str, str, str, str, int]] | None = None,
 ) -> tuple[PolicyDecision, RiskLevel]:
-    """Static policy + dynamic `tool_access_policy` overlay (TASK 12b B2, allow-override ২০২৬-১২-৩০).
+    """THE single authorization rule (2026-12-30 consolidation), mirroring TS.
 
-    বাংলা মন্তব্য: client > role precedence, priority বেশি আগে। প্রথম মিলে যাওয়া
-    scope-এর সিদ্ধান্তই চূড়ান্ত: deny → সবসময় DENY; allow → R5/R6 হার্ড ফ্লোর
-    ছাড়া ALLOW (static REQUIRE_APPROVAL-ও override হয়) — অর্থাৎ admin DB-তে
-    সারি বদলালেই (cache TTL 15s) chat agent-এর tool access বদলায়, code deploy নয়।
-    কোনো grant না মিললে / DB না থাকলে static সিদ্ধান্ত হুবহু (fail-open-to-static,
-    কারণ static-ই canonical policy; DB শুধু overlay)।
+    বাংলা: DB `tool_access_policy` grant-ই সিদ্ধান্ত — client > role > profile,
+    priority বেশি আগে; নাম dot/underscore দুই আকারেই মেলে (canonical underscore)।
+    explicit deny → DENY; explicit allow → ALLOW (R5/R6 হার্ড ফ্লোর ছাড়া)।
+    কোনো grant row না মিললে: admin/supremeadmin role → ফ্লোর-সহ ALLOW, অন্যথা
+    DENY। DB একদম অনুপস্থিত/খালি হলে (bootstrap/offline) static canonical
+    সিদ্ধান্তে fallback — prod DB-তে row থাকলেই strict single rule চলবে।
     """
     decision, risk = evaluate_tool(tool_name)
 
-    rows = _load_dynamic_grants() if grants is None else sorted(grants, key=lambda r: r[4], reverse=True)
-    for scope_type, scope_value in (("client", client_id), ("role", role)):
+    explicit = grants is not None
+    rows = (
+        sorted(grants, key=lambda r: r[4], reverse=True)
+        if explicit
+        else _load_dynamic_grants()
+    )
+    want = tool_name.replace(".", "_")
+    for scope_type, scope_value in (
+        ("client", client_id),
+        ("role", role),
+        ("profile", profile),
+    ):
         if not scope_value:
             continue
         for g_type, g_val, g_tool, g_effect, _ in rows:
-            if g_type == scope_type and g_val == scope_value and g_tool == tool_name:
+            if (
+                g_type == scope_type
+                and g_val == scope_value
+                and g_tool.replace(".", "_") == want
+            ):
                 if g_effect == "deny":
                     return "DENY", risk
                 if risk in _DYNAMIC_ALLOW_FLOOR_RISKS:
                     return decision, risk
                 return "ALLOW", risk
+    if explicit or rows:
+        # Single rule operative (DB has grants, or caller passed them):
+        # no row = not in the role's tool set.
+        if role in ("admin", "supremeadmin"):
+            if risk in _DYNAMIC_ALLOW_FLOOR_RISKS:
+                return decision, risk
+            return "ALLOW", risk
+        return "DENY", risk
+    # Bootstrap/offline: no DB grants at all → static canonical decision.
     return decision, risk
-
 
 def is_tool_allowed(tool_name: str) -> bool:
     """Quick check: is this tool auto-allowed (R0/R1)?"""

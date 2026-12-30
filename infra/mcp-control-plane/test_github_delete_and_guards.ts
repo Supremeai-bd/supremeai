@@ -54,6 +54,12 @@ async function main(): Promise<void> {
       if (method === "DELETE") return jsonResponse({ commit: { sha: "del-commit" } });
       if (method === "PUT") return jsonResponse({ content: { path: "ok" } });
       if (method === "POST" && url.endsWith("/pulls")) return jsonResponse({ number: 7, html_url: "https://example.test/pr/7" }, 201);
+      if (method === "GET" && url.includes("/git/ref/heads/")) return jsonResponse({ object: { sha: "head-commit-sha" } });
+      if (method === "POST" && url.endsWith("/git/blobs")) return jsonResponse({ sha: "blob-sha-2" });
+      if (method === "GET" && url.includes("/git/commits/")) return jsonResponse({ sha: "head-commit-sha", tree: { sha: "tree-sha" } });
+      if (method === "POST" && url.endsWith("/git/trees")) return jsonResponse({ sha: "new-tree-sha" });
+      if (method === "POST" && url.endsWith("/git/commits")) return jsonResponse({ sha: "new-commit-sha" });
+      if (method === "PATCH" && url.includes("/git/refs/heads/")) return jsonResponse({ object: { sha: "new-commit-sha" } });
       if (method === "GET" && url.includes("/compare/")) {
         return compareShouldFail
           ? new Response("boom", { status: 500 })
@@ -174,16 +180,29 @@ async function main(): Promise<void> {
       assert.equal(bigRetry.isError, undefined, bigRetry.content[0]?.text);
       assert.ok(dispatched.some((d) => d.method === "PUT" && d.url.includes("/contents/package-lock.json")), "approved oversize push PUTs");
 
-      // 9. ceiling: decoded >1MB → honest refusal (GitHub Contents API), approval তৈরি হয় না।
+      // 9. single gate (2026-12-30): decoded >1MB → same HITL as any oversize
+      // (no size refusal); after approval the blob/tree flow publishes it.
       dispatched = [];
       const hugeContent = bigLine.repeat(14_000); // ~1.16MB decoded
-      assert.ok(Buffer.byteLength(hugeContent, "utf8") > 1_048_576, "fixture must exceed the 1MB ceiling");
+      assert.ok(Buffer.byteLength(hugeContent, "utf8") > 1_048_576, "fixture must exceed the Contents API limit");
       const hugePush = await runAs("agent", () => pushFile({
         ...base, path: "huge.json", branch: "agent/work-1", message: "huge", content: hugeContent,
       }));
-      assert.equal(hugePush.isError, true);
-      assert.match(hugePush.content[0].text, /Contents API ceiling/);
-      assert.deepEqual(dispatched, [], "no HTTP for over-ceiling content");
+      assert.equal(hugePush.isError, undefined, hugePush.content[0]?.text);
+      const hugePending = JSON.parse(hugePush.content[0].text);
+      assert.equal(hugePending.action, "HITL_APPROVAL_REQUIRED");
+      assert.deepEqual(dispatched, [], "no HTTP before approval for >1MB content either");
+      globalApprovalManager.resolveRequest(hugePending.requestId, "APPROVED");
+      const hugeRetry = await runAs("agent", () => pushFile({
+        ...base, path: "huge.json", branch: "agent/work-1", message: "huge", content: hugeContent,
+        approvalRequestId: hugePending.requestId,
+      }));
+      assert.equal(hugeRetry.isError, undefined, hugeRetry.content[0]?.text);
+      assert.ok(dispatched.some((d) => d.method === "POST" && d.url.endsWith("/git/blobs")), "approved >1MB push creates a blob");
+      assert.ok(dispatched.some((d) => d.method === "POST" && d.url.endsWith("/git/trees")), "approved >1MB push creates a tree");
+      assert.ok(dispatched.some((d) => d.method === "POST" && d.url.endsWith("/git/commits")), "approved >1MB push creates a commit");
+      assert.ok(dispatched.some((d) => d.method === "PATCH" && d.url.includes("/git/refs/heads/")), "approved >1MB push advances the ref");
+      assert.ok(!dispatched.some((d) => d.method === "PUT" && d.url.includes("/contents/huge.json")), "no Contents PUT over the API limit");
     });
     console.log("github.delete_file + secret-scan + create_pr drift (offline handler) PASS");
   } finally {

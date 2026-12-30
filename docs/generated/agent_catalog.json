@@ -3,9 +3,9 @@
     "manual_missing_on_disk": 0,
     "manual_tools": 81,
     "ops_cli": 338,
-    "tower_tools": 222
+    "tower_tools": 221
   },
-  "generatedAt": "2026-12-30T19:26:47Z",
+  "generatedAt": "2026-12-30T20:30:42Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -4565,13 +4565,6 @@
       "wire_name": "cache_status"
     },
     {
-      "description": "List the RBAC role → capability-lanes SSOT mapping (diagnostician/planner/learner/remediator/verifier) with separation-of-duties status.",
-      "domain": "misc",
-      "name": "capability_lanes_list",
-      "source_file": "tool-policy.tools.ts",
-      "wire_name": "capability_lanes_list"
-    },
-    {
       "description": "Approve a pending client so it can connect and use tools. Tenant admin scope enforced.",
       "domain": "client",
       "name": "client.approve",
@@ -4978,7 +4971,7 @@
       "wire_name": "github_merge_pr"
     },
     {
-      "description": "Create or update a file in an authorized GitHub repository via Contents API (main branch direct-push blocked). Content larger than TOWER_PUSH_FILE_OVERSIZE_BYTES (default 256KB) requires admin HITL approval bound to the exact content hash; content above the GitHub Contents API ceiling (default 1MB) ",
+      "description": "Create or update a file in an authorized GitHub repository (main branch direct-push blocked). Content larger than TOWER_PUSH_FILE_OVERSIZE_BYTES (default 256KB) requires admin HITL approval bound to the exact content hash — approval is the only size gate: approved content of any size publishes (Cont",
       "domain": "github",
       "name": "github.push_file",
       "source_file": "integrations.tools.ts",

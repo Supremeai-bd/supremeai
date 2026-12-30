@@ -193,7 +193,6 @@ export class TowerToolCatalog {
       ctx?.clientId,
       ctx?.toolProfile,
       staticVisible.map((e) => e.name),
-      (toolName) => toolListAccessError(toolName) === null,
     );
     return denied.size === 0 ? staticVisible : staticVisible.filter((e) => !denied.has(e.name));
   }
@@ -348,7 +347,7 @@ export class TowerToolCatalog {
     // client toolProfile is a curation layer ("visibility curates, RBAC
     // enforces"), so a tool hidden from tools/list stays callable here exactly
     // as it would on a direct call.
-    const denial = (await toolAccessErrorAsync(entry.name)) ?? toolAccessError(entry.name);
+    const denial = await toolAccessErrorAsync(entry.name);
     if (denial) return errorResult(denial);
 
     // Destructive targets need an explicit second signal at the master layer,
