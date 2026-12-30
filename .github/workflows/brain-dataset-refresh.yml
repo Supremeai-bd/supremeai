@@ -186,6 +186,17 @@ jobs:
           if [ -n "$ADAPTER" ]; then ARGS+=(--adapter "$ADAPTER"); fi
           if [ -n "$LIMIT" ]; then ARGS+=(--limit "$LIMIT"); fi
           python infra/tiny-brain-distill/compare_stage2_models.py "${ARGS[@]}"
+      - name: Persist Stage-2 compare report to Supabase (advisory)
+        if: always()
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python3 ops/ci/brain_report_writer.py \
+            --kind compare \
+            --input stage2_compare_report.json \
+            --target "${{ inputs.compare_target || 'colab-t4' }}" || true
       - name: Upload compare report
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
@@ -241,6 +252,18 @@ jobs:
               --spec "$COLAB_SPEC" \
               --out colab_run_report.json
           fi
+      - name: Persist Colab run report to Supabase (advisory)
+        if: always()
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python3 ops/ci/brain_report_writer.py \
+            --kind colab \
+            --input colab_run_report.json \
+            --target "${{ inputs.colab_spec || 't4' }}" \
+            --mode "${{ inputs.colab_mode || 'smoke' }}" || true
       - name: Upload Colab run report
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
