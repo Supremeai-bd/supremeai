@@ -365,6 +365,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -403,7 +404,7 @@
     ]
   },
   "graph": {
-    "modules": 2238,
+    "modules": 2237,
     "edges": 5936,
     "edge_kinds": {
       "dispatch": 397,
@@ -476,7 +477,7 @@
   },
   "reachability": {
     "reachable": 2226,
-    "unreachable": 12,
+    "unreachable": 11,
     "reachable_pct": 99.5
   },
   "cycles": {
@@ -835,11 +836,11 @@
     }
   },
   "unreachable_summary": {
-    "total": 12,
+    "total": 11,
     "by_category": {
-      "intentional_isolated": 12
+      "intentional_isolated": 11
     },
-    "frozen_in_baseline": 12,
+    "frozen_in_baseline": 11,
     "actionable_orphans": 0
   },
   "unreachable_modules": [
@@ -851,7 +852,6 @@
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
     "ops.ci.apply_cross_repo_patch",
-    "ops.ops.auto_doctor",
     "ops.orchestrator",
     "ops.orchestrator.auto_budget_guardian",
     "ops.tower.work_queue_query_reference"
@@ -893,11 +893,6 @@
       "frozen_in_baseline": true
     },
     "ops.ci.apply_cross_repo_patch": {
-      "category": "intentional_isolated",
-      "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
-      "frozen_in_baseline": true
-    },
-    "ops.ops.auto_doctor": {
       "category": "intentional_isolated",
       "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
       "frozen_in_baseline": true
@@ -68334,7 +68329,6 @@
         "ops.operations.operational_truth_db",
         "ops.operations.tower_db_bridge",
         "ops.ops.activate_githooks",
-        "ops.ops.auto_doctor",
         "ops.ops.daily_key_verifier",
         "ops.ops.detect_silent_errors",
         "ops.ops.feature_parity_sentinel",
