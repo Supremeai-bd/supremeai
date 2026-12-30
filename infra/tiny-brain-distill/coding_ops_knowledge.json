@@ -17,9 +17,9 @@
     {
       "id": "silent-failure-triage",
       "area": "silent-failure",
-      "knowledge": "Silent-failure guard: failures that return green/null are triaged (self-test/fixture) before any fix. Triage: detect silent failure first, never accept a clean-at-first-glance report. Anchor: tests/test_silent_failure_guard.py",
+      "knowledge": "Silent-failure guard: failures that return green/null are triaged (self-test/fixture) before any fix. Triage: detect silent failure first, never accept a clean-at-first-glance report. Anchor: tests/test_root_small_guards.py",
       "task": "একটা feature কোনো error ছাড়াই কাজ না করেছে — কীভাবে silent failure triage করবে? ধাপে ধাপে plan করো।",
-      "verify_ref": "tests/test_silent_failure_guard.py"
+      "verify_ref": "tests/test_root_small_guards.py"
     },
     {
       "id": "honesty-no-narrate-success",

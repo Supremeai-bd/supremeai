@@ -288,6 +288,31 @@ def test_collective_knowledge_validation_is_dispatch_only() -> None:
     assert "inputs.ai_knowledge_json != ''" in cond and "inputs.ai_knowledge_issue != ''" in cond
 
 
+# --- tests/ci/test_mcp_policy_dynamic_bridge.py ---
+
+def test_dynamic_deny_overrides_static_allow():
+    base_decision, base_risk = evaluate_tool('system_health')
+    assert base_decision != 'DENY'
+    grants = [('role', 'agent', 'system_health', 'deny', 100)]
+    dec, risk = evaluate_tool_with_dynamic_policy('system_health', role='agent', grants=grants)
+    assert dec == 'DENY'
+    assert risk == base_risk
+
+def test_client_scope_beats_role_scope():
+    grants = [('role', 'agent', 'system_health', 'allow', 100), ('client', 'gemini-1', 'system_health', 'deny', 50)]
+    dec, _ = evaluate_tool_with_dynamic_policy('system_health', role='agent', client_id='gemini-1', grants=grants)
+    assert dec == 'DENY'
+
+def test_empty_grants_denies_without_client_entry():
+    # #3125 single rule: explicit grants (even empty) are authoritative --
+    # no matching client/role/profile row for a non-admin role -> DENY
+    # (pre-#3125 behavior fell back to the static decision).
+    expected_risk = evaluate_tool('system_health')[1]
+    dec, risk = evaluate_tool_with_dynamic_policy('system_health', role='agent', client_id='gemini-1', grants=[])
+    assert dec == 'DENY'
+    assert risk == expected_risk
+
+
 # --- tests/ci/test_nightly_labs_advisory.py ---
 
 nightly_labs_advisory__ROOT = Path(__file__).resolve().parents[2]
