@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T02:30:27Z",
+  "generatedAt": "2026-12-31T03:33:24Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -21,7 +21,7 @@
     },
     {
       "path": "apps/core/requirements.lock",
-      "sha256_16": "f9118edffab747b0"
+      "sha256_16": "ad9d07512534bd4b"
     },
     {
       "path": "apps/gateway/requirements.lock",
