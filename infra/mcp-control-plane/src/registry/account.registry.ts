@@ -459,15 +459,16 @@ export function buildAccountRegistry(): ProviderAccount[] {
       healthCheck: false,
     },
     {
-      id: "cloudflare-r2",
-      provider: "cloudflare",
-      displayName: "Cloudflare R2 (Nightly DB Backups)",
+      // বাংলা মন্তব্য (Rule 12 Hard-Cut): কার্ড-ফ্রি স্ট্যাকে Cloudflare R2 অব্যবহৃত;
+      // আসল নাইটলি DB ব্যাকআপ `ops/backup/pg_nightly_backup.py` + `BACKUP_ENCRYPTION_KEY` দিয়ে চলে।
+      id: "encrypted-db-backup",
+      provider: "github",
+      displayName: "Encrypted Nightly DB Backups (AES-256)",
       role: "backup-storage",
       environment: "production",
       capabilities: ["health", "storage"],
-      apiKeyRef: "R2_ACCESS_KEY_ID",
-      apiKeyRefs: ["CLOUDFLARE_R2_ACCESS_KEY_ID"],
-      available: isAvailable("R2_ACCESS_KEY_ID") || isAvailable("CLOUDFLARE_R2_ACCESS_KEY_ID"),
+      apiKeyRef: "BACKUP_ENCRYPTION_KEY",
+      available: isAvailable("BACKUP_ENCRYPTION_KEY"),
       healthCheck: false,
     },
   ];
