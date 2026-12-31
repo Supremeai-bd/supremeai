@@ -416,3 +416,59 @@ def test_economic_optimizer_procedural_decision_is_free():
     assert decision.provider == "procedural-visual"
     assert decision.estimated_cost == 0.0
     assert "no paid image API" in decision.reasoning
+
+
+# ---------------------------------------------------------------------------
+# flower_bloom + code-to-image service (chat "ছবি বানাও" — আসল ছবির root fix)
+# ---------------------------------------------------------------------------
+
+
+def test_flower_prompt_en_uses_flower_bloom_with_backdrop():
+    recipe = direct("draw a sunflower image")
+    names = [layer.primitive for layer in recipe.layers]
+    assert "flower_bloom" in names
+    assert names[0] == "mesh_gradient"  # soft backdrop first (painter's order)
+    assert names[-1] == "flower_bloom"  # bloom foreground on top
+    assert "#F472B6" in recipe.palette  # garden palette (pink petals)
+
+
+def test_flower_prompt_bn_uses_flower_bloom_garden_palette():
+    recipe = direct("একটা ফুলের ছবি বানাও")
+    names = [layer.primitive for layer in recipe.layers]
+    assert "flower_bloom" in names
+    assert "#F472B6" in recipe.palette
+
+
+def test_flower_bloom_renders_deterministic_petals():
+    from core.brain.visual_gen.primitives import render_primitive, resolve_palette
+
+    palette = resolve_palette("garden")
+    params = {
+        "petals": 8,
+        "bloom_frac": 0.3,
+        "cx_frac": 0.5,
+        "cy_frac": 0.42,
+        "stem": True,
+    }
+    first = render_primitive("flower_bloom", 1280, 720, palette, 42, params, "t_")
+    second = render_primitive("flower_bloom", 1280, 720, palette, 42, params, "t_")
+    assert first == second  # একই seed → একই output (deterministic)
+    assert first.count("<ellipse") >= 8  # পাপড়ি (+ভেতরের চক্র + পাতা)
+    assert "<path" in first  # ডাঁটা
+
+
+def test_code_to_image_service_returns_real_image():
+    import base64
+
+    from core.brain.visual_gen import generate_code_to_image
+
+    result = generate_code_to_image("a beautiful sunflower", "1:1")
+    assert result["model"] == "code-to-image (tiny-director-rules)"
+    assert "flower_bloom" in result["primitives"]
+    assert result["dataUrl"].startswith("data:image/")
+    raw = base64.b64decode(result["dataUrl"].split(",", 1)[1])
+    is_png = raw.startswith(b"\x89PNG")
+    is_svg = b"<svg" in raw[:200]
+    assert is_png or is_svg
+    if is_svg:
+        ET.fromstring(raw.decode("utf-8"))  # well-formed standalone SVG

@@ -111,6 +111,11 @@ PRIMITIVE_KEYWORDS: dict[str, tuple[str, ...]] = {
         "hex", "hexagon", "honeycomb", "honeycomb pattern",
         "ষড়ভুজ", "মৌমাখির ছালা",
     ),
+    "flower_bloom": (
+        "flower", "sunflower", "rose", "tulip", "daisy", "blossom", "bloom",
+        "lotus", "orchid", "petals",
+        "ফুল", "সূর্যমুখী", "গোলাপ", "টিউলিপ", "শাপলা", "পদ্ম", "অর্কিড",
+    ),
 }
 
 # mood keyword → palette
@@ -118,6 +123,10 @@ PALETTE_MOODS: dict[str, tuple[str, ...]] = {
     "sovereign": (
         "green", "emerald", "mint", "brand", "supreme",
         "সবুজ", "এমারাল্ড", "ব্র্যান্ড",
+    ),
+    "garden": (
+        "flower", "garden", "bloom", "spring", "sunflower", "rose",
+        "ফুল", "বাগান", "সূর্যমুখী", "গোলাপ",
     ),
     "aurora": (
         "aurora", "teal", "purple", "violet", "colorful", "rainbow", "multi color",
@@ -224,8 +233,19 @@ def direct(user_requirement: str) -> SceneRecipe:
     if not chosen:
         chosen = ["mesh_gradient", "crystalline_orb"]  # sensible default composition
 
+    # ফুলের ছবিতে নরম ব্যাকগ্রাউন্ড জুড়ে দাও (bloom একা ভাসবে না)।
+    if "flower_bloom" in chosen and not any(
+        n in BACKGROUND_PRIMITIVES for n in chosen
+    ):
+        chosen.insert(0, "mesh_gradient")
+
     # background class আগে (painter's order)
     chosen.sort(key=lambda n: 0 if n in BACKGROUND_PRIMITIVES else 1)
+
+    # bloom সবার ওপরে (foreground) — sunburst-এর সাথেও টাই হলে ফুলই জিতবে।
+    if "flower_bloom" in chosen:
+        chosen.remove("flower_bloom")
+        chosen.append("flower_bloom")
 
     palette_name = choose_palette(text)
     width, height = choose_canvas(text)
@@ -265,6 +285,7 @@ def _background_for(palette_name: str, text: str) -> str:
         "ocean": "#08111F",
         "violet": "#100B1C",
         "mono": "#0C0E0D",
+        "garden": "#0E1408",
     }
     return dark.get(palette_name, "#0A100E")
 
@@ -289,9 +310,9 @@ You only choose primitives and parameters from the fixed catalog.
 Catalog of primitives (pick 1-3, background-type first):
   crystalline_orb, orbital_rings, particle_constellation, aurora_band,
   mesh_gradient, glass_banner, wave_field, grid_flux, contour_lines,
-  noise_cloud, data_bars, flow_diagram, sunburst, hex_field
+  noise_cloud, data_bars, flow_diagram, sunburst, hex_field, flower_bloom
 
-Palette names: sovereign | aurora | sunset | ocean | violet | mono
+Palette names: sovereign | aurora | sunset | ocean | violet | mono | garden
 Canvas: width/height integers 64..4096 (default 1280x720; 1080x1080 square,
 1080x1920 story/portrait, 1920x1080 wide/wallpaper).
 Layers use painter's order: background primitives first, foreground last.
@@ -303,7 +324,9 @@ Hard rules:
    Each layer: {"primitive", "params", "opacity"}; params use catalog defaults
    when omitted; unknown keys are rejected by the validator.
 3. NEVER request photorealistic humans, animals, food, or real photos.
-   Map such requests to abstract geometry (orbs, gradients, particles).
+   Map such requests to abstract geometry (orbs, gradients, particles) —
+   EXCEPT flowers and plants: draw those with the stylized flower_bloom
+   illustration primitive (code-drawn petals/stem, never a photo).
 4. seed is a non-negative integer — reuse the same seed for reproducibility.
 5. Keep title <= 80 chars, label <= 40 chars.
 

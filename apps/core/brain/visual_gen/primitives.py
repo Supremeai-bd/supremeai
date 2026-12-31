@@ -1,4 +1,4 @@
-"""Visual Primitives Library — ১৪টা deterministic, seed-driven SVG প্রিমিটিভ।
+"""Visual Primitives Library — ১৫টা deterministic, seed-driven SVG প্রিমিটিভ।
 
 ইস্যু #7-এর ধাপ ১ (Visual Primitives Library): ``CrystallineOrb``,
 ``OrbitalRings``, ``ParticleConstellation``, ``AuroraBand``, ``MeshGradient``,
@@ -31,6 +31,8 @@ PALETTES: dict[str, list[str]] = {
     "ocean": ["#38BDF8", "#0EA5E9", "#22D3EE", "#2563EB"],
     "violet": ["#A78BFA", "#8B5CF6", "#C4B5FD", "#F2C14E"],
     "mono": ["#E9F2ED", "#A3B8AE", "#6E857B", "#33443D"],
+    # ফুলের জন্য: গোলাপি পাপড়ি, সোনালি কেন্দ্র, সবুজ ডাঁটা/পাতা, লাল accent।
+    "garden": ["#F472B6", "#F2C14E", "#34D399", "#EF4444"],
 }
 
 DEFAULT_PALETTE = "sovereign"
@@ -602,6 +604,80 @@ def _hex_field(
     return "".join(parts)
 
 
+
+def _flower_bloom(
+    w: int, h: int, pal: tuple[str, ...], seed: int, p: dict, uid: str
+) -> str:
+    """শৈলীকৃত ফুল — পাপড়ি-চক্র + সোনালি কেন্দ্র + ডাঁটা/পাতা (seeded sway)।"""
+    petal_c = pal[0]
+    gold_c = pal[1 % len(pal)]
+    leaf_c = pal[2 % len(pal)]
+    accent_c = pal[3 % len(pal)]
+    cx, cy = p["cx_frac"] * w, p["cy_frac"] * h
+    bloom_r = p["bloom_frac"] * min(w, h)
+    rnd = random.Random(seed + 37)
+    rotation = rnd.uniform(0, math.tau)
+    parts: list[str] = []
+    if p["stem"]:
+        sway = rnd.uniform(-0.3, 0.3) * bloom_r
+        base_x, base_y = cx + sway, h * 0.99
+        start_y = cy + bloom_r * 0.45
+        mid_x, mid_y = cx + sway * 0.3, (start_y + base_y) / 2
+        stem_w = max(bloom_r * 0.07, 2.0)
+        parts.append(
+            f'<path d="M {cx:.1f} {start_y:.1f} Q {mid_x:.1f} {mid_y:.1f} '
+            f'{base_x:.1f} {base_y:.1f}" fill="none" stroke="{leaf_c}" '
+            f'stroke-width="{stem_w:.1f}" stroke-linecap="round"/>'
+        )
+        leaf_r = bloom_r * 0.32
+        for side, frac in ((-1, 0.38), (1, 0.58)):
+            lx = mid_x + side * leaf_r * 0.9
+            ly = start_y + (base_y - start_y) * frac
+            parts.append(
+                f'<ellipse cx="{lx:.1f}" cy="{ly:.1f}" rx="{leaf_r:.1f}" '
+                f'ry="{leaf_r * 0.42:.1f}" fill="{leaf_c}" fill-opacity="0.85" '
+                f'transform="rotate({side * -32:.1f} {lx:.1f} {ly:.1f})"/>'
+            )
+    petals = p["petals"]
+    for i in range(petals):
+        a = rotation + math.tau * i / petals
+        dist = bloom_r * 0.62
+        px = cx + dist * math.cos(a)
+        py = cy + dist * math.sin(a)
+        # petal ellipse-এর লম্বা অক্ষ রশ্মির দিকে (rotate by angle)।
+        rx = bloom_r * 0.44 * rnd.uniform(0.9, 1.1)
+        parts.append(
+            f'<ellipse cx="{px:.1f}" cy="{py:.1f}" rx="{rx:.1f}" '
+            f'ry="{rx * 0.52:.1f}" fill="{petal_c}" fill-opacity="0.92" '
+            f'transform="rotate({math.degrees(a):.1f} {px:.1f} {py:.1f})"/>'
+        )
+    inner = max(petals - 2, 3)
+    for i in range(inner):
+        a = rotation + math.tau * (i + 0.5) / inner
+        dist = bloom_r * 0.34
+        px = cx + dist * math.cos(a)
+        py = cy + dist * math.sin(a)
+        rx = bloom_r * 0.30
+        parts.append(
+            f'<ellipse cx="{px:.1f}" cy="{py:.1f}" rx="{rx:.1f}" '
+            f'ry="{rx * 0.55:.1f}" fill="{accent_c}" fill-opacity="0.8" '
+            f'transform="rotate({math.degrees(a):.1f} {px:.1f} {py:.1f})"/>'
+        )
+    center_r = bloom_r * 0.30
+    parts.append(
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{center_r:.1f}" fill="{gold_c}"/>'
+    )
+    for _ in range(7):
+        da = rnd.uniform(0, math.tau)
+        dr = rnd.uniform(0, center_r * 0.7)
+        dx = cx + dr * math.cos(da)
+        dy = cy + dr * math.sin(da)
+        parts.append(
+            f'<circle cx="{dx:.1f}" cy="{dy:.1f}" r="{max(center_r * 0.14, 1.5):.1f}" '
+            f'fill="{accent_c}" fill-opacity="0.45"/>'
+        )
+    return "".join(parts)
+
 # ---------------------------------------------------------------------------
 # Registry — name → {fn, params}। scene_recipe validation এটাই সত্য মানে।
 # ---------------------------------------------------------------------------
@@ -698,6 +774,16 @@ PRIMITIVES: dict[str, dict[str, Any]] = {
     "hex_field": {
         "fn": _hex_field,
         "params": {"size": _f(26.0, 12.0, 64.0)},
+    },
+    "flower_bloom": {
+        "fn": _flower_bloom,
+        "params": {
+            "petals": _i(8, 5, 14),
+            "bloom_frac": _f(0.30, 0.10, 0.5),
+            "cx_frac": _f(0.5, 0.15, 0.85),
+            "cy_frac": _f(0.42, 0.15, 0.8),
+            "stem": _b(True),
+        },
     },
 }
 
