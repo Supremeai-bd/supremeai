@@ -83,6 +83,14 @@ jobs:
             echo "::warning::Could not download logs for public run $PUBLIC_RUN_ID — skipping purge"
             rm -f "$out"
           fi
+          # বাংলা মন্তব্য: PR merge হয়ে গেলে ওই PR-এর আগের সব cancelled/failed public CI/AI-review রানও মুছে দেওয়া হয়।
+          if [ "${{ github.event.client_payload.state }}" = "success" ]; then
+            gh api "repos/Supremeai-bd/supremeai-public/actions/runs?per_page=50" \
+              --jq ".workflow_runs[] | select(.display_title == \"Core PR #${PR_NUMBER} CI\" or .display_title == \"Core PR #${PR_NUMBER} AI Review\") | .id" 2>/dev/null | \
+            while read -r rid; do
+              [ -n "$rid" ] && gh api -X DELETE "repos/Supremeai-bd/supremeai-public/actions/runs/$rid" >/dev/null 2>&1 && echo "Swept older public run $rid for PR #$PR_NUMBER" || true
+            done
+          fi
       - name: Upload archived CI logs as private supremeai artifact
         if: ${{ always() && github.event.client_payload.public_run_id != '' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
