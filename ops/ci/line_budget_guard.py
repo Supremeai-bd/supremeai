@@ -49,7 +49,9 @@ BUDGETS: dict[str, int] = {
     # আসল hotspot `core.py` এখন ল্যান্ডেড-সাইজ 1118 থেকে budgeted (ratchet, বাড়লে fail)।
     # 1118 -> 1129: 2026-12-21 — #2643 (typed SUPREMEAI_API_KEY policy) landed +11 here
     # on main; same #1870 already-landed-work ceiling follow-up (else permanently red).
-    "apps/gateway/service/chat_completion/core.py": 1129,
+    # 1129 -> 1126: 2026-12-31 shrink-only follow-down — #3086 সিলিং সেট করার মুহূর্তেই
+# ফাইল ১১২৬ ছিল (জন্মগত stale); test_maintainability_guards-এর stale-budgets গেট।
+    "apps/gateway/service/chat_completion/core.py": 1126,
     # 3342 -> 44: the 3,276-line metadata table moved out. The shrink-only
     # ratchet requires the ceiling to follow it down exactly.
     # #2199: config family moved to core/configuration/ (paths follow, ceilings same)
@@ -93,7 +95,8 @@ BUDGETS: dict[str, int] = {
     # #2074 B2 (2026-12-11): admin-gate + step-up resolution src/http/admin_step_up.ts-এ
     # সরানোর পর, ও name-only denial helper src/http/common.ts-এ — এখন 806 (ratchet down)।
     # 806 -> 799: 2026-12-21 shrink-only follow-down (measured 799; stale --check gate).
-    "infra/mcp-control-plane/src/http_server.ts": 796,
+    # 796 -> 795: 2026-12-31 shrink-only follow-down (#3125-এর gate-অপসারণে মাপা ৭৯৫)।
+    "infra/mcp-control-plane/src/http_server.ts": 795,
 }
 
 def check_budgets() -> list[str]:
