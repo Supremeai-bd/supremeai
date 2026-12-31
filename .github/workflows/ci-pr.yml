@@ -113,8 +113,8 @@ jobs:
           echo "core-pr-ci/all-gates status on ${HEAD_SHA}: ${STATUS:-none}"
           if [ "$STATUS" = "success" ]; then
             echo "Admin approved and core-pr-ci/all-gates already passed — merging PR #${PR_NUMBER}..."
-            gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash \
-              || gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash \
+            gh api -X PUT "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/merge" \
+              -f merge_method=squash \
               || true
           fi
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
