@@ -20,7 +20,10 @@ RUN addgroup --system supremeai && adduser --system supremeai --ingroup supremea
 COPY --chown=supremeai:supremeai requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY --chown=supremeai:supremeai main.py schemas.py router.py security_policy.py experience_store.py semantic_encoder.py brain_capability_contract.py brain_dynamic_planner.py brain_semantic_planner.py visual_advisory.py ./
+# বাংলা মন্তব্য (#3225): main.py-এর runtime import chain-এ trusted_verifiers অবশ্যই লাগে —
+# COPY list-এ অনুপস্থিত হলে নতুন image boot-এ ModuleNotFoundError দেয় (deploy update_failed,
+# Render build log 2026-12-31T19:05:56Z)। baseline.json-ও trusted_verifiers.py পড়ে।
+COPY --chown=supremeai:supremeai main.py schemas.py router.py security_policy.py experience_store.py semantic_encoder.py brain_capability_contract.py brain_dynamic_planner.py brain_semantic_planner.py visual_advisory.py trusted_verifiers.py trusted_verifiers_baseline.json ./
 
 USER supremeai
 EXPOSE 8000
