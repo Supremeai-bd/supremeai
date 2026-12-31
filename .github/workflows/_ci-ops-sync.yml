@@ -267,7 +267,25 @@ jobs:
           RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
           RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
           RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
+          # বাংলা মন্তব্য: mcp_green (RENDER_MCP_BACKUP_SERVICE_ID) আর browser
+          # (RENDER_BROWSER_SERVICE_ID)-এর ID-env আগে বাদ পড়েছিল — ফলে "unregistered
+          # or malformed service id" → unknown → exit 1।
+          RENDER_MCP_BACKUP_SERVICE_ID: ${{ vars.RENDER_MCP_BACKUP_SERVICE_ID }}
+          RENDER_BROWSER_SERVICE_ID: ${{ vars.RENDER_BROWSER_SERVICE_ID }}
+          # বাংলা মন্তব্য: আগে শুধু K1+fallback পাস হতো — বাকি ৫টি সার্ভিস ভুল
+          # অ্যাকাউন্টের কি দিয়ে সঠিক-ID খুঁজে HTTP 404 "stale" ভারডিক্ট খেত, আর
+          # reconcile-নিরাপত্তা-জাল ওই সার্ভিসগুলোর জন্য অন্ধ থাকত। প্রতিটি সার্ভিস
+          # তার নিজস্ব অ্যাকাউন্ট-কি পায় (config/service_registry.yaml চুক্তি অনুযায়ী)।
           RENDER_API_KEY_1: ${{ secrets.RENDER_API_KEY_1 }}
+          RENDER_API_KEY_2: ${{ secrets.RENDER_API_KEY_2 }}
+          RENDER_API_KEY_3: ${{ secrets.RENDER_API_KEY_3 }}
+          RENDER_API_KEY_4: ${{ secrets.RENDER_API_KEY_4 }}
+          RENDER_API_KEY_5: ${{ secrets.RENDER_API_KEY_5 }}
+          RENDER_API_KEY_6: ${{ secrets.RENDER_API_KEY_6 }}
+          RENDER_API_KEY_7: ${{ secrets.RENDER_API_KEY_7 }}
+          # বাংলা মন্তব্য: registry-তে mcp_blue-এর canonical_api_key_env নাম
+          # RENDER_API_PAYKARI (KEY ছাড়া) — সেই নামেই পাস করতে হয়।
+          RENDER_API_PAYKARI: ${{ secrets.RENDER_API_KEY_PAYKARI || secrets.RENDER_API_PAYKARI }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
