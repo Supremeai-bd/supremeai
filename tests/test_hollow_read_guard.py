@@ -170,10 +170,12 @@ class TestExitContract(unittest.TestCase):
 
     def test_unreachable_plane_is_never_silent_pass_shape(self):
         """Unreadable planes are labeled UNREADABLE, never reported as verified CLEAN."""
+        # বাংলা মন্তব্য (2026-12-31): সংখ্যা ৩→২ — bridge.work_queue plane অবসরপ্রাপ্ত
+        # টাওয়ার-টুল বলে প্রোব-সেট থেকে সরানো হয়েছে (#3160-শ্রেণির সংশোধন)।
         def boom(tool, arguments):
             raise ConnectionError("down")
         ev = hrg.run_live_probe(boom)
-        self.assertEqual(len(ev["findings"]), 3)
+        self.assertEqual(len(ev["findings"]), 2)
         self.assertTrue(all(f["verdict"] == "UNREADABLE" for f in ev["findings"]))
 
 
@@ -252,17 +254,19 @@ class TestProbeHollowOnUnparseable(unittest.TestCase):
     def test_unparseable_plane_is_hollow_detected(self):
         honest = _FakeRosterFetch([{"number": 1}, {"number": 2}])
 
+        # বাংলা মন্তব্য (2026-12-31): মৃত bridge.work_queue-এর বদলে জীবিত plane-এ
+        # একই #3031 66B-কাট ক্লাস যাচাই — error-শ্রেণির সিদ্ধান্ত অপরিবর্তিত।
         def fetch(tool, arguments):
-            if tool == "bridge.work_queue":
+            if tool == "github.list_prs":
                 raise hrg.TowerHollowReadError(
-                    "bridge.work_queue", '{"repo": "Supremeai-bd' + "x" * 41)
+                    "github.list_prs", '{"repo": "Supremeai-bd' + "x" * 41)
             return honest(tool, arguments)
 
         ev = hrg.run_live_probe(fetch)
         self.assertEqual(ev["verdict"], "HOLLOW_DETECTED")
         self.assertEqual(ev["hollowCount"], 1)
         f = [x for x in ev["findings"] if x.get("assertion") == "parsable"]
-        self.assertTrue(f and f[0]["plane"] == "bridge.work_queue")
+        self.assertTrue(f and f[0]["plane"] == "github.list_prs")
         self.assertIn("#3031", f[0]["detail"])
 
     def test_unparseable_beats_unreadable_shape(self):
@@ -273,7 +277,8 @@ class TestProbeHollowOnUnparseable(unittest.TestCase):
 
         ev = hrg.run_live_probe(boom)
         self.assertEqual(ev["verdict"], "HOLLOW_DETECTED")
-        self.assertEqual(ev["hollowCount"], 3)
+        # বাংলা মন্তব্য: বর্তমান প্রোব-সেট = github.list_prs + health_full_sweep (২টি)
+        self.assertEqual(ev["hollowCount"], 2)
         self.assertTrue(all(f["verdict"] == "HOLLOW" for f in ev["findings"]))
         self.assertTrue(all(f["assertion"] == "parsable" for f in ev["findings"]))
 

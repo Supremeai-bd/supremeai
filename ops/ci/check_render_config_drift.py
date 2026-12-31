@@ -56,10 +56,15 @@ EXIT_USAGE = 2
 
 # render.yaml field → (live serviceDetail path, live top-level path) and the
 # normalizer used before comparing (None = raw equality).
+# বাংলা মন্তব্য: লাইভ API-তে ফিল্ড-অবস্থান যাচাইকৃত (2026-12-31, আসল রেসপন্স দিয়ে) —
+# healthCheckPath/plan/region → serviceDetails-এ; rootDir → top-level service-এ;
+# dockerfilePath → docker রানটাইমে serviceDetails.envSpecificDetails-এ (native
+# node-এ থাকেই না)। আগে dockerfilePath/rootDir দুটোই ভুল পথে পড়ে প্রতিটি মিলে-যাওয়া
+# সার্ভিসে ভুয়া live=None DRIFT হতো।
 FIELD_MAP = {
     "healthCheckPath": ("healthCheckPath", None),
-    "dockerfilePath": ("dockerfilePath", None),
-    "rootDir": ("rootDir", None),
+    "dockerfilePath": ("envSpecificDetails.dockerfilePath", None),
+    "rootDir": (None, "rootDir"),
     "plan": ("plan", None),
     "region": ("region", None),
     "branch": (None, "branch"),
@@ -104,11 +109,21 @@ def compare_service(declared: dict, live: dict) -> list[dict]:
     """Field-level compare of one declared service vs its live twin."""
     details = live.get("serviceDetails") or {}
     drift: list[dict] = []
+
+    def _detail_lookup(path: str):
+        # বাংলা মন্তব্য: dotted পথ (envSpecificDetails.dockerfilePath) ধরে ধাপে ধাপে নামা।
+        node = details
+        for part in path.split("."):
+            if not isinstance(node, dict):
+                return None
+            node = node.get(part)
+        return node
+
     for field, (detail_key, top_key) in FIELD_MAP.items():
         if field not in declared:
             continue  # undeclared fields are out of IaC scope, never drift
         want = declared.get(field)
-        got = details.get(detail_key) if detail_key else live.get(top_key)
+        got = _detail_lookup(detail_key) if detail_key else live.get(top_key)
         norm = _norm_autodeploy if field == "autoDeploy" else _norm_plain
         if norm(want) != norm(got):
             drift.append({"service": declared.get("name"), "field": field,
@@ -124,6 +139,10 @@ _MULTI_ACCOUNT_KEY_ENVS = (
     "RENDER_API_KEY_4",
     "RENDER_API_KEY_5",
     "RENDER_API_KEY_6",
+    # বাংলা মন্তব্য: RENDER_API_KEY_7 আগে বাদ পড়েছিল — supremeai-browser-live
+    # (K7 অ্যাকাউন্টের একমাত্র সার্ভিস) কখনোই দৃশ্যমান হতো না, "not visible to
+    # this RENDER_API_KEY" নোটে নীরবে skip হয়ে আসল browser-drift লুকিয়ে যেত।
+    "RENDER_API_KEY_7",
     "RENDER_API_KEY_PAYKARI",
     "RENDER_API_PAYKARI",
 )
@@ -209,9 +228,17 @@ def evaluate(repo_root: Path, api_key: str | None) -> tuple[int, list[dict], lis
             live_services = fetch_live_services(key)
             any_reachable = True
             for s in live_services:
-                name = s.get("service", {}).get("name") if isinstance(s.get("service"), dict) else s.get("name")
+                # বাংলা মন্তব্য: Render API আইটেম হয় {"service": {...}} wrapper আকারে আসে।
+                # নাম বের করতে দুই আকৃতিই চেনা হলেও সংরক্ষণ করা হতো wrapped dict — ফলে
+                # compare_service-এর live.get("serviceDetails")/top-level পাঠ সবসময়
+                # None দিত, প্রতিটি মিলে-যাওয়া সার্ভিসেই ভুয়া "live=None" DRIFT। এখন
+                # unwrap করে আসল service dict-ই জমে।
+                svc = s.get("service") if isinstance(s.get("service"), dict) else s
+                if not isinstance(svc, dict):
+                    continue
+                name = svc.get("name")
                 if name and name not in by_name:
-                    by_name[name] = s
+                    by_name[name] = svc
         except Exception as exc:
             notes.append(f"Render API unreachable for one account — skipped with evidence: {exc}")
 
@@ -235,12 +262,15 @@ def _self_test() -> bool:
     print("[self-test] render config drift gate tests...")
     import tempfile
     # 1. bool normalization + field compare with a fixture live payload.
+    # বাংলা মন্তব্য: fixture এখন আসল Render API-আকৃতিতে — dockerfilePath
+    # serviceDetails.envSpecificDetails-এর ভেতরে, rootDir top-level।
     declared = {"name": "supremeai-api", "autoDeploy": False,
                 "healthCheckPath": "/healthz", "plan": "free", "branch": "main",
                 "dockerfilePath": "apps/gateway/Dockerfile"}
     live = {"type": "web_service", "name": "supremeai-api", "branch": "main",
             "autoDeploy": "no",
-            "serviceDetails": {"healthCheckPath": "/readyz", "dockerfilePath": "apps/gateway/Dockerfile",
+            "serviceDetails": {"healthCheckPath": "/readyz",
+                               "envSpecificDetails": {"dockerfilePath": "apps/gateway/Dockerfile"},
                                "plan": "free", "region": "singapore"}}
     drift = compare_service(declared, live)
     assert [(d["field"], d["render_yaml"], d["live"]) for d in drift] == [  # nosec B101 - hermetic self-test sanity assert (no untrusted input)

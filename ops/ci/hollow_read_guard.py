@@ -437,28 +437,12 @@ def run_live_probe(fetch, owner: str = "Supremeai-bd", repo: str = "supremeai") 
         findings.append({"assertion": "probe", "plane": "github.list_prs", "verdict": "UNREADABLE",
                          "detail": str(exc)[:200]})
 
-    # Roster plane: work_queue — truncation flag presence AND calibration.
-    try:
-        q = fetch("bridge.work_queue", {"limit": 120})
-        findings.append(assert_truncation_flagged("bridge.work_queue", q, requested_limit=120))
-        if isinstance(q, dict):
-            total = q.get("totalOpen")
-            returned = len(q.get("workOrders", []))
-            if isinstance(total, int) and total > returned and not q.get("windowTruncated"):
-                findings.append({
-                    "assertion": "cross_face_count", "plane": "bridge.work_queue", "verdict": "HOLLOW",
-                    "detail": (f"totalOpen {total} > returned {returned} "
-                               f"yet windowTruncated=false — flag/data divergence (#2190)"),
-                })
-    except TowerAuthGatedError as exc:
-        findings.append({"assertion": "parsable", "plane": "bridge.work_queue",
-                         "verdict": "AUTH_GATED", "detail": exc.owner_action})
-    except TowerHollowReadError as exc:
-        findings.append({"assertion": "parsable", "plane": "bridge.work_queue",
-                         "verdict": "HOLLOW", "detail": str(exc)[:200]})
-    except Exception as exc:
-        findings.append({"assertion": "probe", "plane": "bridge.work_queue", "verdict": "UNREADABLE",
-                         "detail": str(exc)[:200]})
+    # বাংলা মন্তব্য (2026-12-31, #3160-শ্রেণির সততা-সংশোধন): bridge.work_queue-প্রোব
+    # সরানো হলো — টাওয়ার টুলটি অবসর নিয়েছে (লাইভ-যাচাই: -32602 not found; রেজিস্ট্রেশন
+    # নেই, totalOpen/windowTruncated-আকৃতি টাওয়ার-কোডে অস্তিত্বহীন)। কার্যকারিতা এখন
+    # GitHub-native টুলে (github.list_prs + github.workflow_runs) — উভয়ই পৃথক plane
+    # হিসেবে প্রোব হয়। মৃত টুল প্রোব করলে প্রতি রানে ভুয়া HOLLOW (unparseable body)
+    # জ্বলত — গার্ডের সংকেত-মান নষ্ট করত।
 
     # Roster plane: health-style sweep — live stamp must not decorate an empty
     # check table (#2665), and the incident plane must agree with the data
