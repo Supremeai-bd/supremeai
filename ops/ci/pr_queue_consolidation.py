@@ -39,7 +39,6 @@ MAX_FOLDS_PER_RUN = 5
 # core CI-কে বদলানো PR-এর bundle public-runner parity যাচাইয়ের আগে fold করা ঝুঁকিপূর্ণ।
 # PR_CONSOLIDATION_ALLOW_CI_PATHS=1 হলে অনুমতি (ops সিদ্ধান্ত)।
 CI_PATH_PREFIXES = (".github/workflows/", "ops/ci/", "config/ci/")
-# বাংলা (Phase 2 parity-check): এই comment-মাত্র পরিবর্তনটি SHA-to-SHA lane-তুলনার জন্য ইচ্ছাকৃত ছোট fix — local PR CI বনাম public runner dispatch-এর ফল মিলিয়ে দেখা।
 FOLD_CONFLICT_LABEL = "hold:fold-conflict"
 # বাংলা (#2049): ক্যানন নাম SSOT থেকে — retired `queue:needs-fix` নয়।
 from label_github_io import canonical_labels as _canonical_labels  # noqa: E402
