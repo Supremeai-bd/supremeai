@@ -1219,11 +1219,33 @@ def _env_admin_emails() -> set[str]:
     Union of SUPREMEAI_ADMIN_LOGIN_EMAIL, ADMIN_EMAILS and ADMIN_EMAIL (each may
     be comma-separated). No address is hardcoded in source; when none is set
     the allowlist is empty and the whitelist path is fail-closed.
+
+    বাংলা মন্তব্য (#3238 ফলো-আপ, live audit 2027-01-01): Infisical vault-এ
+    ADMIN_EMAILS প্রায়ই JSON-array string হয়ে থাকে (e.g. ``["a@b.com"]``) —
+    শুধু comma-split করলে bracket/quote-সহ raw string-টাই allowlist-এ ঢুকে
+    যেত, ফলে /auth/me-র email ফিল্ড পুরো raw array-string রকম আসত এবং
+    frontend-এর hasAdminAccess() session-restore-এ ব্যর্থ হত। JSON হলে
+    parse করে ক্যানোনিকাল address-গুলো নিই।
     """
     emails: set[str] = set()
     for var in ("SUPREMEAI_ADMIN_LOGIN_EMAIL", "ADMIN_EMAILS", "ADMIN_EMAIL"):
-        for item in os.getenv(var, "").split(","):
-            item = item.strip().lower()
+        raw = os.getenv(var, "").strip()
+        if not raw:
+            continue
+        if raw.startswith("[") and raw.endswith("]"):
+            try:
+                parsed = json.loads(raw)
+            except ValueError:
+                parsed = None
+            if isinstance(parsed, list):
+                candidates = [str(x) for x in parsed]
+            else:  # বাংলা মন্তব্য: ভাঙা JSON — একই CSV path-এ ফেলে দাও
+                candidates = raw.strip("[]").split(",")
+        else:
+            candidates = raw.split(",")
+        for item in candidates:
+            # বাংলা মন্তব্য: email-এ bracket/quote বৈধ নয় — residual [ ] ' " কেটে ফেলা নিরাপদ
+            item = item.strip().strip("[]'\"").lower()
             if item:
                 emails.add(item)
     return emails
