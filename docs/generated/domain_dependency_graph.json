@@ -242,7 +242,7 @@
     {
       "evidence": [
         {
-          "line": 286,
+          "line": 288,
           "path": "apps/core/services/brain/main.py"
         }
       ],
@@ -872,7 +872,7 @@
     {
       "evidence": [
         {
-          "line": 170,
+          "line": 172,
           "path": "apps/core/services/brain/main.py"
         }
       ],
@@ -2132,7 +2132,7 @@
     {
       "evidence": [
         {
-          "line": 130,
+          "line": 133,
           "path": "apps/gateway/service/auth_routes.py"
         }
       ],
@@ -4532,7 +4532,7 @@
     {
       "evidence": [
         {
-          "line": 134,
+          "line": 135,
           "path": "apps/core/observability/attr_policy.py"
         }
       ],

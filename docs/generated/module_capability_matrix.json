@@ -1,9 +1,9 @@
 {
-  "functional_module_count": 2237,
+  "functional_module_count": 2239,
   "functional_module_inventory": "docs/generated/architecture_gap_map.json",
   "functional_status_counts": {
-    "edges": 5955,
-    "reachable": 2229,
+    "edges": 5963,
+    "reachable": 2231,
     "reachable_pct": 99.6,
     "unreachable": 8
   },
@@ -11153,6 +11153,15 @@
     },
     {
       "capability_signals": [
+        "capability"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/services/brain/trusted_verifiers.py"
+    },
+    {
+      "capability_signals": [
         "dispatch"
       ],
       "classification": "human_review",
@@ -20522,6 +20531,7 @@
     },
     {
       "capability_signals": [
+        "capability",
         "execute"
       ],
       "classification": "human_review",
@@ -20694,6 +20704,7 @@
     },
     {
       "capability_signals": [
+        "capability",
         "mcp"
       ],
       "classification": "human_review",
@@ -21099,7 +21110,9 @@
       "path": "apps/gateway/service/context_compiler.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "browser"
+      ],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
@@ -21223,6 +21236,13 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/gateway/service/logging_ring.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/service/media_routes.py"
     },
     {
       "capability_signals": [
@@ -21939,6 +21959,15 @@
     },
     {
       "capability_signals": [
+        "browser"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/tests/routes/test_conversations_patch_contract.py"
+    },
+    {
+      "capability_signals": [
         "execute",
         "memory"
       ],
@@ -22424,6 +22453,13 @@
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
+      "path": "apps/gateway/tests/test_auth_security_s1_s3.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
       "path": "apps/gateway/tests/test_billing_api_integration.py"
     },
     {
@@ -22879,6 +22915,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/gateway/tests/test_mcp_tower_state_machine.py"
+    },
+    {
+      "capability_signals": [
+        "register"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/tests/test_media_routes.py"
     },
     {
       "capability_signals": [],
@@ -23407,6 +23452,13 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/gateway/tests/test_untrusted_context_concurrency.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/tests/test_upstream_bugs_batch1.py"
     },
     {
       "capability_signals": [
@@ -32117,6 +32169,7 @@
     },
     {
       "capability_signals": [
+        "dispatch",
         "execute",
         "mcp",
         "memory"
@@ -33131,5 +33184,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3635
+  "source_file_count": 3641
 }
