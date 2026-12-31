@@ -365,6 +365,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -405,13 +406,13 @@
   },
   "graph": {
     "modules": 2237,
-    "edges": 5957,
+    "edges": 5958,
     "edge_kinds": {
       "dispatch": 405,
       "dynamic": 61,
       "import": 4569,
       "shell": 18,
-      "string": 900,
+      "string": 901,
       "type_checking": 4
     }
   },
@@ -2726,6 +2727,7 @@
         "ops.ci.vendored_tree_guard",
         "ops.ci.wildcard_import_guard",
         "ops.ci.wiring_integrity_guard",
+        "ops.compute.colab_runner",
         "ops.eval.vector_store_spike",
         "ops.lib.auto_discovery",
         "ops.ops.feature_parity_sentinel",
