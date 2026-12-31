@@ -89,13 +89,11 @@ except ImportError:  # pragma: no cover - rollout bridge
 try:
     from pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
-    from queue_landing_hold import rerun_held_landing
     from rank2_prerun import _owner_api, prerun_rank2
     from pr_ci_runs import dispatch_after_update, dispatch_check_rows, dispatch_pr_ci, green_pr_ci, pr_runs, runs_path
 except ImportError:
     from ops.ci.pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from ops.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
-    from ops.ci.queue_landing_hold import rerun_held_landing
     from ops.ci.rank2_prerun import _owner_api, prerun_rank2
     from ops.ci.pr_ci_runs import dispatch_after_update, dispatch_check_rows, dispatch_pr_ci, green_pr_ci, pr_runs, runs_path
 
@@ -1062,9 +1060,8 @@ def wake_waiting_eligible_prs(
         )
         missing_ci = not any(c.get("name") == "PR Verification" for c in checks)
         behind = info.get("mergeStateStatus") == "BEHIND"
-        # বাংলা (#2046): parallel CI-তে সবুজ, শুধু Rank 1-এর অপেক্ষায় — পুরো CI নয়, শুধু landing gate rerun।
-        if not behind and rerun_held_landing(repo, pr_num, checks, dry):
-            return [pr_num]
+        # বাংলা (fix(ci) #3169 Phase-1): `rerun_held_landing` কাটা গেছে — তার check-নামগুলো
+        # (`Rank-1 Landing Gate`/`PR Landing Decision`) অবসরপ্রাপ্ত lane-এর ছিল, কখনোই মিলত না।
         # বাংলা: BEHIND head-কে সবসময় update; CLEAN হলে WAITING pull_request run-কে rerun (dispatch নয়)।
         if not (was_held or behind or missing_ci):
             return []

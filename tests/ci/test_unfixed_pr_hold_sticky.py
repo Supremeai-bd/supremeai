@@ -53,11 +53,11 @@ class RunsApi:
             sha = path.split("head_sha=", 1)[1].split("&", 1)[0]
             return {"workflow_runs": self.runs_by_head.get(sha, [])}
         if path.endswith("/jobs?per_page=100"):
-            return {"jobs": [{"name": "PR Verification", "conclusion": self.verification}]}
+            return {"jobs": [{"name": "PR Battery Coverage Gate (combined)", "conclusion": self.verification}]}
         raise AssertionError(args)
 
 
-# ── green evidence: only a complete green PR CI with a passed PR Verification on THIS head ──────────────
+# ── green evidence: only a complete green PR CI whose full-lane coverage gate passed on THIS head (#3169) ────
 
 @pytest.mark.parametrize(("runs_by_head", "verification", "expected"), [
     ({}, "success", False),                                            # CI never ran on the new head

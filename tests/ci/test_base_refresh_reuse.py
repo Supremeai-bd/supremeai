@@ -18,7 +18,6 @@ import pytest
 import yaml
 
 from ops.ci import base_refresh_reuse as reuse
-from ops.ci import queue_landing_hold as qlh
 from ops.ci import tiny_brain_pr_guard as guard
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -384,34 +383,6 @@ def test_guard_reuse_skip_never_covers_other_jobs():
 
 
 # ── stale base: never re-run an old run, update the branch ──────────────────────────────────
-
-
-class WakeApi:
-    def __init__(self, jobs):
-        self.jobs, self.writes = jobs, []
-
-    def __call__(self, *args, payload=None, check=True):
-        if args[0] == "-X":
-            self.writes.append((args[1], args[2], payload))
-            return {}
-        if "/runs?head_sha=" in args[0]:
-            return {"workflow_runs": [{"id": 41, "event": "pull_request", "head_sha": HEAD, "status": "completed", "conclusion": "success"}]}
-        return {"jobs": self.jobs}
-
-
-GREEN = [{"name": "PR Verification", "status": "completed", "conclusion": "success"},
-         {"name": "PR Landing Decision", "status": "completed", "conclusion": "success", "id": 42}]
-WAITING = [{"name": "PR Verification", "status": "completed", "conclusion": "skipped"},
-           {"name": "PR Landing Decision", "status": "completed", "conclusion": "skipped", "id": 42}]
-
-
-@pytest.mark.parametrize("jobs", [GREEN, WAITING])
-def test_stale_base_wake_updates_the_branch_instead_of_rerunning_the_stale_run(jobs):
-    api = WakeApi(jobs)
-    assert qlh.wake_landing(REPO, HEAD, api=api, base_current=False, pr_number=7) == "update_branch"
-    assert api.writes == [("PUT", f"repos/{REPO}/pulls/7/update-branch", {"expected_head_sha": HEAD})]
-    api = WakeApi(jobs)
-    assert qlh.wake_landing(REPO, HEAD, api=api, base_current=False) == "base_stale" and api.writes == []
 
 
 

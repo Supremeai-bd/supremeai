@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from ops.ci import gh_transport, merge_gate, owner_approval, sync_pr_queue_labels, tracker_freshness
+from ops.ci import gh_transport, owner_approval, sync_pr_queue_labels, tracker_freshness
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -131,28 +131,7 @@ def test_tracker_requires_token_and_preserves_stdout(fake_gh, monkeypatch):
     assert fake_gh()[0]["args"] == ["issue", "edit", "1"]
 
 
-def test_merge_scope_fallback_only_and_no_environment_mutation(fake_gh, monkeypatch):
-    monkeypatch.setenv("FAKE_GH_MODE", "forbidden")
-    monkeypatch.setenv("GH_FALLBACK_TOKEN", "fixture-fallback")
-    monkeypatch.setenv("FAKE_GH_RESULT", " ok \n")
-    assert merge_gate.Gateway().gh("api", "repos/o/r") == "ok"
-    assert [row["token"] for row in fake_gh()] == ["fixture-primary", "fixture-fallback"]
-    assert os.environ["GH_TOKEN"] == "fixture-primary"
-    assert all(row["args"] == ["api", "repos/o/r"] for row in fake_gh())
-
-
-def test_merge_non_scope_failure_and_injected_gateway_do_not_retry(fake_gh, monkeypatch):
-    monkeypatch.setenv("FAKE_GH_MODE", "transient")
-    monkeypatch.setenv("GH_FALLBACK_TOKEN", "fixture-fallback")
-    with pytest.raises(RuntimeError):
-        merge_gate.Gateway().gh("pr", "view", "10")
-    assert len(fake_gh()) == 1
-    assert fake_gh()[0]["args"] == ["pr", "view", "10", "--repo", merge_gate.REPO]
-    assert merge_gate.Gateway(gh_fn=lambda *args: "injected").gh("api", "x") == "injected"
-    assert len(fake_gh()) == 1
-
-
-@pytest.mark.parametrize("script", ["merge_gate.py", "owner_approval.py", "sync_pr_queue_labels.py", "tracker_freshness.py"])
+@pytest.mark.parametrize("script", ["owner_approval.py", "sync_pr_queue_labels.py", "tracker_freshness.py"])
 def test_standalone_cli_imports_without_pythonpath(tmp_path, script):
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
@@ -166,22 +145,6 @@ def test_queue_auth_error_is_not_retried(fake_gh, monkeypatch):
     with pytest.raises(subprocess.CalledProcessError):
         sync_pr_queue_labels._gh(["api", "repos/o/r"])
     assert len(fake_gh()) == 1
-
-
-def test_merge_same_fallback_token_does_not_retry(fake_gh, monkeypatch):
-    monkeypatch.setenv("FAKE_GH_MODE", "forbidden")
-    monkeypatch.setenv("GH_FALLBACK_TOKEN", "fixture-primary")
-    with pytest.raises(RuntimeError):
-        merge_gate.Gateway().gh("api", "repos/o/r")
-    assert len(fake_gh()) == 1
-
-
-def test_merge_fallback_failure_is_not_treated_as_success(fake_gh, monkeypatch):
-    monkeypatch.setenv("FAKE_GH_MODE", "always_error")
-    monkeypatch.setenv("GH_FALLBACK_TOKEN", "fixture-fallback")
-    with pytest.raises(RuntimeError, match="primary\\+fallback"):
-        merge_gate.Gateway().gh("api", "repos/o/r")
-    assert [row["token"] for row in fake_gh()] == ["fixture-primary", "fixture-fallback"]
 
 
 def test_queue_read_timeout_retries_once_but_write_timeout_does_not(monkeypatch):
@@ -260,7 +223,7 @@ def test_owner_mutation_and_graphql_never_retry_timeout(monkeypatch, args):
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("script", ["merge_gate.py", "owner_approval.py", "sync_pr_queue_labels.py", "tracker_freshness.py"])
+@pytest.mark.parametrize("script", ["owner_approval.py", "sync_pr_queue_labels.py", "tracker_freshness.py"])
 def test_standalone_uses_sibling_not_hostile_pythonpath(tmp_path, script):
     hostile = tmp_path / "hostile"
     package = hostile / "ops/ci"

@@ -132,10 +132,13 @@ def _wake(monkeypatch, state, checks):
 
 
 @pytest.mark.parametrize("merge", ["SKIPPED", "SUCCESS"])
-def test_wake_reruns_only_the_held_landing_gate_when_a_green_pr_reaches_rank1(monkeypatch, merge):
+def test_clean_green_pr_needs_no_wake_after_the_lane_retirement(monkeypatch, merge):
+    # বাংলা (fix(ci) #3169 Phase-1): held-landing-gate rerun পাথটি মৃত-নাম ছিল (`PR Landing Decision`/
+    # `Rank-1 Landing Gate` — কোনো workflow-এ নেই), queue_landing_hold কাটার সাথে অবসর। CLEAN+সবুজ+
+    # hold-মুক্ত PR-এ এখন আর কিছু জাগানোর নেই — BEHIND হলেই update-branch (নিচের টেস্ট)।
     woken, calls = _wake(monkeypatch, "CLEAN", _checks(merge=merge))
-    assert woken == [7]
-    assert calls == [["gh", "run", "rerun", "--job", "777", "--repo", "Supremeai-bd/supremeai"]]
+    assert woken == []
+    assert calls == []
 
 
 def test_a_behind_held_pr_is_updated_first_not_landed_on_a_stale_base(monkeypatch):
