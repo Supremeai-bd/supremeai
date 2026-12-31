@@ -67,6 +67,16 @@ def eligible_next_prs(repo: str, exclude: int, gh: Gh = _gh) -> list[dict[str, A
         return []
 
 
+def _has_in_progress_checks(pr: dict[str, Any]) -> bool:
+    """বাংলা মন্তব্য: PR-টির কোনো চেক ইতিমধ্যে IN_PROGRESS/QUEUED/PENDING থাকলে
+    মাঝপথে update-branch চালিয়ে চলমান CI cancel করা যাবে না।"""
+    for check in pr.get("statusCheckRollup") or []:
+        status = str(check.get("status") or "").upper()
+        if status in ("IN_PROGRESS", "QUEUED", "PENDING"):
+            return True
+    return False
+
+
 def wake_next_pr(repo: str, exclude: int | None = None, gh: Gh = _gh) -> dict[str, Any]:
     """বাংলা: পরের eligible PR-কে update-branch (নয়তো bounded rerun) দিয়ে জাগানো।"""
     exclude = -1 if exclude is None else int(exclude)
@@ -75,6 +85,9 @@ def wake_next_pr(repo: str, exclude: int | None = None, gh: Gh = _gh) -> dict[st
         return {"woke": None, "reason": "no_eligible_pr"}
     nxt = candidates[0]
     number, branch, head = int(nxt["number"]), str(nxt["headRefName"]), str(nxt["headRefOid"])
+    if _has_in_progress_checks(nxt):
+        print(f"::notice::PR #{number} already has in-progress checks; skipping update-branch to avoid cancelling CI.")
+        return {"woke": None, "reason": "already_in_progress", "pr": number}
     upd = gh(["api", "-X", "PUT", f"repos/{repo}/pulls/{number}/update-branch"])
     if upd.returncode == 0:
         print(f"::notice::Updated branch {branch} (PR #{number}) against main; fresh synchronize CI triggered.")
