@@ -862,6 +862,17 @@ docs_garbage_policy:
     - "docs/engineering/**"
     - "docs/reviews/**"
     - "docs/MULTI_AGENT_PR_PIPELINE_ARCHITECTURE.md"
+    # বাংলা (২০২৬-১২-৩১, #3160-শ্রেণির সংশোধন): সংবিধান-স্বীকৃত ব্যতিক্রমগুলো গেট-কনফিগে
+    # অনুপস্থিত ছিল — Living Protocol 6 অনুযায়ী docs/audit/ (তারিখসহ মাপা audit রিপোর্ট)
+    # ও docs/generated/ (generator-এর তৈরি ফাইল) বৈধ বিভাগ; অপারেশনালি ব্যবহৃত runbooks
+    # (ops/ci/run_guards.py, sop_checklist.py) ও সক্রিয় lane-ডক (TINY_BRAIN_SECURITY_OFFICER —
+    # infra/tiny-brain-security-lane README রেফারেন্স) এবং checklist-router-নথিভুক্ত security
+    # চেকলিস্টও বৈধ।
+    - "docs/audit/**"
+    - "docs/generated/**"
+    - "docs/runbooks/**"
+    - "docs/TINY_BRAIN_SECURITY_OFFICER.md"
+    - "docs/security/defensive-audit-checklist.md"
 
 predecessor_policy:
   group_dependencies:
