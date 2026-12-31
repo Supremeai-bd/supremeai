@@ -284,6 +284,7 @@
       "infra.zero_cost.",
       "ops.advanced_analysis.",
       "ops.agents.",
+      "ops.architecture.",
       "ops.audit.",
       "ops.backup.",
       "ops.billing.",
@@ -403,12 +404,12 @@
     ]
   },
   "graph": {
-    "modules": 2235,
-    "edges": 5946,
+    "modules": 2236,
+    "edges": 5948,
     "edge_kinds": {
-      "dispatch": 400,
+      "dispatch": 401,
       "dynamic": 61,
-      "import": 4563,
+      "import": 4564,
       "shell": 18,
       "string": 900,
       "type_checking": 4
@@ -476,7 +477,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2227,
+    "reachable": 2228,
     "unreachable": 8,
     "reachable_pct": 99.6
   },
@@ -789,11 +790,11 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2227,
+    "reachable_total": 2228,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1903,
+      "import": 1904,
       "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
@@ -804,7 +805,7 @@
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2112,
+      "@docs/runbooks/manual_tools.yml": 2113,
       "@.github/constitution/rules.yml": 2057,
       "@.github/workflows/ci-pr.yml": 2054,
       "@.github/workflows/_nightly-audits.yml": 2050,
@@ -67922,6 +67923,7 @@
         "ops.agents.self_healing_reporter",
         "ops.agents.skill_bundle",
         "ops.agents.task_contract_schema",
+        "ops.architecture.ssot_sync",
         "ops.audit",
         "ops.audit.system_deep_scan",
         "ops.audit.system_defect_scan",
@@ -68769,6 +68771,15 @@
       ],
       "kind": "import"
     },
+    "ops.architecture.ssot_sync": {
+      "entrypoints": [
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "via": [
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "kind": "import"
+    },
     "ops.audit": {
       "entrypoints": [
         "@docs/runbooks/manual_tools.yml"
@@ -69434,6 +69445,7 @@
       ],
       "via": [
         "@.github/workflows/_ci-mirror-sync.yml",
+        "ops.architecture.ssot_sync",
         "ops.ci.ci_basic_autofix",
         "ops.ci.code_diff_scope",
         "ops.ci.line_budget_guard",

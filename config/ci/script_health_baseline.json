@@ -1,11 +1,12 @@
 {
   "note": "script_health_auditor --rebase দিয়ে তৈরি; প্রার্থী-স্কোর র‍্যাচেট-বেসলাইন",
-  "total_score": 1625,
+  "total_score": 1630,
   "scores": {
     "ops/agents/acquire_role_slot.py": 16,
     "ops/agents/agent_identity.py": 13,
     "ops/agents/create_issue.py": 16,
     "ops/agents/gh_label_ensure.py": 8,
+    "ops/architecture/ssot_sync.py": 6,
     "ops/backup/restore_verify.py": 6,
     "ops/backup/superai_backup_manager.py": 12,
     "ops/ci/adoption_ast_tools.py": 6,
@@ -62,7 +63,6 @@
     "ops/ci/render_mesh_parity.py": 6,
     "ops/ci/repo_paths.py": 6,
     "ops/ci/run_guards.py": 8,
-    "ops/ci/secret_tools/guard.py": 6,
     "ops/ci/silent_exception_ratchet.py": 7,
     "ops/ci/sprawl_guard.py": 13,
     "ops/ci/sync_graph_to_memory.py": 9,

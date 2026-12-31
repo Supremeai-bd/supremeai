@@ -21,6 +21,13 @@
 #             release · db · codemod · knowledge · ops · security
 
 tools:
+  - path: ops/architecture/ssot_sync.py
+    category: ops
+    purpose: Architecture SSOT sync engine (#3170 Phase 1) — syncs guardian import-graph into Supabase durable SSOT + Redis fast read-cache.
+    when: After architecture changes or nightly sync (--check offline, --write for Supabase/Redis upsert).
+    command: python ops/architecture/ssot_sync.py --help
+    requires: Python; --check/--json offline, --write needs SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
+    help_safe: true
   - path: ops/ci/direct_llm_surface_guard.py
     category: ops
     purpose: Audit §8/§18 - blocks NEW direct-Gemini SDK surfaces in public-mirror beyond the 14-file baseline (P4 gateway centralization tracker).
