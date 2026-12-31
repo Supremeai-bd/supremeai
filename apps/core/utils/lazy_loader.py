@@ -9,7 +9,8 @@ import sys as _sys
 from typing import Any
 
 # বাংলা (#3244): flat `core.` নেমস্পেস — ডকার-ইমেজে `apps` প্যাকেজ নেই, `apps.core.…` প্রোডাকশনে ভাঙে।
-from core.monitoring.logging_config import logger
+# বাংলা মন্তব্য: relative import ব্যবহার করলে flat Docker (/app/core) ও repo-root (apps.core) দুই লেআউটেই কাজ করে।
+from ..monitoring.logging_config import logger
 
 # Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
 _sys.modules.setdefault("utils.lazy_loader", _sys.modules[__name__])
