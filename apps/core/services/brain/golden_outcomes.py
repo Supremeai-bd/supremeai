@@ -25,10 +25,10 @@ if __package__ == "core.services.brain":
         OutcomeEvaluationRequest,
         evaluate_goal_outcome,
     )
+    from core.services.brain.trusted_verifiers import TRUSTED_VERIFIERS_ENV
 else:  # Direct script run from the repo (or the isolated Docker layout).
     from main import OutcomeEvaluationRequest, evaluate_goal_outcome
-
-TRUSTED_VERIFIERS_ENV = "BRAIN_TRUSTED_VERIFIERS"
+    from trusted_verifiers import TRUSTED_VERIFIERS_ENV
 OUTCOME_STATUSES: frozenset[str] = frozenset(
     {"fulfilled", "partially_fulfilled", "blocked", "unverified"}
 )

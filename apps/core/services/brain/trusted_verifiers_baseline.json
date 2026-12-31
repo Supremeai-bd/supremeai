@@ -1,0 +1,6 @@
+{
+  "description": "Brain trusted-verifier baseline (single shared capability, Rule 16). Merged with BRAIN_TRUSTED_VERIFIERS env at runtime; unknown verifiers stay fail-closed. Refs #3134.",
+  "verifiers": [
+    "zai-studio-agent"
+  ]
+}

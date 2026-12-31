@@ -46,6 +46,7 @@ if __package__ == "core.services.brain":
     )
     from core.services.brain.router import build_route_plan
     from core.services.brain.visual_advisory import build_visual_advisory
+    from core.services.brain.trusted_verifiers import trusted_verifier_allowlist
 else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
     from brain_capability_contract import (
         CapabilityDiscovery,
@@ -66,6 +67,7 @@ else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
     from experience_store import ExperienceStoreUnavailable, get_experience_store
     from router import build_route_plan
     from visual_advisory import build_visual_advisory
+    from trusted_verifiers import trusted_verifier_allowlist
 
 if __package__:
     from .security_policy import evaluate_security_assessment
@@ -684,11 +686,7 @@ def evaluate_goal_outcome(
     authorized: bool = Depends(verify_brain_token),
 ):
     """Aggregate a trusted verifier's criterion-level evidence without learning or execution."""
-    trusted_verifiers = {
-        item.strip()
-        for item in os.getenv("BRAIN_TRUSTED_VERIFIERS", "").split(",")
-        if item.strip()
-    }
+    trusted_verifiers = trusted_verifier_allowlist()
     verifier_trusted = req.verified_by in trusted_verifiers
     results = {item.criterion_id: item for item in req.results}
     evaluated = [
@@ -736,11 +734,7 @@ def record_problem_solving_experience(
     """Record an outcome; only allowlisted, evidence-backed results are reusable."""
     if not req.consent_to_learn:
         raise HTTPException(status_code=403, detail="Explicit consent is required to store this experience")
-    trusted_verifiers = {
-        item.strip()
-        for item in os.getenv("BRAIN_TRUSTED_VERIFIERS", "").split(",")
-        if item.strip()
-    }
+    trusted_verifiers = trusted_verifier_allowlist()
     if req.verified and req.verified_by not in trusted_verifiers:
         raise HTTPException(status_code=403, detail="Verifier is not in the trusted verifier allowlist")
     store = get_experience_store()

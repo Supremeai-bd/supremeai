@@ -229,6 +229,41 @@ def test_verified_experience_requires_allowlisted_verifier(monkeypatch: pytest.M
     assert response.status_code == 403
 
 
+def test_baseline_verifier_accepted_without_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checked-in baseline trust works even when BRAIN_TRUSTED_VERIFIERS is unset (Refs #3134)."""
+    monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("BRAIN_AUTH_TOKEN", "route-secret")
+    monkeypatch.setenv("BRAIN_EXPERIENCE_WRITE_TOKEN", "learning-writer-secret")
+    monkeypatch.delenv("BRAIN_TRUSTED_VERIFIERS", raising=False)
+    monkeypatch.setattr(brain_main, "BRAIN_AUTH_TOKEN", "route-secret")
+    store = FakeDecisionStore()
+    monkeypatch.setattr(brain_main, "get_experience_store", lambda: store)
+    payload = _experience_payload()
+    payload["verified_by"] = "zai-studio-agent"
+    response = TestClient(brain_main.app).post(
+        "/v1/brain/experience", json=payload, headers=_writer_headers()
+    )
+    assert response.status_code == 200
+    assert response.json()["reusable"] is True
+    assert len(store.rows) == 1
+
+
+def test_unknown_verifier_still_rejected_with_baseline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Baseline merge must not widen trust to unknown verifiers (fail-closed, Refs #3134)."""
+    monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("BRAIN_AUTH_TOKEN", "route-secret")
+    monkeypatch.setenv("BRAIN_EXPERIENCE_WRITE_TOKEN", "learning-writer-secret")
+    monkeypatch.setenv("BRAIN_TRUSTED_VERIFIERS", "another_verifier")
+    monkeypatch.setattr(brain_main, "BRAIN_AUTH_TOKEN", "route-secret")
+    monkeypatch.setattr(brain_main, "get_experience_store", lambda: FakeDecisionStore())
+    payload = _experience_payload()
+    payload["verified_by"] = "rogue-verifier"
+    response = TestClient(brain_main.app).post(
+        "/v1/brain/experience", json=payload, headers=_writer_headers()
+    )
+    assert response.status_code == 403
+
+
 def test_record_experience_fails_closed_when_durable_store_is_unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENV", "production")
     monkeypatch.setenv("BRAIN_AUTH_TOKEN", "route-secret")
