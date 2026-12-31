@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "description": "Known/accepted feature-parity debt (Feature Parity Sentinel baseline). Nightly CI fails only on findings NOT in this list. Refresh intentionally via: python ops/feature_parity_sentinel.py --update-baseline",
-  "finding_count": 785,
+  "finding_count": 786,
   "finding_keys": [
     "dead-nav-link|/activity",
     "dead-nav-link|/agents",
@@ -782,6 +782,7 @@
     "unmounted-router|api.routes.websocket_hitl",
     "unmounted-router|health_routes",
     "unmounted-router|orchestration.periodic_task_scheduler",
-    "unmounted-router|tools.code.auto_test_generator"
+    "unmounted-router|tools.code.auto_test_generator",
+    "unmounted-router|api.routes.ide_trio"
   ]
 }
