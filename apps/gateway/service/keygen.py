@@ -21,17 +21,17 @@ import time
 
 
 def get_signing_secret() -> str:
-    secret = (
-        os.getenv("SUPREMEAI_MASTER_KEY")
-        or os.getenv("API_KEY_SIGNING_SECRET")
-        or os.getenv("JWT_SECRET")
+    # বাংলা মন্তব্য (#3223 / upstream UB-120): প্রতিটি প্রার্থী .strip() — হোয়াইটস্পেস-মাত্র
+    # মান (যেমন JWT_SECRET="   ") আগে সত্য হয়ে সেই স্পেস দিয়েই HMAC সাইন করত;
+    # এখন খালি-ধরা পড়লে পরের উৎসে যায়, কেউ না থাকলে fail-closed।
+    for name in ("SUPREMEAI_MASTER_KEY", "API_KEY_SIGNING_SECRET", "JWT_SECRET"):
+        secret = (os.getenv(name) or "").strip()
+        if secret:
+            return secret
+    raise RuntimeError(
+        "CRITICAL: SUPREMEAI_MASTER_KEY or API_KEY_SIGNING_SECRET is missing. "
+        "Fail-closed: Refusing to sign or verify API keys without vault secret."
     )
-    if not secret:
-        raise RuntimeError(
-            "CRITICAL: SUPREMEAI_MASTER_KEY or API_KEY_SIGNING_SECRET is missing. "
-            "Fail-closed: Refusing to sign or verify API keys without vault secret."
-        )
-    return secret
 
 
 def generate_key(

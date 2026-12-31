@@ -14,6 +14,7 @@ Cache flag-gated: `SUPREMEAI_IMAGE_CACHE_ENABLED` (default OFF) — OFF থা�
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -30,7 +31,10 @@ def cache_enabled(env: Mapping[str, str] | None = None) -> bool:
 
 def cache_key(prompt: str, model: str, count: int) -> str:
     """(prompt, model, count) → স্থিতিশীল sha256 key।"""
-    material = f"{model}|{count}|{prompt}"
+    # বাংলা মন্তব্য (#3223 / upstream UB-125): unescaped `|` ডেলিমিটার-কলিশন বন্ধ —
+    # আগে cache_key("2|x","a",1) == cache_key("x","a|1",2) হত; JSON-canonical
+    # এনকোডিং করা মাত্র সীমানা-অসংশ্লিষ্ট।
+    material = json.dumps([model, count, prompt], ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 

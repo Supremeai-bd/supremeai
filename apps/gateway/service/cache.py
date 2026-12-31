@@ -61,10 +61,21 @@ class MultiTierResponseCache:
         if body.get("stream"):
             return False
         temp = body.get("temperature")
-        if temp is None or float(temp) != 0.0:
+        # বাংলা মন্তব্য (#3223 / upstream UB-124): temperature কেবল সংখ্যা হলে বিচার —
+        # bool (float(False)==0.0 হয়ে মিথ্যা-ক্যাশেবল) বা স্ট্রিং ("zero"-এ float() →
+        # ValueError 500) হলে সৎভাবে অক্যাশযোগ্য।
+        if temp is None or isinstance(temp, bool) or not isinstance(temp, (int, float)):
+            return False
+        if float(temp) != 0.0:
             return False
         if headers:
-            cc = headers.get("cache-control", "").lower()
+            # বাংলা মন্তব্য (#3223 / upstream UB-124): হেডার-কী কেস-অসংবেদনশীল —
+            # স্ট্যান্ডার্ড "Cache-Control: no-store" আগে lowercase কী-তেই হারিয়ে যেত
+            # (সংবেদনশীল উত্তর ক্যাশ হয়ে যেত)।
+            cc = next(
+                (value for key, value in headers.items() if key.lower() == "cache-control"),
+                "",
+            ).lower()
             if "no-cache" in cc or "no-store" in cc:
                 return False
         return True

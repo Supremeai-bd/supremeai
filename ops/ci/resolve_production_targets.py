@@ -69,16 +69,15 @@ ENV_KEYS = (
 
 # Live-verification probe contract (2026-11-24 fix-pack addendum).
 # RENDER_CORE_URL (and PRODUCTION_URL overrides via comma-list) may hold a
-# comma-separated CANDIDATE list. The resolver probes each candidate's
-# /api/v1/health/live and picks the FIRST candidate that honestly answers
-# 200 + JSON with a "status" key. Rationale (2026-11-23 nightly incident):
-# Infisical RENDER_CORE_URL pointed at the retired gateway (supremeai-api-ulw0)
-# which answers 404 for /api/v1/health/* — live-smoke (fail-closed) burned red
-# for days while the real core (supremeai-primary-node-5xso) was healthy.
-# A candidate list lets the owner fix config in one edit WITHOUT losing the
-# zero-hardcode doctrine: candidates come only from owner-owned config, and
-# provenance always reports what was probed and what won.
-HEALTH_PROBE_PATH = "/api/v1/health/live"
+# comma-separated CANDIDATE list. The resolver probes each candidate and picks
+# the FIRST candidate that honestly answers 200 + JSON with a "status" key.
+# Rationale (2026-11-23 nightly incident): Infisical RENDER_CORE_URL pointed
+# at the retired gateway (supremeai-api-ulw0) which answered 404 — live-smoke
+# (fail-closed) burned red for days while the real core was healthy.
+# বাংলা মন্তব্য (#3217): প্রোব-পাথ বর্তমান প্রোডাকশন liveness-চুক্তির সাথে অ্যালাইনড —
+# deployed সেবার প্রকাশিত liveness রুট /api/v1/health (status_publication.py-নথিত);
+# পুরনো /api/v1/health/live রুট সরানো হয়েছে (লাইভ যাচাই 2026-12-31: 404)।
+HEALTH_PROBE_PATH = "/api/v1/health"
 HEALTH_PROBE_TIMEOUT_S = 8
 RESOLVER_VERIFY_ENV = "RESOLVER_SKIP_VERIFY"  # set to 1/true to probe offline
 
@@ -255,11 +254,17 @@ def resolve_targets(
 
 
 def _read_env_inputs() -> dict[str, str]:
+    # বাংলা মন্তব্য (#3217): Infisical secrets-action `FIREBASE_PROJECT_ID` নামে env
+    # export করে, অথচ workflow ধাপ কেবল `FIREBASE_PROJECT`-কে GitHub-secret-এ ম্যাপ করে —
+    # GitHub-secret না থাকলে UI origin অমীমাংসিত থেকে যেত (nightly #298: Layer A SKIP)।
+    # ফলব্যাক: খালি মান হলে Infisical-exported FIREBASE_PROJECT_ID পড়া।
+    firebase = (os.environ.get("FIREBASE_PROJECT", "").strip()
+                or os.environ.get("FIREBASE_PROJECT_ID", "").strip())
     return {
         "api_explicit": os.environ.get("PRODUCTION_URL")
         or os.environ.get("EXPLICIT_URL", ""),
         "ui_explicit": os.environ.get("FRONTEND_EXPLICIT_URL", ""),
-        "firebase_project": os.environ.get("FIREBASE_PROJECT", ""),
+        "firebase_project": firebase,
         "render_core": os.environ.get("RENDER_CORE", ""),
     }
 

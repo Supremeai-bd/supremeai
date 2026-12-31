@@ -29,7 +29,10 @@ def cache_get(store: Store, lock: threading.Lock, ttl_seconds: float, key: str) 
 
 def cache_put(store: Store, lock: threading.Lock, max_entries: int, key: str, value: Any | None) -> None:
     with lock:
-        if len(store) >= max_entries:
+        # বাংলা মন্তব্য (#3223 / upstream UB-125): দুটি রুট-ফিক্স —
+        # (১) max_entries <= 0 = আনবাউন্ডেড (খালি store-এ min() → ValueError ক্র্যাশ নয়);
+        # (২) বিদ্যমান কী রিফ্রেশ করলে তার স্লট পাওয়াই আছে — ভুলে অন্য পুরোনো কী ইভিক্ট নয়।
+        if key not in store and max_entries > 0 and len(store) >= max_entries:
             oldest = min(store, key=lambda k: store[k][0])
             store.pop(oldest, None)
         store[key] = (time.time(), value)

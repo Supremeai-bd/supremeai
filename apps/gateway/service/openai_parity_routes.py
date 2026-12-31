@@ -20,6 +20,15 @@ async def _read_json_body(request: Request) -> dict:
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
     if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
+    # বাংলা মন্তব্য (#3223 / upstream UB-122): `_tool_iteration` সার্ভার-অভ্যন্তরীণ ফ্ল্যাগ —
+    # chat_tool_loop নিজেই বসায় (iter_body-তে)। ক্লায়েন্ট বডিতে এলে তা যেকোনো টাইপড-কী-র
+    # মডেল-অনুমতি + persistence বাইপাস করত — ingress-এই স্ট্রিপ করে বিশ্বাসের সীমা টানা হলো।
+    if "_tool_iteration" in body:
+        logger.warning(
+            "openai_parity: client body carried internal _tool_iteration flag — "
+            "stripped at ingress (model-permission/persistence bypass attempt)"
+        )
+        body.pop("_tool_iteration", None)
     return body
 
 
