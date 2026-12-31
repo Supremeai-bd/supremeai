@@ -9,9 +9,12 @@ Hosted MCP (https://colaboratory.googleapis.com/mcp)-এ T4 GPU বা CPU runti
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
+import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -87,6 +90,14 @@ def _mcp_call(token: str, tool_name: str, arguments: dict[str, Any], timeout: in
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace")[:400]
         raise RuntimeError(f"Colab MCP HTTP {exc.code} on {tool_name}: {err_body}") from None
+    except (ValueError, http.client.HTTPException) as exc:
+        # বাংলা (#20 live): gateway ~300s silent HTTP কানেকশন কেটে দিলে chunked
+        # read শেষ chunk-size পড়তে b'' পায় → ValueError(base 16)। traceback-এর
+        # বদলে পরিষ্কার কারণ; দীর্ঘ job-এ --poll নাও (কোনো কলই silent থাকে না)।
+        raise RuntimeError(
+            f"Colab MCP connection cut during {tool_name} (chunked read failed: {exc}); "
+            "for long jobs use --poll (background + polling)"
+        ) from None
     # Handle either direct JSON or SSE `data: {...}` framing
     for line in reversed(raw.splitlines()):
         line = line.strip()
@@ -116,11 +127,102 @@ def _extract_json_payload(rpc_resp: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+_POLL_INTERVAL_SECONDS = 25
+_POLL_PROBE_TIMEOUT_SECONDS = 120
+_RUNNER_JOB_PATH = "/tmp/_runner_job.py"
+_RUNNER_MAIN_PATH = "/tmp/_runner_main.py"
+_RUNNER_LOG_PATH = "/tmp/_runner_job.log"
+_RUNNER_DONE_PATH = "/tmp/_runner_job.done"
+
+_RUNNER_BOOTSTRAP = (
+    "import traceback\n"
+    "try:\n"
+    "    _code = open('/tmp/_runner_job.py', encoding='utf-8').read()\n"
+    "    exec(compile(_code, '/tmp/_runner_job.py', 'exec'), {'__name__': '__main__'})\n"
+    "    open('/tmp/_runner_job.done', 'w').write('ok')\n"
+    "except BaseException:\n"
+    "    traceback.print_exc()\n"
+    "    open('/tmp/_runner_job.done', 'w').write('error')\n"
+)
+
+_POLL_PROBE_CODE = (
+    "import os\n"
+    "_done = '/tmp/_runner_job.done'\n"
+    "_status = open(_done).read().strip() if os.path.exists(_done) else 'RUNNING'\n"
+    "print('RUNNER_STATUS:', _status)\n"
+    "try:\n"
+    "    print(open('/tmp/_runner_job.log', 'rb').read()[-60000:].decode('utf-8', 'replace'))\n"
+    "except FileNotFoundError:\n"
+    "    pass\n"
+)
+
+
+def _launch_background_job(token: str, session_name: str, code: str) -> None:
+    """code-কে Colab session-এ background process হিসেবে চালু করো (প্রায় তাৎক্ষণিক return)।
+
+    বাংলা (#20 live root-cause): একক ব্লকিং execute_code-এ pip+clone+generate
+    চালালে gateway ~300s silence-এ chunked কানেকশন কেটে দেয়
+    (ValueError: invalid literal for int() with base 16: b'')। Background +
+    polling-এ কোনো HTTP কলই 25s-এর বেশি silent থাকে না।
+    """
+    launch_code = (
+        "import subprocess, sys\n"
+        f"open({_RUNNER_JOB_PATH!r}, 'w').write({json.dumps(code)})\n"
+        f"open({_RUNNER_MAIN_PATH!r}, 'w').write({json.dumps(_RUNNER_BOOTSTRAP)})\n"
+        f"_log = open({_RUNNER_LOG_PATH!r}, 'w')\n"
+        f"_proc = subprocess.Popen([sys.executable, {_RUNNER_MAIN_PATH!r}], stdout=_log, stderr=subprocess.STDOUT, start_new_session=True)\n"
+        "print('RUNNER_PID:', _proc.pid)\n"
+    )
+    _extract_json_payload(
+        _mcp_call(
+            token,
+            "execute_code",
+            {"session": session_name, "code": launch_code},
+            timeout=_POLL_PROBE_TIMEOUT_SECONDS,
+        )
+    )
+
+
+def _poll_background_job(token: str, session_name: str, exec_timeout: int) -> dict[str, Any]:
+    """প্রতি 25s ছোট probe cell; done হলে log tail ফেরত (ok/error contract)।"""
+    max_polls = max(1, exec_timeout // _POLL_INTERVAL_SECONDS)
+    last_stdout = ""
+    for _ in range(max_polls):
+        time.sleep(_POLL_INTERVAL_SECONDS)
+        out = _extract_json_payload(
+            _mcp_call(
+                token,
+                "execute_code",
+                {"session": session_name, "code": _POLL_PROBE_CODE},
+                timeout=_POLL_PROBE_TIMEOUT_SECONDS,
+            )
+        )
+        last_stdout = str(out.get("stdout") or out.get("text") or "") if isinstance(out, dict) else str(out)
+        match = re.search(r"RUNNER_STATUS:\s*(RUNNING|ok|error)", last_stdout)
+        status = match.group(1) if match else "RUNNING"
+        if status != "RUNNING":
+            log_tail = last_stdout.split("\n", 1)[1] if "\n" in last_stdout else last_stdout
+            if status == "ok":
+                return {"stdout": log_tail, "executionError": None}
+            return {
+                "stdout": log_tail,
+                "executionError": {
+                    "name": "BackgroundJobError",
+                    "value": "Colab background job failed (see stdout tail)",
+                    "traceback": log_tail[-1200:],
+                },
+            }
+    raise RuntimeError(
+        f"Colab background job did not finish within {exec_timeout}s; last log tail:\n{last_stdout[-1000:]}"
+    )
+
+
 def run_on_colab(
     code: str,
     spec_key: str = "t4",
     fallback_cpu: bool = True,
     exec_timeout: int = 600,
+    poll: bool = False,
 ) -> dict[str, Any]:
     """Create a Colab runtime, execute code, and guarantee cleanup."""
     token = _get_access_token()
@@ -150,9 +252,13 @@ def run_on_colab(
         if not session_name:
             raise RuntimeError(f"create_session returned no session name: {list(sess.keys())}")
 
-        exec_out = _extract_json_payload(
-            _mcp_call(token, "execute_code", {"session": session_name, "code": code}, timeout=exec_timeout)
-        )
+        if poll:
+            _launch_background_job(token, session_name, code)
+            exec_out = _poll_background_job(token, session_name, exec_timeout)
+        else:
+            exec_out = _extract_json_payload(
+                _mcp_call(token, "execute_code", {"session": session_name, "code": code}, timeout=exec_timeout)
+            )
         return {
             "ok": True,
             "spec_requested": spec_key,
@@ -235,6 +341,11 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="If set, --out receives the JSON payload printed after this marker in Colab stdout; missing marker or executionError exits 1",
     )
+    parser.add_argument(
+        "--poll",
+        action="store_true",
+        help="Run the job as a Colab background process and poll every 25s (no long-silent HTTP call; --timeout becomes the total budget)",
+    )
     parser.add_argument("--no-cpu-fallback", action="store_true", help="Fail instead of falling back to CPU")
     args = parser.parse_args(argv)
 
@@ -260,6 +371,7 @@ def main(argv: list[str] | None = None) -> int:
         spec_key=args.spec,
         fallback_cpu=not args.no_cpu_fallback,
         exec_timeout=args.timeout,
+        poll=args.poll,
     )
     if args.out_marker:
         # বাংলা: marker-mode — সাফল্য মানে Colab আসলেই report ছেপেছে। marker না
