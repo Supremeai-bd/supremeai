@@ -365,6 +365,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -405,9 +406,9 @@
   },
   "graph": {
     "modules": 2236,
-    "edges": 5949,
+    "edges": 5950,
     "edge_kinds": {
-      "dispatch": 402,
+      "dispatch": 403,
       "dynamic": 61,
       "import": 4564,
       "shell": 18,
@@ -821,7 +822,7 @@
       "@.github/workflows/_nightly-db-security.yml": 2003,
       "@.github/workflows/_ci-ops-sync.yml": 1778,
       "@.github/workflows/_nightly-monitors.yml": 1771,
-      "@.github/workflows/pr-ai-review-dispatch.yml": 1769,
+      "@.github/workflows/pr-ai-review-dispatch.yml": 1770,
       "@.github/workflows/_nightly-governance.yml": 1768,
       "@.github/workflows/_nightly-hygiene.yml": 1761,
       "@.github/workflows/ops-maintenance.yml": 1760,
@@ -77286,6 +77287,7 @@
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
+        "@.github/workflows/pr-ai-review-dispatch.yml",
         "@.github/workflows/pr-ai-review.yml",
         "@.github/workflows/pr-queue-advance.yml",
         "@.github/workflows/unified-pipeline.yml"
@@ -77294,6 +77296,7 @@
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
+        "@.github/workflows/pr-ai-review-dispatch.yml",
         "@.github/workflows/pr-ai-review.yml",
         "@.github/workflows/pr-queue-advance.yml",
         "@.github/workflows/unified-pipeline.yml"
