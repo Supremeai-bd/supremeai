@@ -59,17 +59,22 @@ def test_main_marker_mode_writes_real_report(monkeypatch, tmp_path):
     assert json.loads(out.read_text(encoding="utf-8")) == {"cases_n": 25}
 
 
-def test_main_marker_mode_missing_marker_fails_honestly(monkeypatch, tmp_path):
-    _fake_result(monkeypatch, {"stdout": "no report printed", "executionError": None})
+def test_main_marker_mode_missing_marker_fails_honestly(monkeypatch, tmp_path, capsys):
+    _fake_result(monkeypatch, {"stdout": "pip failed badly", "executionError": None})
     out = tmp_path / "stage2_compare_report.json"
     rc = runner.main([
         "--code", "pass", "--out", str(out), "--out-marker", "REPORT_JSON:", "--timeout", "1800",
     ])
     assert rc == 1
     assert not out.exists()
+    captured = capsys.readouterr()
+    # stdout-এর লেজ stderr-এ (আসল কারণ) + Actions annotation stdout-এ (API দৃশ্যমান)।
+    assert "pip failed badly" in captured.err
+    assert "::error title=Colab compare fast path failed::" in captured.out
+    assert "pip failed badly" in captured.out
 
 
-def test_main_marker_mode_execution_error_fails_honestly(monkeypatch, tmp_path):
+def test_main_marker_mode_execution_error_fails_honestly(monkeypatch, tmp_path, capsys):
     _fake_result(monkeypatch, {
         "stdout": "",
         "executionError": {"name": "ModuleNotFoundError", "value": "No module named 'peft'", "traceback": "tb peft"},
@@ -80,6 +85,14 @@ def test_main_marker_mode_execution_error_fails_honestly(monkeypatch, tmp_path):
     ])
     assert rc == 1
     assert not out.exists()
+    assert "peft" in capsys.readouterr().out
+
+
+def test_stdout_tail_prefers_cell_stdout():
+    output = {"stdout": "x" * 5000, "text": "short"}
+    tail = runner._stdout_tail(output, limit=100)
+    assert tail == "x" * 100
+    assert runner._stdout_tail(None) == ""
 
 
 def test_main_envelope_mode_unchanged_without_marker(monkeypatch, tmp_path):

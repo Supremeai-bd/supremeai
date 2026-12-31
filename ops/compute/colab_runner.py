@@ -206,6 +206,12 @@ def extract_marker_payload(output: Any, marker: str) -> str | None:
     return None
 
 
+def _stdout_tail(output: Any, limit: int = 1000) -> str:
+    """Cell stdout-এর শেষাংশ (pip/clone/compare-এর আসল error এখানেই থাকে)।"""
+    texts = _output_texts(output)
+    return texts[0][-limit:] if texts else ""
+
+
 def _execution_error_tail(output: Any, limit: int = 1200) -> str:
     """Colab cell-এর executionError-এর traceback লেজ (log-এ সৎ কারণ দেখাতে)।"""
     if isinstance(output, dict):
@@ -267,8 +273,19 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             err_tail = _execution_error_tail(result.get("output"))
+            stdout_tail = _stdout_tail(result.get("output"))
             if err_tail:
                 print(err_tail, file=sys.stderr)
+            if stdout_tail:
+                print(stdout_tail, file=sys.stderr)
+            # বাংলা: Actions annotation — log download ছাড়াই API-তে কারণ দেখা যায়
+            # (sandbox/blob EOF হলেও annotations endpoint কাজ করে)।
+            reason_source = err_tail or stdout_tail
+            reason = " ".join(reason_source.split())[-450:] if reason_source else "marker not found"
+            print(
+                f"::error title=Colab compare fast path failed::"
+                f"Colab report marker not found. {reason}"
+            )
             return 1
         if args.out:
             args.out.parent.mkdir(parents=True, exist_ok=True)
