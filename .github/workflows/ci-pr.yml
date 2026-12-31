@@ -167,13 +167,11 @@ jobs:
     # বাংলা (priority-retry reorder): rank-1 হওয়ার জন্যও অপেক্ষা করে না —
     # শুধু আগের failed job recheck; fail → নিচের সব skip (fail-fast)।
     needs: [fast-preflight]
-    # বাংলা (2026-12-30 regression fix): autofix-preflight skipped হলে (rank-2/
-    # not-fresh — 2026-12-30 reorder-এর পর fast lane autofix-এর পরে) fast চললেও
-    # implicit success() এই job পর্যন্ত transitive skip টেনে আনে (#3137 run #2118
-    # live প্রমাণ)। status function + explicit fast-result guard দিয়ে cheap lane
-    # পুনরুদ্ধার — fail-fast fail-closed stub অপরিবর্তিত।
+    # বাংলা (Phase 5 offload): CORE_CI_OFFLOAD_MODE=offload হলে priority-retry
+    # supremeai-public-এর core-ci-runner.yml-এ চলে, তাই core-এ skip।
     if: >-
       !cancelled() &&
+      vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.fast-preflight.result == 'success' &&
       (github.event_name == 'pull_request' || (github.event_name == 'pull_request_review' && github.event.review.state == 'approved')) &&
       github.event.pull_request.base.ref == 'main' &&
@@ -942,9 +940,13 @@ jobs:
     # চলে: GitHub check-attribution head SHA-তে বাঁধা, তাই head-বদলালে নতুন run
     # অনিবার্য (একই run-এ নতুন commit টেস্ট করলে required-check/auto-merge pin ভাঙে)।
     needs: [owner-precheck, rank-gate]
+    # বাংলা (Phase 5 parallel offload): CORE_CI_OFFLOAD_MODE=offload হলে rank-gate
+    # ছাড়াই সব non-held PR সমান্তরালে owner-precheck → autofix-preflight → fast-preflight → dispatch চলে।
     if: >-
-      needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      needs.rank-gate.outputs.fresh == 'true' &&
+      !cancelled() &&
+      needs.owner-precheck.result == 'success' &&
+      needs.owner-precheck.outputs.held != 'true' &&
+      (vars.CORE_CI_OFFLOAD_MODE == 'offload' || (needs.rank-gate.outputs.is_rank_1 == 'true' && needs.rank-gate.outputs.fresh == 'true')) &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1009,6 +1011,7 @@ jobs:
     # checks/tests/codeql/trivy-এর সাথে ai-review একসাথে প্যারালালি চলবে (~45-60s সাশ্রয়)।
     needs: [owner-precheck]
     if: >-
+      vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.owner-precheck.result == 'success' &&
       needs.owner-precheck.outputs.held != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
@@ -1430,11 +1433,16 @@ jobs:
   # হবে। PUBLIC_DISPATCH_TOKEN না থাকলে script honest-skip (rc=2) দেয়।
   dispatch-core-ci:
     name: "Dispatch PR CI to public runner (Phase 1)"
-    needs: [rank-gate, autofix-preflight]
+    needs: [owner-precheck, rank-gate, autofix-preflight, fast-preflight]
+    # বাংলা (Phase 5 parallel offload): CORE_CI_OFFLOAD_MODE=offload হলে rank-gate ছাড়াই
+    # owner-precheck → autofix-preflight → fast-preflight পাস করলেই সব PR একসাথে public-এ dispatch হয়।
     if: >-
-      needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      !cancelled() &&
+      needs.owner-precheck.result == 'success' &&
+      needs.owner-precheck.outputs.held != 'true' &&
+      needs.fast-preflight.result == 'success' &&
+      (vars.CORE_CI_OFFLOAD_MODE == 'offload' || (needs.rank-gate.outputs.is_rank_1 == 'true' && needs.rank-gate.outputs.fresh == 'true')) &&
       vars.CORE_CI_OFFLOAD_MODE != 'local' &&
-      needs.rank-gate.outputs.fresh == 'true' &&
       (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
