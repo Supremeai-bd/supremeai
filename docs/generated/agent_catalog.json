@@ -3,9 +3,9 @@
     "manual_missing_on_disk": 0,
     "manual_tools": 81,
     "ops_cli": 338,
-    "tower_tools": 221
+    "tower_tools": 219
   },
-  "generatedAt": "2026-12-30T23:33:22Z",
+  "generatedAt": "2026-12-31T02:30:26Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -4499,20 +4499,6 @@
       "wire_name": "agent_heartbeat"
     },
     {
-      "description": "Execute the reusable Agent Review Workflow. Provider and model selection are resolved by runtime configuration.",
-      "domain": "agent_review_workflow",
-      "name": "agent_review_workflow.execute",
-      "source_file": "agent_review_workflow.tools.ts",
-      "wire_name": "agent_review_workflow_execute"
-    },
-    {
-      "description": "Report runtime availability of the Agent Review Workflow and its configured capabilities.",
-      "domain": "agent_review_workflow",
-      "name": "agent_review_workflow.status",
-      "source_file": "agent_review_workflow.tools.ts",
-      "wire_name": "agent_review_workflow_status"
-    },
-    {
       "description": "List live agent-slot heartbeats with derived real-time state: online (≤90s), stale (>90s, key alive), expired (no runtime signal, visible for 24h archive grace). Expired slots beyond the grace are reaped from the registry and returned once under `archived` (#1641).",
       "domain": "misc",
       "name": "agent_status",
@@ -5276,7 +5262,7 @@
       "wire_name": "neon_delete_branch"
     },
     {
-      "description": "List Neon Postgres projects.",
+      "description": "List Neon Postgres projects. Neon API v2 requires an organization scope: pass org_id, or set NEON_ORG_ID; when neither is provided the first organization from /users/me/organizations is used automatically.",
       "domain": "neon",
       "name": "neon.list_projects",
       "source_file": "integrations.tools.ts",
@@ -5689,7 +5675,7 @@
       "wire_name": "system_dependencies"
     },
     {
-      "description": "Evidence-based deployment & system diagnosis across 6 truth dimensions (providerHealth, serviceHealth, releaseIntegrity, dependencyHealth, schemaParity, userJourneyHealth). Supports intents: is_deploy_correct, root_cause, is_healthy, release_verify, incident_timeline, change_impact.",
+      "description": "Evidence-based deployment & system diagnosis across 6 truth dimensions (providerHealth, serviceHealth, releaseIntegrity, dependencyHealth, schemaParity, userJourneyHealth). Supports intents: is_deploy_correct, root_cause, is_healthy, release_verify, incident_timeline, change_impact. Accepts canonica",
       "domain": "system",
       "name": "system.diagnose",
       "source_file": "diagnostic.tools.ts",

@@ -166,6 +166,11 @@ async function main(): Promise<void> {
         ? { status: 200, body: [{ number: 1119 }, { number: 1130 }] }
         : { status: 200, body: [] };
     }
+    if (req.method === "GET" && req.url.includes("/repos/Supremeai-bd/supremeai-blood/pulls?state=open")) {
+      // বাংলা মন্তব্য (#3147): KNOWN_REPOS-এর তৃতীয় repo — live-এ ০টি open PR; মক-এ
+      // এটা না থাকলে 404-fallback live[supremeai-blood]=null → reconcile পুরোপুরি no-op।
+      return { status: 200, body: [] };
+    }
     if (req.method === "GET" && req.url.includes("/repos/Supremeai-bd/supremeai-public/pulls?state=open")) {
       return req.url.includes("page=1") ? { status: 200, body: [{ number: 301 }] } : { status: 200, body: [] };
     }

@@ -887,6 +887,15 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
     }
   );
 
+  // বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 3): GitHub রান-আইডির টাইপ এককরণ।
+  // github_workflow_runs number id ফেরত দেয়, কিন্তু rerun/approve/cancel টুলগুলো
+  // strict z.number() চাইত — এজেন্ট লিস্ট থেকে আইডি কপি করে দিলেই ভ্যালিডেশনে মরত
+  // (string "52859216293" বা number 52859216293 — দুটোই এখন গ্রহণ করবে)।
+  // কোনো সংখ্যা-স্ট্রিং নয়, প্রকৃত ধনাত্মক পূর্ণসংখ্যা হতে হবে — NaN/0/ঋণাত্মক বাতিল।
+  const runIdUnion = z.union([z.string(), z.number()])
+    .transform((value) => Number(String(value).trim()))
+    .refine((value) => Number.isSafeInteger(value) && value > 0, "GitHub Actions run ID must be a positive integer");
+
   // বাংলা মন্তব্য: ফর্ক PR ওয়ার্কফ্লো রান approve এবং ব্যর্থ রান rerun করার একক হেল্পার
   async function triggerWorkflowRunAction(
     toolName: string,
@@ -951,7 +960,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       description: "Approve a pending GitHub Actions workflow run (e.g. fork PR 'Approve and run' gate).",
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       inputSchema: {
-        run_id: z.number().describe("GitHub Actions workflow run ID"),
+        run_id: runIdUnion.describe("GitHub Actions workflow run ID (number or numeric string)"),
         repo: z.string().optional().describe("Target repository name" + repoDefaultNote()),
       },
       outputSchema: targetEchoSchema,
@@ -965,7 +974,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       description: "Re-run a GitHub Actions workflow run (all jobs or failed jobs only).",
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       inputSchema: {
-        run_id: z.number().describe("GitHub Actions workflow run ID"),
+        run_id: runIdUnion.describe("GitHub Actions workflow run ID (number or numeric string)"),
         failed_only: z.boolean().optional().describe("If true, re-run only failed jobs (default: false)"),
         repo: z.string().optional().describe("Target repository name" + repoDefaultNote()),
       },
@@ -983,7 +992,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       description: "Cancel a running GitHub Actions workflow run (admin-only; same guard class as rerun/approve).",
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       inputSchema: {
-        run_id: z.number().describe("GitHub Actions workflow run ID"),
+        run_id: runIdUnion.describe("GitHub Actions workflow run ID (number or numeric string)"),
         repo: z.string().optional().describe("Target repository name" + repoDefaultNote()),
       },
       outputSchema: targetEchoSchema,

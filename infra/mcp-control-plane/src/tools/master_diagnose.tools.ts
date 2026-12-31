@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
-import { resolveServiceTarget, resolveServiceIdentity } from "../diagnostics/service_manifest.js";
+import { resolveServiceTarget, resolveServiceIdentity, listResolvableServiceNames } from "../diagnostics/service_manifest.js";
 import { aggregateRootStatus, classifyHttpProbe, evidence, type RootEvidence, type RootEvidenceStatus } from "../diagnostics/root-evidence.js";
 import { evaluateCloudflareProbe } from "../diagnostics/cloudflare-evidence.js";
 import { redactSensitiveData } from "../diagnostics/redaction.js";
@@ -196,7 +196,8 @@ export function inferDeterministicFindings(params: {
     findings.push({
       severity: "critical",
       code: "SERVICE_NOT_MAPPED",
-      message: "Authoritative canonical service mapping is absent or invalid. No guessed provider target was queried.",
+      // বাংলা মন্তব্য (#3147): বৈধ নামের তালিকা সহ এরর — এজেন্ট প্রথম কলেই self-correct করতে পারবে।
+      message: `Authoritative canonical service mapping is absent or invalid. No guessed provider target was queried. Valid service names: ${listResolvableServiceNames().join(", ")}.`,
     });
     return findings;
   }

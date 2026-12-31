@@ -16,7 +16,7 @@
       }
     },
     "supremeai-control-tower": {
-      "url": "https://supremeai-mcp-tower-live.onrender.com/mcp",
+      "url": "https://supremeai-mcp-tower-live.onrender.com/mcp/${SUPREMEAI_TOWER_CLIENT}",
       "headers": {
         "Authorization": "Bearer ${SUPREMEAI_TOWER_TOKEN}"
       }

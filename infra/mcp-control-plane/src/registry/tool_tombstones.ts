@@ -50,6 +50,23 @@ export const TOOL_TOMBSTONES: Record<string, ToolTombstone> = {
     reason: "Unified github family registration under github.* canonicals",
   },
 
+  // বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 5): agent_review_workflow টুল-জোড়া অবসর —
+  // ব্যাকএন্ড HTTP রুট owner decision-এ retired (#2954: PR রিভিউ এখন
+  // pr-ai-review.yml + CI Gates + guardian পরিবারে অটোমেটেড), তাই টাওয়ার টুলগুলো
+  // চিরকাল 404 খাচ্ছিল। ক্যানোনিকাল উত্তরাধিকারী: guardian_evaluate_pr / guardian_sweep।
+  "agent_review_workflow_status": {
+    retiredName: "agent_review_workflow_status",
+    canonicalName: "guardian_evaluate_pr",
+    deprecatedSince: "2026-12-31",
+    reason: "Backend route retired by owner decision #2954; PR review is now automated via pr-ai-review.yml + CI gates",
+  },
+  "agent_review_workflow_execute": {
+    retiredName: "agent_review_workflow_execute",
+    canonicalName: "guardian_evaluate_pr",
+    deprecatedSince: "2026-12-31",
+    reason: "Backend route retired by owner decision #2954; PR review is now automated via pr-ai-review.yml + CI gates",
+  },
+
   // #2488 Guide-named dotted variants -> canonical underscore/dotted handlers
   "bridge.read_feedback": {
     retiredName: "bridge.read_feedback",

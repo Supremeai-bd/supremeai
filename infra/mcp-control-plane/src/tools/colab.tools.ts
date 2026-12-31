@@ -93,11 +93,38 @@ async function callColabMcpRpc(method: string, params: Record<string, unknown> =
       body: text.slice(0, 600),
     };
   }
+  // বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 9): Colab MCP কখনো SSE ফরম্যাটে উত্তর দেয়
+  // ("event: message\ndata: {...}")। আগে JSON.parse ব্যর্থ হলে {ok:true, raw} ফেরত
+  // যেত — ভেতরের JSON-RPC error / result.isError লুকিয়ে থাকত (লাইভ-অডিটে
+  // execute_code "Request contains an invalid argument" এ ব্যর্থ হয়েও wrapper
+  // ok:true দেখিয়েছিল)। এখন data:-লাইন জোড়া দিয়ে পার্স করে ভেতরের ব্যর্থতা উপরে তোলা হয়।
+  const parseBody = (body: string): { json: Record<string, unknown> | null } => {
+    try {
+      return { json: JSON.parse(body) as Record<string, unknown> };
+    } catch {
+      return { json: null };
+    }
+  };
+  let parsed: { json: Record<string, unknown> | null };
   try {
-    return { ok: true, result: JSON.parse(text) };
+    parsed = { json: JSON.parse(text) as Record<string, unknown> };
   } catch {
-    return { ok: true, raw: text.slice(0, 4000) };
+    const dataText = text
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("\n");
+    parsed = dataText ? parseBody(dataText) : { json: null };
   }
+  if (!parsed.json) {
+    return { ok: false, reason: "colab_mcp_unparseable_response", raw: text.slice(0, 4000) };
+  }
+  const inner = parsed.json;
+  const innerResult = inner.result as Record<string, unknown> | undefined;
+  const failed = Boolean(inner.error) || innerResult?.isError === true;
+  return failed
+    ? { ok: false, reason: "colab_tool_error", result: inner }
+    : { ok: true, result: inner };
 }
 
 export function registerColabTools(server: McpServer): void {

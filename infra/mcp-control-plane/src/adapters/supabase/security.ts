@@ -160,19 +160,23 @@ export function sanitizePostgrestFilter(
   }
   return normalizedClauses.join("&");
 }
-// বাংলা মন্তব্য: গ্লোবাল প্ল্যাটফর্ম রিড টেবিলগুলোতে `tenant_id` কলাম নেই —
-// tenant-bound agent রিডে এগুলোতে জোর করে `tenant_id=eq...` বসালে PostgREST 400 হয়।
-const GLOBAL_NON_TENANT_READ_TABLES = new Set([
-  "ai_decision_candidates",
-  "evolution_logs",
+// বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 10): tenant_id কলাম শুধু এই টেবিলগুলোতেই আছে —
+// information_schema-প্রোবে যাচাই (2026-12-31, PostgREST select=tenant_id probe):
+// mcp_audit_events, task_records, ecosystem_tasks। বাকি সব রিডেবল টেবিল
+// (agent_sessions, audit_logs, memories, conversations, ai_decision_candidates,
+// evolution_logs ইত্যাদি) গ্লোবাল — আগে সব টেবিলে অন্ধভাবে `tenant_id=eq...` ইনজেক্ট
+// হতো, ফলে tenant-bound agent-এর রিড কলাম-নেই-এ 400 (42703) খেতো। এখন positive
+// allowlist: ইনজেকশন শুধু যাচাইকৃত tenant-scoped টেবিলে। নতুন কোনো টেবিলে tenant_id
+// কলাম যোগ হলে এই সেটেও যোগ করতে হবে (test_supabase_security.ts গার্ড করে)।
+export const TENANT_SCOPED_READ_TABLES: ReadonlySet<string> = new Set([
+  "mcp_audit_events",
+  "task_records",
+  "ecosystem_tasks",
 ]);
 
 export function resolveTenantScopedFilter(sanitizedFilter: string, table?: string): string {
   const store = RequestContextStore.get();
   if (!store?.tenantBound || store.isGlobalAdmin) return sanitizedFilter;
-  if (table && GLOBAL_NON_TENANT_READ_TABLES.has(table.trim().toLowerCase())) {
-    return sanitizedFilter;
-  }
   const tenantId = store.tenantId?.trim();
   if (!tenantId) throw new Error("Forbidden: tenant-bound context is missing tenantId.");
   const expectedClause = `tenant_id=eq.${encodeURIComponent(tenantId)}`;
@@ -182,6 +186,14 @@ export function resolveTenantScopedFilter(sanitizedFilter: string, table?: strin
       if (clause !== expectedClause) throw new Error("Forbidden: cross-tenant filter override is not permitted.");
       return sanitizedFilter;
     }
+  }
+  // বাংলা মন্তব্য (#3147): তিন-দিকি চুক্তি —
+  //  (১) table অজানা (write-path ও legacy কলার): আগের মতোই সর্বদা ইনজেক্ট (fail-closed);
+  //  (২) table যাচাইকৃত tenant-scoped: ইনজেক্ট;
+  //  (৩) table যাচাইকৃত গ্লোবাল (tenant_id কলাম নেই): ইনজেকশন নয় + caller-নিজস্ব
+  //      tenant_id ফিল্টারও বাতিল — কলামটাই নেই, রাখলে PostgREST 400 হতো।
+  if (table && !TENANT_SCOPED_READ_TABLES.has(table.trim().toLowerCase())) {
+    return clauses.filter((clause) => !clause.startsWith("tenant_id=")).join("&");
   }
   return [...clauses, expectedClause].join("&");
 }

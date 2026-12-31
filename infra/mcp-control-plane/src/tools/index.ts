@@ -29,7 +29,6 @@ import { registerSourceTools } from "./source.tools.js";
 import { registerKnowledgeTools } from "./knowledge.tools.js";
 import { registerMemoryTools } from "./memory.tools.js";
 import { registerFederationTools } from "./federation.tools.js";
-import { registerAgentReviewWorkflowTools } from "./agent_review_workflow.tools.js";
 import { registerGuardianTools } from "./guardian.tools.js";
 import { registerAgentTools } from "./agent.tools.js";
 import { registerOrchestratorTools } from "./orchestrator.tools.js";
@@ -102,8 +101,6 @@ export async function registerAllTools(
   // #48: Verified Slot Architecture — slot lifecycle + audit management plane.
   await registerSlotTools(server);
   await registerFederationTools(server);
-  await registerAgentReviewWorkflowTools(server);
-
   // ── PR Guardian (improvement-gated merge automation)
   await registerGuardianTools(server);
 

@@ -66,9 +66,9 @@ export type ToolProfile = "standard" | "chatgpt" | "readonly" | "catalog";
  *    redis/cloudflare/ai/memory/docs/agents/graphify/devtools);
  *  - secret-class tools (infisical_*, github_list_secrets, render_get_env_vars)
  *    are NEVER listed (they are also RBAC admin-only — invariant 1 holds);
- *  - exactly TWO operational writes: notify_telegram (the one sanctioned
- *    outbound channel) and agent_review_workflow_execute (the guarded,
- *    policy-checked review flow);
+ *  - exactly ONE operational write: notify_telegram (the one sanctioned
+ *    outbound channel); agent_review_workflow_execute retired (#3147 —
+ *    backend route dead since #2954, PR review now CI-automated);
  *  - autonomy_kill_switch and other destructive actions stay invisible
  *    (and remain RBAC-gated on the call path).
  */
@@ -142,8 +142,6 @@ export const STANDARD_CURATED_TOOLS: readonly string[] = [
   // agents (status + guarded workflow execution)
   "agent_status",
   "agent_heartbeat",
-  "agent_review_workflow_status",
-  "agent_review_workflow_execute",
   "guardian_evaluate_pr",
   // bridge onboarding (public front door — zero-credential external agents)
   "bridge_lease_manage",
@@ -188,7 +186,6 @@ const MUTATING_TOOLS: readonly string[] = [
   // readonly profile preserves that profile's guarantee.
   "tower_invoke",
   "notify_telegram",
-  "agent_review_workflow_execute",
   "bridge_submit",
   "bridge_submit_patch",
   "work_claim",
