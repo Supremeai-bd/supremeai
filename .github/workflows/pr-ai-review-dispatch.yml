@@ -1,0 +1,50 @@
+# =============================================================================
+# PR AI Review Dispatch — core → public runner (Phase 0.7, OFF by default)
+# =============================================================================
+# বাংলা মন্তব্য: পূর্ণ AI review (ops/ci/ai_pr_review.py collective verdict +
+# owner_approval hold/unblock) public runner-এ সরানোর dispatcher। vars.
+# CORE_REVIEW_DISPATCHER == 'true' হলেই repository_dispatch পাঠায়; unset হলে
+# পুরো job skip — ততদিন core-এর pr-ai-review.yml-ই authoritative (shadow parity
+# N=20 প্রমাণের পর cutover-এ এই var চালু করে পুরোনো workflow অবসর দেওয়া হবে)।
+# Secret: PUBLIC_DISPATCH_TOKEN (core repo secret — ইতিমধ্যে বিদ্যমান)।
+
+name: PR AI Review Dispatch (to public runner)
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  dispatch-ai-review:
+    name: "Dispatch AI review to public runner (Phase 0.7)"
+    if: >-
+      vars.CORE_REVIEW_DISPATCHER == 'true' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Dispatch core-ai-review event to Supremeai-bd/supremeai-public
+        env:
+          PUBLIC_DISPATCH_TOKEN: ${{ secrets.PUBLIC_DISPATCH_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ -z "${PUBLIC_DISPATCH_TOKEN:-}" ]; then
+            echo "::error::PUBLIC_DISPATCH_TOKEN secret missing — AI review dispatch impossible"
+            exit 1
+          fi
+          PAYLOAD=$(python3 -c 'import json,os; print(json.dumps({"event_type":"core-ai-review","client_payload":{"pr_number":int(os.environ["PR_NUMBER"]),"sha":os.environ["HEAD_SHA"],"base_sha":os.environ["BASE_SHA"],"head_repo":os.environ["HEAD_REPO"]}}))')
+          curl -sf -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $PUBLIC_DISPATCH_TOKEN" \
+            https://api.github.com/repos/Supremeai-bd/supremeai-public/dispatches \
+            -d "$PAYLOAD"
+          echo "core-ai-review dispatched for PR #$PR_NUMBER @ $HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
