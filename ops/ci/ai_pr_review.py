@@ -58,8 +58,8 @@ RULES_PATH = REPO_ROOT / ".github" / "constitution" / "rules.yml"
 MARKER = "<!-- ai-pr-review -->"
 FP_PREFIX = "<!-- ai-pr-review-fp:"
 DATA_PREFIX = "<!-- ai-pr-review-data:"  # বাংলা: base64 JSON — একই diff-এ আগের LLM রায় পুনর্ব্যবহার (token নয়)
-# বাংলা: শুধু এই aggregator job লাল = upstream skip/cancel/পুরোনো রান — কোডের ব্যর্থতা নয় (#2134, ১২-১১)।
-GATE_JOBS = frozenset({"PR Verification", "PR Landing Decision"})
+# বাংলা (fix(ci) #3169 Phase-1): `GATE_JOBS` কাটা গেছে — জব-নামগুলো অবসরপ্রাপ্ত lane-এর ছিল, আজ নেই।
+# infra-বনাম-code শ্রেণি এখন সৎ সরল: কোনো ফেইল-জব নাম না থাকলে (শুধু run-verdict লাল) = infra।
 RECOMMENDATIONS = ("MERGE", "REVIEW", "CHANGES", "CLOSE")
 STRICTNESS = {name: rank for rank, name in enumerate(RECOMMENDATIONS)}
 DEFAULT_POLICY: dict[str, Any] = {
@@ -227,7 +227,8 @@ def ci_status(repo: str, run_id: str, verify_result: str, run: Runner = verifier
     else:
         state = "not_verified"
     names = sorted(str(j.get("name")) for j in failed)
-    kind = ("code" if any(name not in GATE_JOBS for name in names) else "infra") if state == "failed" else ""
+    # বাংলা (#3169): ফেইল-জব থাকলে কোড-শ্রেণি; নাম-না-থাকা লাল run-verdict = infra (aggregator/upstream)।
+    kind = ("code" if names else "infra") if state == "failed" else ""
     return {"state": state, "kind": kind, "failed_jobs": names[:10], "annotations": notes[:8]}
 
 

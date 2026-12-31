@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T11:08:54Z",
+  "generatedAt": "2026-12-31T11:51:17Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -197,7 +197,6 @@
     "lockfile_promise_guard.py",
     "manifest_parity_guard.py",
     "manifest_parity_helpers.py",
-    "mark_branch_state.py",
     "master_secret_shield.py",
     "mcp_access_policy_guard.py",
     "mcp_boundary_guard.py",
@@ -208,7 +207,6 @@
     "measure_autofix_acceptance.py",
     "measure_detectors.py",
     "memory_consolidation_guard.py",
-    "merge_gate.py",
     "migrate_numbered_keys.py",
     "migration_contract.py",
     "mine_pr_review_dataset.py",
@@ -267,7 +265,6 @@
     "push_history_guard.py",
     "py_dep_cve_guard.py",
     "pytest_progress_beacon.py",
-    "queue_landing_hold.py",
     "radar_index_freshness_guard.py",
     "radar_pointer_pin_guard.py",
     "rank2_prerun.py",

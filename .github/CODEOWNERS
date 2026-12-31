@@ -10,7 +10,6 @@
 # Governance & Gate Authority (Hard Admin-Only)
 .github/CODEOWNERS                                          @paykaribazaronline
 .github/constitution/**                                     @paykaribazaronline
-ops/ci/merge_gate.py                                        @paykaribazaronline
 ops/ci/owner_approval.py                                    @paykaribazaronline
 ops/ci/tiny_brain_pr_guard.py                               @paykaribazaronline
 

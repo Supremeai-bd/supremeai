@@ -364,7 +364,6 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
-      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -404,14 +403,14 @@
     ]
   },
   "graph": {
-    "modules": 2238,
-    "edges": 5953,
+    "modules": 2235,
+    "edges": 5946,
     "edge_kinds": {
-      "dispatch": 401,
+      "dispatch": 400,
       "dynamic": 61,
-      "import": 4567,
+      "import": 4563,
       "shell": 18,
-      "string": 902,
+      "string": 900,
       "type_checking": 4
     }
   },
@@ -477,13 +476,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2230,
+    "reachable": 2227,
     "unreachable": 8,
     "reachable_pct": 99.6
   },
   "cycles": {
     "count": 14,
-    "modules": 109,
+    "modules": 108,
     "components": [
       {
         "size": 18,
@@ -592,11 +591,10 @@
         ]
       },
       {
-        "size": 7,
+        "size": 6,
         "members": [
           "ops.ci.ai_auto_approver",
           "ops.ci.ai_pr_evaluator",
-          "ops.ci.merge_gate",
           "ops.ci.owner_approval",
           "ops.ci.owner_approval_reconcile",
           "ops.ci.pr_queue_consolidation",
@@ -791,11 +789,11 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2230,
+    "reachable_total": 2227,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1906,
+      "import": 1903,
       "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
@@ -806,16 +804,16 @@
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2113,
-      "@.github/constitution/rules.yml": 2060,
-      "@.github/workflows/ci-pr.yml": 2055,
-      "@.github/workflows/_nightly-audits.yml": 2051,
-      "@.github/actions/deep-audit/action.yml": 2042,
-      "@.github/workflows/_nightly-registries.yml": 2042,
-      "@.github/workflows/pr-ai-review.yml": 2039,
-      "@.github/workflows/unified-pipeline.yml": 2035,
-      "@.github/workflows/_nightly-tests.yml": 2034,
-      "@.github/actions/sync-pr-queue/action.yml": 2033,
+      "@docs/runbooks/manual_tools.yml": 2112,
+      "@.github/constitution/rules.yml": 2057,
+      "@.github/workflows/ci-pr.yml": 2054,
+      "@.github/workflows/_nightly-audits.yml": 2050,
+      "@.github/actions/deep-audit/action.yml": 2041,
+      "@.github/workflows/_nightly-registries.yml": 2040,
+      "@.github/workflows/pr-ai-review.yml": 2038,
+      "@.github/workflows/_nightly-tests.yml": 2033,
+      "@.github/workflows/unified-pipeline.yml": 2033,
+      "@.github/actions/sync-pr-queue/action.yml": 2031,
       "@Makefile": 2005,
       "@.githooks/pre-push": 2003,
       "@.github/workflows/_nightly-db-security.yml": 2003,
@@ -68102,7 +68100,6 @@
         "ops.ci.lockfile_promise_guard",
         "ops.ci.manifest_parity_guard",
         "ops.ci.manifest_parity_helpers",
-        "ops.ci.mark_branch_state",
         "ops.ci.master_secret_shield",
         "ops.ci.mcp_access_policy_guard",
         "ops.ci.mcp_boundary_guard",
@@ -68113,7 +68110,6 @@
         "ops.ci.measure_autofix_acceptance",
         "ops.ci.measure_detectors",
         "ops.ci.memory_consolidation_guard",
-        "ops.ci.merge_gate",
         "ops.ci.migrate_numbered_keys",
         "ops.ci.migration_contract",
         "ops.ci.mine_pr_review_dataset",
@@ -68172,7 +68168,6 @@
         "ops.ci.push_history_guard",
         "ops.ci.py_dep_cve_guard",
         "ops.ci.pytest_progress_beacon",
-        "ops.ci.queue_landing_hold",
         "ops.ci.radar_index_freshness_guard",
         "ops.ci.radar_pointer_pin_guard",
         "ops.ci.rank2_prerun",
@@ -69261,8 +69256,7 @@
         "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
-        "ops.ci.ai_auto_approver",
-        "ops.ci.merge_gate"
+        "ops.ci.ai_auto_approver"
       ],
       "kind": "import"
     },
@@ -71471,13 +71465,11 @@
       "via": [
         "ops.ci.ai_merge_risk_verdict",
         "ops.ci.base_refresh_reuse",
-        "ops.ci.merge_gate",
         "ops.ci.nightly_red_issue",
         "ops.ci.owner_approval",
         "ops.ci.pr_auto_merge_freshness",
         "ops.ci.pr_ci_runs",
         "ops.ci.pr_queue_consolidation",
-        "ops.ci.queue_landing_hold",
         "ops.ci.rank2_prerun",
         "ops.ci.sync_pr_queue_labels",
         "ops.ci.tiny_brain_pr_guard",
@@ -72241,15 +72233,6 @@
       ],
       "kind": "import"
     },
-    "ops.ci.mark_branch_state": {
-      "entrypoints": [
-        "@.github/constitution/rules.yml"
-      ],
-      "via": [
-        "@.github/constitution/rules.yml"
-      ],
-      "kind": "import"
-    },
     "ops.ci.master_secret_shield": {
       "entrypoints": [
         "@.github/workflows/_ci-ops-sync.yml",
@@ -72414,24 +72397,6 @@
       ],
       "via": [
         "ops.ci.run_all_guards"
-      ],
-      "kind": "import"
-    },
-    "ops.ci.merge_gate": {
-      "entrypoints": [
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@docs/runbooks/manual_tools.yml"
-      ],
-      "via": [
-        "ops.ci.tiny_brain_pr_guard"
       ],
       "kind": "import"
     },
@@ -73071,7 +73036,6 @@
       ],
       "via": [
         "ops.ci.base_refresh_reuse",
-        "ops.ci.queue_landing_hold",
         "ops.ci.rank2_prerun",
         "ops.ci.sync_pr_queue_labels",
         "ops.ci.verification_labs"
@@ -73497,18 +73461,6 @@
       ],
       "via": [
         "ops.ci.run_pytest_budgeted"
-      ],
-      "kind": "import"
-    },
-    "ops.ci.queue_landing_hold": {
-      "entrypoints": [
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/unified-pipeline.yml"
-      ],
-      "via": [
-        "ops.ci.sync_pr_queue_labels"
       ],
       "kind": "import"
     },

@@ -151,7 +151,7 @@ def test_render_requires_exact_sha_or_an_eligible_successful_fallback(
 
 
 @pytest.mark.parametrize(("path", "category"), [
-    (PROTECTED, "gate"), ("config/owner_approvers.json", "gate"), ("ops/ci/merge_gate.py", "gate"),
+    (PROTECTED, "gate"), ("config/owner_approvers.json", "gate"),
     ("ops/ci/gh_transport.py", "gate"), ("ops/__init__.py", "gate"),
     (".github/actions/sync-pr-queue/action.yml", "gate"),
     ("ops/ci/_repo_bootstrap.py", "gate"),
@@ -451,8 +451,8 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     assert not any("gh pr merge" in command for command in commands)
     ci_pr_text = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
     merges = [ln for ln in ci_pr_text.splitlines() if "gh pr merge" in ln]
-    # বাংলা (fix #3166): এক-লেন দুই-আদেশ — প্রথমে সরাসরি evidence-based squash; requirement
-    # পেন্ডিং থাকলে শুধু তখনই --auto fallback (native auto-merge-এর নীরব স্টল প্রমাণিত: PR #3155, ৯+ ঘণ্টা)।
+    # বাংলা (fix #3166): এক-লেন দুই-আদেশ — সরাসরি evidence-based squash; requirement
+    # পেন্ডিং থাকলে শুধু তখনই --auto fallback (native auto-merge-এর নীরব স্টল: PR #3155)।
     assert len(merges) == 2
     direct, fallback = merges
     assert "--squash" in direct and "--delete-branch" in direct and "--auto" not in direct

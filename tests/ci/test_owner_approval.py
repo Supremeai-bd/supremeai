@@ -106,6 +106,8 @@ def test_fold_conflict_keeps_the_pr_open_for_its_own_approval():
 
 
 VERIFIED = {"id": 70, "name": "PR Verification", "status": "completed", "conclusion": "success"}
+# বাংলা (fix(ci) #3169 Phase-1): VERIFIED নামটি এখন শুধু FakeApi-র jobs-ফিক্সচার হিসেবে প্রয়োজন —
+# queue_landing_hold-এর landing_rerun_plan প্যারামিট্রাইজ-টেস্ট কাটা গেছে (মডিউলই অরফান্ড হওয়ায়)।
 
 
 def test_owner_approval_releases_hold_and_never_reruns_itself_only_wakes_rank1():
@@ -113,39 +115,13 @@ def test_owner_approval_releases_hold_and_never_reruns_itself_only_wakes_rank1()
     approve নিজে কোনো job/run rerun করে না; শুধু Rank-1 waker (আসল Rank-1 হলেই landing/update)।"""
     woke: list[str] = []
     api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])],
-                  runs={"jobs": [VERIFIED, {"id": 77, "name": oa.LANDING_JOB, "status": "completed",
+                  runs={"jobs": [VERIFIED, {"id": 77, "name": "PR Landing Decision", "status": "completed",
                                             "conclusion": "success"}]})
     result = oa.approved(REPO, 5, "ziaulhaquezia01", api=api, waker=lambda r: woke.append(r) or True)
     assert result == {"released": True, "action": "wake_rank1"} and woke == [REPO]
     assert (f"repos/{REPO}/issues/5/labels/hold%3Aowner-review", None) in api.writes("DELETE")
     assert not [path for path, _ in api.writes("POST") if path.endswith("/rerun")]
     assert not api.writes("PUT")
-
-
-@pytest.mark.parametrize("jobs,plan", [
-    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("job", 9)),
-    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "failure"}], ("job", 9)),
-    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("run", None)),
-    ([dict(VERIFIED, conclusion="skipped"),
-      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("run", None)),
-    ([dict(VERIFIED, conclusion="failure"),
-      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("none", None)),
-    ([dict(VERIFIED, conclusion="cancelled"),
-      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("none", None)),
-    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "in_progress", "conclusion": None}], ("none", None)),
-    ([dict(VERIFIED, status="in_progress"),
-      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("none", None)),
-    # verify আছে কিন্তু landing নেই — অসম্পূর্ণ/অচেনা অবস্থা; অন্ধ rerun নয়
-    ([VERIFIED], ("none", None)),
-    # landing আছে কিন্তু verify নেই (ভাঙা/আংশিক run) — verification হয়নি, তাই full run দরকার
-    ([{"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("run", None)),
-    # admin-held light run: verify/landing দুটোই তৈরি হয়নি — approval-এর পর full CI দরকার
-    ([], ("run", None)),
-])
-def test_landing_rerun_plan_reruns_full_ci_only_when_it_never_ran(jobs, plan):
-    from ops.ci.queue_landing_hold import landing_rerun_plan
-
-    assert landing_rerun_plan(jobs) == plan
 
 
 def test_owner_approval_on_a_stale_base_never_updates_directly_only_wakes_rank1():
@@ -357,7 +333,7 @@ def test_precheck_releases_stale_hold_and_respects_existing_approval(monkeypatch
 def test_approval_of_an_early_held_pr_still_never_reruns_directly():
     api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])],
                   runs={"jobs": [dict(VERIFIED, conclusion="skipped"),
-                                 {"id": 77, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}]})
+                                 {"id": 77, "name": "PR Landing Decision", "status": "completed", "conclusion": "skipped"}]})
     assert oa.approved(REPO, 5, "itnjel", api=api, waker=lambda r: False)["action"] == "await_queue"
     assert not [path for path, _ in api.writes("POST") if path.endswith("/rerun")]
 
@@ -575,11 +551,13 @@ def test_same_pr_smart_scoped_approval_survives_main_merge_and_non_sensitive_edi
     sensitive_patch = "@@ -1 +1 @@\n-old\n+new\n"
     pr = {"number": 42, "user": {"login": "agent"}, "head": {"sha": head_sha}, "base": {"sha": base_sha}}
     head_files = [
-        {"filename": ".github/workflows/pr-queue-controller.yml", "status": "modified", "sha": "2" * 40, "patch": sensitive_patch},
+        # বাংলা (#3169 Phase-1): মৃত pr-queue-controller.yml GATE_PATHS থেকে কাটা — টেস্ট-সংবেদনশীল ফাইল
+        # এখন বহাল GATE_PATHS-সদস্য config/owner_approvers.json।
+        {"filename": "config/owner_approvers.json", "status": "modified", "sha": "2" * 40, "patch": sensitive_patch},
         {"filename": "tests/ci/test_dummy.py", "status": "modified", "sha": "3" * 40, "patch": "@@ -1 +1 @@\n+pass\n"},
     ]
     old_files = [
-        {"filename": ".github/workflows/pr-queue-controller.yml", "status": "modified", "sha": "1" * 40, "patch": sensitive_patch},
+        {"filename": "config/owner_approvers.json", "status": "modified", "sha": "1" * 40, "patch": sensitive_patch},
     ]
 
     def fake_api(path, *args, **kwargs):

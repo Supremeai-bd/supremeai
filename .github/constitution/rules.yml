@@ -604,12 +604,12 @@ deploy_selfheal_policy:
 
 # ── Persistent Branch Workflow (#4200) — admin-approved reconciliation (#4205, 2026-10-08) ──
 # বাংলা: branch state labels হলো সমন্বয়-সংকেত (coordination hints), source of truth নয়।
-# কর্তৃত্ব: git branch existence + commit history + issue linkage (mark_branch_state.py)।
+# কর্তৃত্ব: git branch existence + commit history + issue linkage — কোনো manager script নেই
+# (fix(ci) #3169 Phase-1: অরফান্ড mark_branch_state.py হার্ড-কাট)।
 branch_state_labels:
   enabled: true
   source_of_truth: "git branch existence + commit history + issue linkage"
   labels_are: "coordination hints, NOT source of truth"
-  manager_script: "ops/ci/mark_branch_state.py"
   states:
     active: "branch:active"
     paused: "branch:paused"

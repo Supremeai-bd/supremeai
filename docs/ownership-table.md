@@ -50,7 +50,6 @@ writer/importer must be classified here. Scan date: 2026-12-10 (`origin/main@210
   - `ops/ci/owner_approval.py`
   - `ops/ci/issue_queue_manager.py`
   - `ops/ci/apply_cross_repo_patch.py`
-  - `ops/ci/mark_branch_state.py`
   - `ops/ci/mirror_parent_linker.py`
   - `ops/ci/tracker_freshness.py`
   - `ops/ci/create_group_issue.py`
