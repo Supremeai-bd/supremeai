@@ -112,3 +112,5 @@ def test_mcp_call_does_not_retry_non_retryable_http(monkeypatch):
         mod._mcp_call("tok", "create_runtime", {"requestId": "x"})
     assert calls["n"] == 1
     assert sleeps == []
+
+# synchronize-trigger: real-lane run proof (hollow-run bypass)
