@@ -53,7 +53,10 @@ def _consume(bucket: str, limit: int, window_s: float, now: float) -> Tuple[bool
             while len(_hits) >= _BUCKET_CAP:
                 _hits.pop(next(iter(_hits)))
         dq = _hits[bucket] = deque()
-    while dq and dq[0] < now - window_s:
+    # বাংলা মন্তব্য (#3223 / upstream UB-115খ): উইন্ডোর ঠিক সীমানায় (now - dq[0] ==
+    # window_s) এন্ট্রি মেয়াদোত্তীর্ণ — স্ট্রিক্ট `<` থাকলে সেটি থেকে যেত আর ঠিক সেই
+    # মুহূর্তেই retry_after=1.0s নিয়ে ব্লক হত (বাউন্ডারি ওভার-ব্লকিং)।
+    while dq and dq[0] <= now - window_s:
         dq.popleft()
     if len(dq) >= limit:
         return False, max(1.0, window_s - (now - dq[0]))
@@ -74,9 +77,14 @@ def check_login_attempt(client_ip: str, email: str) -> Tuple[bool, float]:
     email_key = _email_bucket(email)
     with _lock:
         ip_allowed, ip_retry = _consume(ip_key, max_per_ip, window_s, now)
+        if not ip_allowed:
+            # বাংলা মন্তব্য (#3223 / upstream UB-115ক): IP-ব্লকড অ্যাটাকারের রিকোয়েস্ট আর
+            # ভিকটিমের email-bucket খরচ করবে না — আগে নিঃশর্ত দুই-বাকেট কনজিউম করে
+            # অ্যাকাউন্ট-DoS করত (IP শেষ হলে email-ও নিঃশেষ)।
+            return False, ip_retry
         email_allowed, email_retry = _consume(email_key, max_per_email, window_s, now)
-    if not ip_allowed or not email_allowed:
-        return False, max(ip_retry, email_retry)
+    if not email_allowed:
+        return False, email_retry
     return True, 0.0
 
 
