@@ -1,0 +1,78 @@
+name: "Core PR CI Callback (Phase 3/4)"
+
+# বাংলা মন্তব্য: Private-Core / Free-Compute Phase 3/4 — supremeai-public-এর
+# core-ci-runner.yml শেষ হলে `core-pr-ci-complete` ডিসপ্যাচ পাঠায়।
+# CORE_CI_OFFLOAD_MODE=offload চালু থাকলে এই হালকা (~15s) workflow-ই
+# live head == tested SHA যাচাই করে auto-merge ও promote-next-rank-1 চালায়
+# (ci-pr.yml কখনো idle wait করে না)। Shadow অবস্থায় (var unset) এটি নিষ্ক্রিয়।
+
+on:
+  repository_dispatch:
+    types: [core-pr-ci-complete]
+
+permissions: {}
+
+concurrency:
+  group: core-pr-ci-callback-${{ github.event.client_payload.pr_number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  handle-callback:
+    name: "Handle core-pr-ci completion (auto-merge + promote)"
+    if: >-
+      vars.CORE_CI_OFFLOAD_MODE == 'offload' &&
+      github.event.client_payload.pr_number != '' &&
+      github.event.client_payload.sha != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Verify live head SHA and merge if all-gates succeeded
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
+          PR_NUMBER: ${{ github.event.client_payload.pr_number }}
+          TESTED_SHA: ${{ github.event.client_payload.sha }}
+          CI_STATE: ${{ github.event.client_payload.state }}
+        run: |
+          set -euo pipefail
+          LIVE_HEAD=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq '.headRefOid')
+          if [ "$LIVE_HEAD" != "$TESTED_SHA" ]; then
+            echo "::notice::PR #$PR_NUMBER head moved ($TESTED_SHA -> $LIVE_HEAD); skipping stale callback."
+            exit 0
+          fi
+          if [ "$CI_STATE" = "success" ]; then
+            gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash || \
+              gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash || true
+          fi
+          python3 ops/ci/promote_next_pr.py --repo "$GITHUB_REPOSITORY" --exclude "$PR_NUMBER" || true
+
+  warning-summary:
+    name: "Summarize Workflow Warnings"
+    if: always()
+    continue-on-error: true
+    needs: [handle-callback]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 ops/ci/workflow_annotation_summary.py
