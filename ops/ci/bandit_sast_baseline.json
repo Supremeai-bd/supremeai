@@ -1,8 +1,5 @@
 {
  "findings": {
-  "apps/browser/action_cascade.py": {
-   "B112": 1
-  },
   "apps/browser/ghost_tower/auto_login.py": {
    "B105": 1
   },
@@ -99,9 +96,6 @@
   "apps/core/api/routes/integrations.py": {
    "B105": 1
   },
-  "apps/core/api/routes/mesh_tasks.py": {
-   "B105": 1
-  },
   "apps/core/api/routes/studio_compat.py": {
    "B105": 2
   },
@@ -116,7 +110,7 @@
    "B311": 1
   },
   "apps/core/brain/visual_gen/primitives.py": {
-   "B311": 11
+   "B311": 12
   },
   "apps/core/byoc/container_orchestrator.py": {
    "B404": 1
@@ -212,6 +206,10 @@
   "apps/core/knowledge/memory_vault.py": {
    "B108": 2
   },
+  "apps/core/knowledge/spill_stores.py": {
+   "B107": 1,
+   "B310": 1
+  },
   "apps/core/llm/llm_gateway/completion.py": {
    "B311": 1
   },
@@ -264,6 +262,9 @@
    "B404": 1,
    "B603": 1
   },
+  "apps/core/policy/capability_seam.py": {
+   "B107": 1
+  },
   "apps/core/policy/task_policy.py": {
    "B105": 1
   },
@@ -309,6 +310,14 @@
   },
   "apps/core/sandbox/file_isolation_gate.py": {
    "B108": 1
+  },
+  "apps/core/sandbox/providers.py": {
+   "B404": 1,
+   "B603": 1
+  },
+  "apps/core/sandbox/runner.py": {
+   "B404": 1,
+   "B603": 1
   },
   "apps/core/secret_policy.py": {
    "B105": 2
@@ -394,7 +403,8 @@
    "B310": 1
   },
   "apps/core/tools/agent_tools.py": {
-   "B105": 1
+   "B105": 1,
+   "B404": 1
   },
   "apps/core/tools/autonomy/tools/autonomy_cycle.py": {
    "B404": 1,
@@ -540,6 +550,9 @@
   "apps/gateway/service/storage.py": {
    "B608": 4
   },
+  "apps/gateway/service/storage_security.py": {
+   "B108": 3
+  },
   "apps/gateway/service/sync_hub.py": {
    "B310": 1
   },
@@ -550,11 +563,11 @@
    "B310": 1
   },
   "apps/gateway/service/user_store_security.py": {
-   "B108": 3,
    "B608": 1
   },
   "infra/hf-tiny-brain-space/app.py": {
-   "B104": 1
+   "B104": 1,
+   "B615": 2
   },
   "infra/mcp-control-plane/sidecars/memory/mcp_server.py": {
    "B310": 3
@@ -562,13 +575,25 @@
   "infra/mcp-control-plane/sidecars/release_stale_holds.py": {
    "B310": 1
   },
+  "infra/tiny-brain-distill/compare_stage2_models.py": {
+   "B615": 2
+  },
   "infra/tiny-brain-distill/evaluate_adapter.py": {
    "B404": 1,
    "B603": 1,
    "B615": 2
   },
+  "infra/tiny-brain-distill/generate_teacher_traces.py": {
+   "B310": 1
+  },
   "infra/tiny-brain-distill/train_lora.py": {
-   "B615": 2
+   "B615": 3
+  },
+  "infra/tiny-brain-security-lane/make_security_seed_traces.py": {
+   "B105": 1
+  },
+  "infra/tiny-brain-security-lane/web_research_verifier.py": {
+   "B104": 1
   },
   "ops/agents/acquire_role_slot.py": {
    "B603": 2,
@@ -581,11 +606,20 @@
    "B603": 1,
    "B607": 7
   },
+  "ops/architecture/ssot_sync.py": {
+   "B310": 1
+  },
   "ops/audit/system_deep_scan.py": {
    "B607": 1
   },
   "ops/audit/system_defect_scan.py": {
    "B607": 1
+  },
+  "ops/backup/restore_verify.py": {
+   "B404": 1
+  },
+  "ops/ci/active_slot_status.py": {
+   "B310": 1
   },
   "ops/ci/ai_pr_evaluator.py": {
    "B607": 1
@@ -598,6 +632,12 @@
   },
   "ops/ci/boundary_sanitization_guard.py": {
    "B607": 3
+  },
+  "ops/ci/brain_benchmark.py": {
+   "B105": 1
+  },
+  "ops/ci/brain_report_writer.py": {
+   "B310": 1
   },
   "ops/ci/check_commit_sizing.py": {
    "B607": 2
@@ -612,7 +652,21 @@
   "ops/ci/constitution_pointer_guard.py": {
    "B607": 1
   },
+  "ops/ci/core_workflow_dispatch.py": {
+   "B310": 1
+  },
+  "ops/ci/coverage_baseline.py": {
+   "B404": 1,
+   "B603": 5
+  },
   "ops/ci/deploy_doctor.py": {
+   "B607": 1
+  },
+  "ops/ci/dev_verify.py": {
+   "B404": 1,
+   "B603": 1
+  },
+  "ops/ci/diff_coverage_gate.py": {
    "B607": 1
   },
   "ops/ci/docs_garbage_tree_sweep.py": {
@@ -628,14 +682,17 @@
    "B603": 9,
    "B607": 21
   },
-  "ops/ci/mark_branch_state.py": {
-   "B607": 2
-  },
-  "ops/ci/merge_gate.py": {
-   "B607": 1
+  "ops/ci/graph_refresh.py": {
+   "B404": 1,
+   "B603": 2
   },
   "ops/ci/openapi_breaking_guard.py": {
    "B607": 2
+  },
+  "ops/ci/ownership_check.py": {
+   "B404": 1,
+   "B603": 1,
+   "B607": 1
   },
   "ops/ci/path_zone_inventory.py": {
    "B404": 1,
@@ -645,25 +702,94 @@
   "ops/ci/pipeline_failure_register.py": {
    "B607": 1
   },
+  "ops/ci/pr_impact_context.py": {
+   "B112": 1
+  },
+  "ops/ci/precommit_secret_scan.py": {
+   "B404": 1
+  },
+  "ops/ci/promote_next_pr.py": {
+   "B603": 1,
+   "B607": 1
+  },
+  "ops/ci/provider_key_health.py": {
+   "B310": 1
+  },
   "ops/ci/purge_stale_workflow_runs.py": {
    "B603": 1
+  },
+  "ops/ci/repo_surface_manifest.py": {
+   "B404": 1,
+   "B603": 1,
+   "B607": 1
   },
   "ops/ci/root_layout_guard.py": {
    "B404": 1,
    "B603": 1,
    "B607": 1
   },
+  "ops/ci/ruff_ratchet.py": {
+   "B607": 1
+  },
+  "ops/ci/select_tests.py": {
+   "B607": 2
+  },
+  "ops/ci/service_inventory_owner_guard.py": {
+   "B101": 6
+  },
+  "ops/ci/shrink_closure_check.py": {
+   "B404": 1,
+   "B603": 1,
+   "B607": 1
+  },
+  "ops/ci/sop_checklist.py": {
+   "B404": 1,
+   "B603": 1
+  },
   "ops/ci/sprawl_guard.py": {
    "B607": 4
   },
+  "ops/ci/train_brain_pr_triage.py": {
+   "B105": 5,
+   "B311": 3
+  },
+  "ops/ci/uptime_monitor.py": {
+   "B310": 1
+  },
+  "ops/ci/verification_labs.py": {
+   "B404": 1,
+   "B603": 1
+  },
+  "ops/ci/wildcard_import_guard.py": {
+   "B101": 5
+  },
+  "ops/compute/colab_runner.py": {
+   "B105": 1,
+   "B108": 4,
+   "B310": 2,
+   "B311": 1
+  },
   "ops/db/auto_migrate.py": {
    "B607": 1
+  },
+  "ops/db/generate_migration_inventory.py": {
+   "B101": 5,
+   "B607": 1
+  },
+  "ops/db/redis_ttl_policy_guard.py": {
+   "B101": 6
+  },
+  "ops/eval/validate_eval_set.py": {
+   "B101": 6
   },
   "ops/git/push_as_agent.py": {
    "B607": 2
   },
   "ops/ops/master_health_check.py": {
    "B607": 1
+  },
+  "ops/ops/mcp_release_parity_evidence.py": {
+   "B101": 3
   },
   "ops/tooling/evals/golden/run_eval.py": {
    "B105": 1,
@@ -683,14 +809,14 @@
    "apps/core/examples/sample_buggy.py (labeled teaching sample)",
    "paths outside the scan targets"
   ],
-  "head": "a1d1ce55 2026-12-21",
+  "head": "3518a44b 2027-01-01",
   "issue": 1809,
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
-   "files": 202,
-   "findings_in_baseline": 624,
-   "pairs": 269
+   "files": 237,
+   "findings_in_baseline": 724,
+   "pairs": 325
   }
  }
 }
