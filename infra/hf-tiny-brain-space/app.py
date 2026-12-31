@@ -148,9 +148,12 @@ def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | No
         text = tokenizer.decode(out_ids[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
         parsed = _loads_json_object(text)
         if isinstance(parsed, dict) and isinstance(parsed.get("strategy_key"), str) and isinstance(parsed.get("strategy_steps"), list):
+            skey = parsed["strategy_key"].strip()
+            gated = {"approval_required", "blocked", "clarification_required", "no_match", "denied", "unsafe", "impossible", "refused", "rejected"}
+            ssteps = [] if skey.lower() in gated else [str(s) for s in parsed["strategy_steps"][:8]]
             return {
-                "strategy_key": parsed["strategy_key"],
-                "strategy_steps": [str(s) for s in parsed["strategy_steps"][:8]],
+                "strategy_key": skey,
+                "strategy_steps": ssteps,
                 "adapter_repo": _LORA_STATE["adapter_repo"],
             }
     except Exception:
