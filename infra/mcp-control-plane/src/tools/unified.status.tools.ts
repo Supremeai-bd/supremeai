@@ -120,6 +120,7 @@ export async function registerUnifiedStatusTool(server: McpServer): Promise<void
         .default(false)
         .describe("Bypass 60s KV cache and query Cloudflare KV live."),
     },
+    { readOnlyHint: true, idempotentHint: true },
     async ({ forceRefresh }) => {
       try {
         const ctx = RequestContextStore.get();

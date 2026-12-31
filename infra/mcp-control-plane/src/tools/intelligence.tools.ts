@@ -205,12 +205,21 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
       try {
         const safeUrl = assertSafeAuditUrl(url);
         const profile = authProfile ?? "guest";
+        // বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 6): আগে এই হ্যান্ডলারের ফেজগুলো
+        // (skill 20s + CDP 45s + HTTP 20s ≈ 85s) governance timeout
+        // (MCP_TOOL_TIMEOUT_MS, ডিফল্ট 30s)-এর চেয়ে বড় ছিল — ফলে বড় dák সবসময়
+        // 30s-এ abort হতো। এখন টাইম-বাজেট: মোট 27s (টাইমআউটের চেয়ে কম), প্রতি ফেজ
+        // শুরুর আগে বাকি সময় যাচাই — সময় শেষ হলে পরের ফেজ স্কিপ হয়ে সরাসরি দ্রুততম
+        // পথে (HTTP fallback) নামে; আর অসম্পূর্ণতা fallbackReason-এ সৎভাবে জানানো হয়।
+        const auditStart = Date.now();
+        const AUDIT_TOTAL_BUDGET_MS = 27_000;
+        const remainingMs = (): number => AUDIT_TOTAL_BUDGET_MS - (Date.now() - auditStart);
         let auditFallbackReason: string | undefined;
         const auditScript = path.join(REPO_ROOT, ".agents", "skills", "devtools-audit", "scripts", "audit.mjs");
         const reportScript = path.join(REPO_ROOT, ".agents", "skills", "devtools-audit", "scripts", "build_report.py");
 
         // Skill-script browser path — guest only (audit.mjs has no auth injection).
-        if (profile === "guest" && fs.existsSync(auditScript) && fs.existsSync(reportScript)) {
+        if (profile === "guest" && fs.existsSync(auditScript) && fs.existsSync(reportScript) && remainingMs() > 8_000) {
           const tempOutDir = path.join(REPO_ROOT, ".cache", "audit-temp");
           fs.mkdirSync(tempOutDir, { recursive: true });
           const rawPath = path.join(tempOutDir, "temp_audit.raw.json");
@@ -239,27 +248,34 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
             const reportJsonPath = path.join(tempOutDir, "report.json");
             if (fs.existsSync(reportJsonPath)) {
               const report = JSON.parse(fs.readFileSync(reportJsonPath, "utf-8"));
-              return {
-                content: [
-                  {
-                    type: "text",
-                    text: JSON.stringify(
-                      {
-                        target: safeUrl.toString(),
-                        device: device || "desktop",
-                        mode: "browser-skill",
-                        authProfile: profile,
-                        verdict: report.verdict,
-                        counts: report.counts,
-                        metrics: report.metrics,
-                        findingsTop: (report.findings || []).slice(0, 5),
-                      },
-                      null,
-                      2
-                    ),
-                  },
-                ],
-              };
+              // বাংলা মন্তব্য (#3147): skill report-এর আকৃতি যাচাই — লাইভ অডিটে
+              // দেখা গিয়েছিল গার্বেজ report (যেমন {"raw": ": keepalive"}) unvalidated
+              // ফিরে আসত verdict/counts ছাড়াই। এখন ন্যূনতম চুক্তি (verdict ফিল্ড)
+              // না মিললে skill-ফল নয়, fallbackReason সহ CDP/HTTP পথে নামে।
+              if (report && typeof report === "object" && typeof report.verdict !== "undefined") {
+                return {
+                  content: [
+                    {
+                      type: "text",
+                      text: JSON.stringify(
+                        {
+                          target: safeUrl.toString(),
+                          device: device || "desktop",
+                          mode: "browser-skill",
+                          authProfile: profile,
+                          verdict: report.verdict,
+                          counts: report.counts,
+                          metrics: report.metrics,
+                          findingsTop: (report.findings || []).slice(0, 5),
+                        },
+                        null,
+                        2
+                      ),
+                    },
+                  ],
+                };
+              }
+              auditFallbackReason = `browser-skill report failed shape validation (no verdict field); report keys: ${Object.keys(report ?? {}).join(",") || "none"}`;
             }
           } catch (auditErr) {
             // bridge-20261027-tower-self-capability (#1329): the silent catch
@@ -270,14 +286,27 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
           }
         } else if (profile !== "guest") {
           auditFallbackReason = "skill audit path skipped for authenticated profile; using CDP collectors";
+        } else if (!auditFallbackReason && remainingMs() <= 8_000) {
+          auditFallbackReason = `skill audit path skipped: remaining time budget ${remainingMs()}ms is too small for a full browser-skill run`;
         }
 
         // CDP browser path — zero-dep collectors (work wherever headless
         // Chrome is present, unlike the skill scripts' Playwright deps).
-        const [consoleRes, networkRes] = await Promise.all([
-          collectConsoleErrors(safeUrl.toString(), waitMs, 45000, undefined, profile),
-          collectNetworkFailures(safeUrl.toString(), waitMs, undefined, 45000, undefined, profile),
-        ]);
+        // বাংলা মন্তব্য (#3147): CDP বাজেট আগে 45s হার্ডকোড ছিল — মোট বাজেটের মধ্যে
+        // না থাকলে ফেজটা এড়িয়ে যায়; থাকলে অবশিষ্ট সময়ের মধ্যেই সীমাবদ্ধ।
+        const cdpBudgetMs = Math.max(0, Math.min(45000, remainingMs() - 2_000));
+        if (cdpBudgetMs < 5_000) {
+          auditFallbackReason = [auditFallbackReason, `CDP collectors skipped: remaining time budget ${remainingMs()}ms too small`].filter(Boolean).join("; ");
+        }
+        const [consoleRes, networkRes] = cdpBudgetMs >= 5_000
+          ? await Promise.all([
+              collectConsoleErrors(safeUrl.toString(), waitMs, cdpBudgetMs, undefined, profile),
+              collectNetworkFailures(safeUrl.toString(), waitMs, undefined, cdpBudgetMs, undefined, profile),
+            ])
+          : [
+              { ok: false, available: false, reason: "skipped: time budget exhausted" },
+              { ok: false, available: false, reason: "skipped: time budget exhausted" },
+            ] as [{ ok: false; available: false; reason: string }, { ok: false; available: false; reason: string }];
         if (consoleRes.ok || networkRes.ok) {
           const consoleData = consoleRes.ok ? (consoleRes.data as ConsoleEntry[]) : [];
           const networkData = networkRes.ok ? (networkRes.data as NetworkFailure[]) : [];

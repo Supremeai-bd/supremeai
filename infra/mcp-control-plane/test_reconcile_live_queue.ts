@@ -22,9 +22,12 @@ function main(): void {
     entry(301, "supremeai-public"), entry(302, "supremeai-public"),
     entry(1077, "supremeai"), entry(1217, "supremeai", "still open"),
   ];
+  // বাংলা মন্তব্য (#3147): KNOWN_REPOS-এর সব repo live-map-এ থাকতে হবে (supremeai-blood-সহ)
+  // — নইলে reconcileLiveQueue-এর fail-open guard পুরো reconcile no-op করে দেয়।
   const live = {
     supremeai: new Set([1209, 1211, 1214, 1217]),
     "supremeai-public": new Set([374]),
+    "supremeai-blood": new Set([]),
   };
   const { entries: healed, report } = reconcileLiveQueue(staleQueue, live);
   assert.equal(report.dropped.length, 5, "৫টি merged/closed এন্ট্রি বাদ যাবে");
@@ -36,7 +39,7 @@ function main(): void {
   assert.equal(healed[0].pr, 1217, "বিদ্যমান-ক্রম-রক্ষা: রক্ষিত এন্ট্রি আগে, নতুনগুলো পরে");
 
   // ── ২. fail-safe: কোনো repo-র live সেট null হলে কিছুই বদলাবে না ─────────────
-  const unchangedIfIncomplete = reconcileLiveQueue(staleQueue, { supremeai: null, "supremeai-public": new Set([374]) });
+  const unchangedIfIncomplete = reconcileLiveQueue(staleQueue, { supremeai: null, "supremeai-public": new Set([374]), "supremeai-blood": new Set() });
   assert.deepEqual(unchangedIfIncomplete.entries, staleQueue, "অসম্পূর্ণ snapshot-এ entries অপরিবর্তিত ফেরা আবশ্যক");
   assert.equal(unchangedIfIncomplete.report.dropped.length, 0);
 
@@ -49,11 +52,11 @@ function main(): void {
   assert.equal(noopReport.dropped.length, 0);
 
   // ── ৪. খালি কিউ + কোনো লাইভ PR নেই → খালি-ই থাকবে (empty-queue গার্ড ভাঙবে না) ──
-  const empty = reconcileLiveQueue([], { supremeai: new Set(), "supremeai-public": new Set() });
+  const empty = reconcileLiveQueue([], { supremeai: new Set(), "supremeai-public": new Set(), "supremeai-blood": new Set() });
   assert.deepEqual(empty.entries, []);
 
   // ── ৫. একাধিক কিউ-বহির্ভূত লাইভ PR → সংখ্যা-ক্রমে (lowest-first) যোগ হয় ────
-  const multiAdd = reconcileLiveQueue([], { supremeai: new Set([50, 20, 30]), "supremeai-public": new Set() });
+  const multiAdd = reconcileLiveQueue([], { supremeai: new Set([50, 20, 30]), "supremeai-public": new Set(), "supremeai-blood": new Set() });
   assert.deepEqual(multiAdd.entries.map((e) => e.pr), [20, 30, 50], "sorted lowest-first, insertion-order নয়");
 
   console.log("✅ All reconcileLiveQueue tests PASSED!");

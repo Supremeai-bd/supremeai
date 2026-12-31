@@ -516,7 +516,16 @@ def test_tiny_brain_experience_decision_id_is_required_in_tower_and_brain() -> N
     assert m is not None, 'decision_id field missing from tiny_brain.experience tool schema'
     decl = m.group(1)
     assert 'z.string().uuid()' in decl, f'unexpected decision_id validator: {decl}'
-    assert '.optional()' not in decl, 'tiny_brain.experience decision_id must not be .optional() while Brain requires it (HTTP 422)'
+    # বাংলা মন্তব্য (#3147 follow-up): চুক্তির দুই বৈধ অবস্থা —
+    #  (A) schema-required (z.string().uuid() এবং .optional() নেই), অথবা
+    #  (B) schema-optional (disabled-টাওয়ারে সৎ DISABLED envelope reachable রাখতে) —
+    #      তখন অবশ্যই verbatim-forward: থাকলে as-is পাঠানো, না থাকলে কী-ই বসানো হয় না।
+    #      Brain-ই authoritative (HTTP 422 সৎভাবে পৃষ্ঠে); Tower কখনো fabrication করে না।
+    if '.optional()' in decl:
+        assert '...(decision_id ? { decision_id } : {})' in tower_src, (
+            'optional decision_id must forward verbatim (never fabricated) — '
+            'expected spread-forward pattern in tower tool source'
+        )
     bm = re.search('class ExperienceRecordRequest[\\s\\S]{0,1200}?decision_id:\\s*([^\\n]+)', brain_src)
     assert bm is not None, 'decision_id missing from ExperienceRecordRequest in brain/schemas.py'
     assert 'UUID' in bm.group(1), f'unexpected Brain decision_id type: {bm.group(1)}'

@@ -23,7 +23,16 @@ const operationalAccounts = getAccountsForRole("admin");
 const healthAccounts = getHealthCheckAccountsForRole("admin");
 assert.ok(!operationalAccounts.some((account) => account.id === "render-ci-runner"), "retired CI runner must be removed from operational tools");
 assert.ok(!healthAccounts.some((account) => account.id === "render-ci-runner"), "retired CI runner must be absent from system.health");
-assert.equal(healthAccounts.length, operationalAccounts.length);
+// বাংলা মন্তব্য (#3147): 1:1 দৈর্ঘ্যের বদলে প্রকৃত invariant — health ⊆ operational +
+// নির্দিষ্ট ৪টি known health-excluded অ্যাকাউন্ট (uptimerobot/hf/qdrant/db-backup
+// healthCheck:false)। নতুন divergence বা ভুল exclusion দুটোই ধরা পড়বে।
+{
+  const opIds = new Set(operationalAccounts.map((a) => a.id));
+  const healthIds = new Set(healthAccounts.map((a) => a.id));
+  assert.ok([...healthIds].every((id) => opIds.has(id)), "health accounts ⊆ operational accounts");
+  const excluded = [...opIds].filter((id) => !healthIds.has(id)).sort();
+  assert.deepEqual(excluded, ["encrypted-db-backup", "huggingface-primary", "qdrant-primary", "uptimerobot-primary"]);
+}
 
 // ── 4. mapConcurrentSettled concurrency bound test ──
 let activeConcurrent = 0;

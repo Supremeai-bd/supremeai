@@ -1143,15 +1143,29 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
   // ── Neon Postgres ──
   server.tool(
     "neon.list_projects",
-    "List Neon Postgres projects.",
-    {},
+    "List Neon Postgres projects. Neon API v2 requires an organization scope: pass org_id, or set NEON_ORG_ID; when neither is provided the first organization from /users/me/organizations is used automatically.",
+    {
+      org_id: z.string().min(1).optional().describe("Neon organization ID (e.g. org-...). Defaults to NEON_ORG_ID, then the account's first organization."),
+    },
     { readOnlyHint: true, idempotentHint: true },
-    async () => {
+    async ({ org_id }: { org_id?: string }) => {
       try {
         requireAgentOrAbove();
         const key = process.env.NEON_API_KEY;
         if (!key) throw new Error("NEON_API_KEY not configured");
-        const data = await httpJson("https://console.neon.tech/api/v2/projects", {
+        // বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 4): Neon API v2 এখন org_id ছাড়া
+        // /projects-এ HTTP 400 ("org_id is required") দেয় — আগে টুলে প্যারামিটারই ছিল না।
+        // রেজলিউশন চেইন: caller-এর org_id → NEON_ORG_ID env → অ্যাকাউন্টের প্রথম org
+        // (এম্পিরিক্যালি যাচাই 2026-12-31: /users/me/organizations → /projects?org_id=...)।
+        let resolvedOrg = (org_id || process.env.NEON_ORG_ID || "").trim();
+        if (!resolvedOrg) {
+          const orgs = await httpJson("https://console.neon.tech/api/v2/users/me/organizations", {
+            headers: { Authorization: `Bearer ${key}` },
+          }) as { organizations?: Array<{ id?: string }> };
+          resolvedOrg = (orgs?.organizations ?? []).find((o) => o.id)?.id ?? "";
+        }
+        if (!resolvedOrg) throw new Error("No Neon organization found for this NEON_API_KEY — pass org_id explicitly");
+        const data = await httpJson(`https://console.neon.tech/api/v2/projects?org_id=${encodeURIComponent(resolvedOrg)}`, {
           headers: { Authorization: `Bearer ${key}` },
         });
         return ok(data);

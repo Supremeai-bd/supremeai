@@ -86,6 +86,9 @@ async function main(): Promise<void> {
       return new Response(JSON.stringify({ ok: true, id: "exp-1" }), { status: 200 });
     }) as typeof fetch;
 
+    // বাংলা মন্তব্য (#3147): decision_id এখন schema-optional — enabled হোক বা disabled,
+    // অনুপস্থিত হলে Brain-এর কাছেই forward হয় (422 সততার সাথে পৃষ্ঠে আসে, #2926)।
+    const decisionId = "1b3e0f1a-2c4d-4e5f-9a8b-7c6d5e4f3a2b";
     const recorded = await callExperience(client, {
       goal: "deploy the marketing site",
       strategy_key: "chat:turn",
@@ -120,6 +123,7 @@ async function main(): Promise<void> {
       strategy_key: "chat:turn",
       outcome: "partial",
       consent_to_learn: true,
+      decision_id: decisionId,
     });
     assert.notEqual(consented.isError, true);
     const consentBody = JSON.parse(String(capturedInit?.body)) as Record<string, unknown>;
@@ -133,6 +137,7 @@ async function main(): Promise<void> {
     const unreachable = await callExperience(client, {
       goal: "deploy the marketing site",
       strategy_key: "chat:turn",
+      decision_id: decisionId,
       outcome: "success",
     });
     assert.equal(unreachable.isError, true, "fetch throw → isError result");
@@ -145,7 +150,7 @@ async function main(): Promise<void> {
       capturedInit = init;
       return new Response(JSON.stringify({ ok: true, id: "exp-2" }), { status: 200 });
     }) as typeof fetch;
-    const decisionId = "8e667270-4229-4e93-98e0-712fac937a17";
+    // বাংলা মন্তব্য (#3147): section-3-এর decisionId-ই পুনর্ব্যবহার — নতুন declare নয়।
     const forwarded = await callExperience(client, {
       goal: "deploy the marketing site",
       strategy_key: "chat:turn",

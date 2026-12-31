@@ -6,7 +6,7 @@ import { getRepositoryHead, getWorkflowRuns } from "../adapters/github/index.js"
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
 import { taskStepUpDenial } from "../policy/task_step_up.js";
 import { aggregateStatus, confidenceFor, fact, type EvidenceCheck, type EvidenceStatus } from "../diagnostics/evidence.js";
-import { resolveServiceTarget, resolveServiceIdentity, type AuthoritativeServiceTarget } from "../diagnostics/service_manifest.js";
+import { resolveServiceTarget, resolveServiceIdentity, listResolvableServiceNames, type AuthoritativeServiceTarget } from "../diagnostics/service_manifest.js";
 import { redactSensitiveData } from "../diagnostics/redaction.js";
 import {
   probeServiceDependencies,
@@ -209,8 +209,13 @@ export async function diagnoseRelease(
         schemaParity: "unknown",
         userJourneyHealth: "unknown",
       },
-      findings: [{ severity: "high", code: "SERVICE_NOT_MAPPED", message: "No authoritative service mapping exists; no provider was queried." }],
+      findings: [{
+        severity: "high",
+        code: "SERVICE_NOT_MAPPED",
+        message: `No authoritative service mapping exists for '${service}'; no provider was queried. Valid service names: ${listResolvableServiceNames().join(", ")}.`,
+      }],
       checks: [],
+      validServices: listResolvableServiceNames(),
     };
   }
 
@@ -503,7 +508,7 @@ export async function registerDiagnosticTools(server: McpServer): Promise<void> 
   server.registerTool(
     "system.diagnose",
     {
-      description: "Evidence-based deployment & system diagnosis across 6 truth dimensions (providerHealth, serviceHealth, releaseIntegrity, dependencyHealth, schemaParity, userJourneyHealth). Supports intents: is_deploy_correct, root_cause, is_healthy, release_verify, incident_timeline, change_impact.",
+      description: "Evidence-based deployment & system diagnosis across 6 truth dimensions (providerHealth, serviceHealth, releaseIntegrity, dependencyHealth, schemaParity, userJourneyHealth). Supports intents: is_deploy_correct, root_cause, is_healthy, release_verify, incident_timeline, change_impact. Accepts canonical service names (api, core, worker, scraper, browser, mcp, mcp_green, brain, frontend, cloudflare) plus resource IDs from system_health/resources_dashboard (render-primary, render-mcp-green, ...) and legacy aliases (backend-api, gateway, primary, tower, control-tower, tiny-brain).",
       annotations: { readOnlyHint: true, idempotentHint: true },
       inputSchema: {
         intent: z.enum([
@@ -514,7 +519,7 @@ export async function registerDiagnosticTools(server: McpServer): Promise<void> 
           "incident_timeline",
           "change_impact",
         ]).default("is_deploy_correct"),
-        service: z.string().default("backend-api"),
+        service: z.string().default("backend-api").describe("Canonical service name or resource ID (e.g. core, mcp_green, render-primary)"),
       },
     },
     async ({ intent, service }) => {

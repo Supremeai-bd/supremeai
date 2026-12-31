@@ -1,7 +1,7 @@
 // বাংলা মন্তব্য: #1065, #1082, #1031, #1067 নিরাপত্তা ও RBAC রিগ্রেশন টেস্ট সুইট
 import assert from "node:assert/strict";
 import { RequestContextStore, type RequestContext } from "./src/policy/auth.context.js";
-import { assertReadableSupabaseTable, assertSupabaseToolAccess, redactSensitiveRowFields, sanitizePostgrestFilter, validatePostgrestSelect, } from "./src/adapters/supabase/security.js";
+import { assertReadableSupabaseTable, assertSupabaseToolAccess, redactSensitiveRowFields, sanitizePostgrestFilter, validatePostgrestSelect, resolveTenantScopedFilter, TENANT_SCOPED_READ_TABLES, } from "./src/adapters/supabase/security.js";
 import { readTable, getDatabaseSchema } from "./src/adapters/supabase/index.js";
 import { probeSchemaParity } from "./src/diagnostics/dependency_graph.js";
 import { insertRow, updateRows } from "./src/adapters/supabase/actions.js";
@@ -112,14 +112,31 @@ await withMockSupabaseFetch(
    assert.equal(fetchCount, 0);
   });
   await RequestContextStore.run(tenantAgentCtx, async () => {
-   const rows = (await readTable("supabase-primary", "audit_logs", "*", 25, "status=eq.active")) as Array<Record<string, unknown>>;
+   // বাংলা মন্তব্য (#3147): tenant-scoped টেবিলে (mcp_audit_events — information_schema-যাচাই)
+   // ইনজেকশন হয়; গ্লোবাল টেবিলে (audit_logs — tenant_id কলাম নেই) হয় না।
+   const rows = (await readTable("supabase-primary", "mcp_audit_events", "*", 25, "status=eq.active")) as Array<Record<string, unknown>>;
    assert.equal(fetchCount, 1);
    assert.match(lastRequestedUrl, /tenant_id=eq\.t-bd-01/);
    assert.equal(rows[0].secret_note, "[REDACTED]");
-   await assert.rejects(() => readTable("supabase-primary", "audit_logs", "*", 10, "tenant_id=eq.other-tenant"), /cross-tenant/);
+   await assert.rejects(() => readTable("supabase-primary", "mcp_audit_events", "*", 10, "tenant_id=eq.other-tenant"), /cross-tenant/);
+   const globalRows = (await readTable("supabase-primary", "audit_logs", "*", 10, "status=eq.active")) as Array<Record<string, unknown>>;
+   assert.equal(fetchCount, 2);
+   assert.doesNotMatch(lastRequestedUrl, /tenant_id=/);
+   assert.equal(globalRows.length, 1);
   });
  },
 );
+// বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 10): যাচাইকৃত tenant-scoped সেট + রেজলিউশন চুক্তির গার্ড।
+// information_schema-প্রোব (2026-12-31): শুধু এই ৩ টেবিলেই tenant_id কলাম আছে।
+assert.deepEqual([...TENANT_SCOPED_READ_TABLES].sort(), ["ecosystem_tasks", "mcp_audit_events", "task_records"]);
+await RequestContextStore.run(tenantAgentCtx, async () => {
+ assert.equal(resolveTenantScopedFilter("status=eq.active", "mcp_audit_events"), "status=eq.active&tenant_id=eq.t-bd-01");
+ assert.equal(resolveTenantScopedFilter("status=eq.active", "audit_logs"), "status=eq.active");
+ assert.equal(resolveTenantScopedFilter("tenant_id=eq.t-bd-01&status=eq.active", "mcp_audit_events"), "tenant_id=eq.t-bd-01&status=eq.active");
+ assert.throws(() => resolveTenantScopedFilter("tenant_id=eq.other-tenant", "mcp_audit_events"), /cross-tenant/);
+});
+assert.equal(resolveTenantScopedFilter("status=eq.active", "mcp_audit_events"), "status=eq.active");
+
 console.log("✅ test_supabase_security (#1065): all RBAC, denylist, redaction & filter-injection checks passed!");
 assert.equal(classifyToolCapability("supabase_insert").dataClassification, "secret");
 assert.equal(classifyToolCapability("supabase_update").dataClassification, "secret");

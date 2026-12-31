@@ -30,18 +30,37 @@ export interface AuthoritativeServiceTarget {
   watchPaths?: string[];
   excludePaths?: string[];
   source?: "env" | "registry" | "default";
+  /**
+   * বাংলা মন্তব্য (#3147, লাইভ-অডিট): blue-green slot-pair / ডিজাইন-করা শেয়ার্ড origin গ্রুপ।
+   * একই originGroup-এর সার্ভিসগুলোর runtimeUrl/providerNativeId ওভারল্যাপ ইচ্ছাকৃত
+   * (Slot A/Slot B একই লাইভ হোস্টে active; frontend+cloudflare Pages-origin শেয়ার) —
+   * detectCatalogCollisions সেগুলোকে collision হিসেবে গণনা করে না।
+   */
+  originGroup?: string;
 }
 
 /**
  * Account ID mapping for Render services.
  * Mirrors account.registry.ts Render accounts 1..6 and paykari.
  */
+// বাংলা মন্তব্য (#3147, লাইভ-অডিট): blue/green slot key-গুলো আগে ম্যাপ করা ছিল না —
+// loader-এর ACCOUNT_MAP[currentKey] || "render-primary" fallback সব slot-কেই
+// render-primary-তে ফেলে দিত (ভুল API key দিয়ে Render কল → 404)। Mapping সূত্র:
+// service_registry.yaml-এর canonical_api_key_env (api_blue→RENDER_API_KEY_5→render-api,
+// api_green→RENDER_API_KEY_1→render-primary, worker_blue→2, worker_green→3,
+// mcp_blue→PAYKARI, mcp_green→RENDER_API_KEY_4→render-mcp-green)।
 const ACCOUNT_MAP: Record<string, string> = {
   api: "render-api",
+  api_blue: "render-api",
+  api_green: "render-primary",
   core: "render-primary",
   worker: "render-worker",
+  worker_blue: "render-worker",
+  worker_green: "render-scraper",
   scraper: "render-scraper",
   mcp: "render-mcp",
+  mcp_blue: "render-mcp",
+  mcp_green: "render-mcp-green",
   brain: "render-brain",
 };
 
@@ -51,9 +70,15 @@ const ACCOUNT_MAP: Record<string, string> = {
 const ENV_RENDER_KEY_MAP: Record<string, string> = {
   core: "primary",
   api: "api",
+  api_blue: "api",
+  api_green: "primary",
   worker: "worker",
+  worker_blue: "worker",
+  worker_green: "scraper",
   scraper: "scraper",
   mcp: "controlTower",
+  mcp_blue: "controlTower",
+  mcp_green: "controlTowerBackup",
   brain: "brain",
 };
 
@@ -66,6 +91,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   api: {
     name: "api",
     role: "API Slot A — Blue (supremeai-api-blue) · Public API Gateway & Multi-LLM Router",
+    originGroup: "api",
     platform: "render",
     renderAccountId: "render-api",
     renderServiceId: env.render.api.serviceId || "srv-dbappass728c7396p580",
@@ -83,6 +109,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   core: {
     name: "core",
     role: "API Slot B — Green (supremeai-api-green) · Primary Core Intelligence Runtime",
+    originGroup: "api",
     platform: "render",
     renderAccountId: "render-primary",
     renderServiceId: env.render.primary.serviceId || "srv-dau7c9ek1f9s73almn0g",
@@ -100,6 +127,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   worker: {
     name: "worker",
     role: "Worker Slot A — Blue (supremeai-worker-blue) · Background Async Task Worker",
+    originGroup: "worker",
     platform: "render",
     renderAccountId: "render-worker",
     renderServiceId: env.render.worker.serviceId || "srv-dabm7evqj5pc738jkf30",
@@ -116,6 +144,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   scraper: {
     name: "scraper",
     role: "Worker Slot B — Async Worker Green (supremeai-worker-green)",
+    originGroup: "worker",
     platform: "render",
     renderAccountId: "render-scraper",
     renderServiceId: env.render.scraper.serviceId || "srv-dabm7gfqj5pc738jkicg",
@@ -148,6 +177,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   mcp: {
     name: "mcp",
     role: "MCP Control Plane Slot A — Blue (supremeai-mcp-blue)",
+    originGroup: "mcp",
     platform: "render",
     renderAccountId: "render-mcp",
     renderServiceId: env.render.controlTower.serviceId || "srv-dbv1u0ou01pc73cil0tg",
@@ -169,6 +199,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   mcp_green: {
     name: "mcp_green",
     role: "MCP Control Plane Slot B — Green (supremeai-mcp-green)",
+    originGroup: "mcp",
     platform: "render",
     renderAccountId: "render-mcp-green",
     renderServiceId: env.render.controlTowerBackup.serviceId || "srv-dabm7inqj5pc738jkrt0",
@@ -205,6 +236,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   frontend: {
     name: "frontend",
     role: "SupremeAI Studio Public Mission Control UI",
+    originGroup: "studio-pages",
     platform: "cloudflare",
     renderAccountId: "none",
     renderServiceId: "",
@@ -224,6 +256,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   cloudflare: {
     name: "cloudflare",
     role: "Global Zero-Trust & Keepwarm Mesh Edge Proxy",
+    originGroup: "studio-pages",
     platform: "cloudflare",
     renderAccountId: "none",
     renderServiceId: "",
@@ -318,6 +351,12 @@ export function loadAuthoritativeServices(): Record<string, AuthoritativeService
           runtimeUrl = defaultTarget.runtimeUrl;
         }
 
+        // বাংলা মন্তব্য (#3147): YAML-এর blue_green_pair মেটাডেটা originGroup-এ ট্রান্সলেট —
+        // "null" স্ট্রিং বা অনুপস্থিত মানে কোনো গ্রুপ নয়।
+        const blueGreenPairRaw = (currentBlock.blue_green_pair || "").trim();
+        const originGroup = blueGreenPairRaw && blueGreenPairRaw !== "null"
+          ? blueGreenPairRaw
+          : defaultTarget?.originGroup;
         result[currentKey] = {
           name: currentKey,
           role: currentBlock.role || defaultTarget?.role || "",
@@ -333,6 +372,7 @@ export function loadAuthoritativeServices(): Record<string, AuthoritativeService
           watchPaths: currentLists.watch_paths || defaultTarget?.watchPaths || [],
           excludePaths: currentLists.exclude_paths || defaultTarget?.excludePaths || [],
           source,
+          ...(originGroup ? { originGroup } : {}),
         };
       }
       currentBlock = {};
@@ -398,23 +438,58 @@ export function resolveServiceTarget(serviceName: string): AuthoritativeServiceT
   // Direct hit or alias resolution
   if (catalog[normalized]) return catalog[normalized];
 
-  if (normalized === "backend-api" || normalized === "gateway") {
+  // বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 1): টাওয়ারের নিজের observe-tools
+  // (system_health / resources_dashboard / status / render.* ফ্যামিলি) সার্ভিস
+  // আইডি হিসেবে রিসোর্স-আইডি ফেরত দেয় — যেমন "render-primary", "render-mcp-green"।
+  // এজেন্ট ওই আইডিই ডায়াগনস্টিক টুলে পাস করে → SERVICE_NOT_MAPPED → কোনো provider
+  // query হতো না। এখন একই নাম-স্পেসে normalize করি: "render-" প্রিফিক্স স্ট্রিপ +
+  // kebab→snake (mcp-green → mcp_green)। ডিরেক্ট-হিটের আগে-পরে দুই জায়গায় চেক
+  // করা হয় যাতে ইতিমধ্যে ক্যানোনিকাল নাম দিলে আচরণ অপরিবর্তিত থাকে।
+  const stripped = normalized.replace(/^render-/, "");
+  if (catalog[stripped]) return catalog[stripped];
+  const snake = stripped.replace(/-/g, "_");
+  if (catalog[snake]) return catalog[snake];
+
+  // বাংলা মন্তব্য (#3147): অ্যালায়াস-চেকও stripped নামের বিপরীতে — "render-primary" →
+  // strip → "primary" → core-অ্যালায়াস। (stripped === normalized যখন প্রিফিক্স নেই)
+  if (stripped === "backend-api" || stripped === "gateway") {
     return catalog["api"] ?? null;
   }
-  if (normalized === "primary" || normalized === "supremeai-core") {
+  if (stripped === "primary" || stripped === "supremeai-core") {
     return catalog["core"] ?? null;
   }
-  if (normalized === "browser") {
+  if (stripped === "browser") {
     return catalog["scraper"] ?? null;
   }
-  if (normalized === "tower" || normalized === "control-tower") {
+  if (stripped === "tower" || stripped === "control-tower") {
     return catalog["mcp"] ?? null;
   }
-  if (normalized === "tiny-brain") {
+  if (stripped === "tiny-brain") {
     return catalog["brain"] ?? null;
   }
 
   return null;
+}
+
+/**
+ * বাংলা মন্তব্য (#3147): SERVICE_NOT_MAPPED এরর-এ বৈধ নামের তালিকা জুড়ে দেওয়ার
+ * একক সোর্স — এজেন্ট প্রথম কলেই self-correct করতে পারবে (আগে কালো-অন্ধকার
+ * ব্যর্থতা ছিল)। resolveServiceTarget-এর ক্যাটালগ থেকেই গণনা — কোনো
+ * হাতে-লেখা তালিকা নয়, drift অসম্ভব।
+ */
+export function listResolvableServiceNames(): string[] {
+  const catalog = loadAuthoritativeServices();
+  const direct = new Set(Object.keys(catalog));
+  // বাংলা মন্তব্য (#3147): observe-tools যে আইডি ফেরায় (render-*) সেগুলোও তালিকায় —
+  // catalog key-এর kebab রূপ + লেগাসি অ্যালায়াসের render-prefixed রূপ দুটোই।
+  const aliases = ["backend-api", "gateway", "primary", "supremeai-core", "tower", "control-tower", "tiny-brain"];
+  for (const key of Object.keys(catalog)) {
+    const kebab = key.replace(/_/g, "-");
+    if (kebab !== key) direct.add(kebab);
+    direct.add(`render-${kebab}`);
+  }
+  for (const alias of aliases) direct.add(`render-${alias}`);
+  return [...direct, ...aliases].sort();
 }
 
 export interface ServiceIdentity {
@@ -565,6 +640,19 @@ export function detectCatalogCollisions(): Array<{
     }
   }
 
+  // বাংলা মন্তব্য (#3147, লাইভ-অডিট): একই originGroup-এর সার্ভিসগুলোর ওভারল্যাপ ডিজাইন-করা
+  // (blue-green slot-pair একই লাইভ হোস্ট শেয়ার করে; frontend+cloudflare Pages-origin
+  // শেয়ার করে) — প্রকৃত collision শুধু ভিন্ন originGroup জুড়ে হলেই রিপোর্ট হয়।
+  const spansOriginGroups = (field: "providerNativeId" | "runtimeUrl", value: string): boolean => {
+    const services = field === "providerNativeId" ? byNativeId.get(value) ?? [] : byUrl.get(value) ?? [];
+    const groups = new Set<string>();
+    for (const name of services) {
+      const entry = Object.values(catalog).find((candidate) => (candidate.name || "") === name);
+      groups.add(entry?.originGroup ?? name);
+    }
+    return groups.size > 1;
+  };
+
   const collisions: Array<{
     field: "providerNativeId" | "runtimeUrl";
     value: string;
@@ -572,12 +660,12 @@ export function detectCatalogCollisions(): Array<{
   }> = [];
 
   for (const [value, services] of byNativeId.entries()) {
-    if (services.length > 1) {
+    if (services.length > 1 && spansOriginGroups("providerNativeId", value)) {
       collisions.push({ field: "providerNativeId", value, services });
     }
   }
   for (const [value, services] of byUrl.entries()) {
-    if (services.length > 1) {
+    if (services.length > 1 && spansOriginGroups("runtimeUrl", value)) {
       collisions.push({ field: "runtimeUrl", value, services });
     }
   }
