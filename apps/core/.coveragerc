@@ -27,6 +27,12 @@ omit =
     */alembic/*
     */alembic_migrations/*
     */__init__.py
+    # বাংলা (#3185): test_module_layout_guard-এর mutation-proof টেস্ট আসল tree-তে
+    # zz_layout_guard_probe.py লিখে মুছে ফেলে। xdist-ওয়ার্কারের COVERAGE_PROCESS_START
+    # গার্ড-সাবপ্রসেসে উত্তরাধিকারী হয় — তার source-স্ক্যান প্রোবটিকে ০-লাইন এন্ট্রি হিসেবে
+    # ডেটায় নিয়ে আসে; ফাইল মুছে গেলে `coverage json` "No source"-এ exit 1 (Core CI #76/#78-র
+    # coverage-gate-লাল)। সংগ্রহ-স্তরেই বাদ — টেস্ট-চুক্তি অপরিবর্তিত।
+    */zz_layout_guard_probe.py
 
 [report]
 exclude_lines =
