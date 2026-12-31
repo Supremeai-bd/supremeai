@@ -117,6 +117,23 @@ def test_rank2_skipped_pr_gets_extra_bounded_wake_when_promoted():
     assert reruns and "99" in " ".join(reruns[0])
 
 
+def test_in_progress_pr_is_not_interrupted_by_update_branch():
+    # বাংলা: PR #3207 রিগ্রেশন — চেক IN_PROGRESS থাকলে update-branch চালিয়ে CI cancel করা যাবে না।
+    pr_running = [{
+        **NEXT[0],
+        "number": 3207,
+        "statusCheckRollup": [{"name": "core-pr-ci/all-gates", "status": "IN_PROGRESS", "conclusion": ""}],
+    }]
+
+    def gh(cmd):
+        if cmd[:2] == ["pr", "list"]:
+            return _cp(json.dumps(pr_running))
+        raise AssertionError(f"should not call update-branch/rerun while in progress: {cmd}")
+
+    assert pnp.wake_next_pr(REPO, exclude=3206, gh=gh) == {
+        "woke": None, "reason": "already_in_progress", "pr": 3207}
+
+
 def test_main_stays_zero_and_prints_a_json_report(capsys):
     # বাংলা: জাগানো advisory — কোনো ব্যর্থতায় exit-লাল নয়।
     def gh(cmd):
