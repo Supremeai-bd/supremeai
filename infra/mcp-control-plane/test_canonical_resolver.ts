@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { resolveServiceTarget, resolveServiceIdentity, loadAuthoritativeServices, findServiceRegistryPath } from "./src/diagnostics/service_manifest.js";
+import { resolveServiceTarget, resolveServiceIdentity, loadAuthoritativeServices, findServiceRegistryPath, listResolvableServiceNames } from "./src/diagnostics/service_manifest.js";
 import { pingRedis } from "./src/adapters/redis/index.js";
 import { probeServiceDependencies, probeSchemaParity } from "./src/diagnostics/dependency_graph.js";
 
@@ -37,6 +37,32 @@ async function runTests() {
   assert.equal(apiTarget.name, "api");
   assert.equal(apiTarget.renderAccountId, "render-api");
   assert.ok(apiTarget.runtimeUrl && apiTarget.runtimeUrl.includes("supremeai-api"));
+
+  // ── #3147 (লাইভ-অডিট Fix 1): টাওয়ারের observe-tools যে render-* আইডি ফেরায়, সেগুলোই resolve হবে ──
+  // লাইভ-প্রমাণ: system_health/resources_dashboard "render-primary" ইত্যাদি ফেরালে এজেন্ট
+  // ডায়াগনস্টিকে ওই নাম পাস করে — আগে SERVICE_NOT_MAPPED-এ মরত, এখন canonical target পায়।
+  assert.equal(resolveServiceTarget("render-primary")?.name, "core", "render-primary → core");
+  assert.equal(resolveServiceTarget("render-mcp-green")?.name, "mcp_green", "render-mcp-green → mcp_green");
+  assert.equal(resolveServiceTarget("render-mcp")?.name, "mcp", "render-mcp → mcp");
+  assert.equal(resolveServiceTarget("render-api")?.name, "api", "render-api → api");
+  assert.equal(resolveServiceTarget("render-worker")?.name, "worker", "render-worker → worker");
+  assert.equal(resolveServiceTarget("render-scraper")?.name, "scraper", "render-scraper → scraper");
+  assert.equal(resolveServiceTarget("render-brain")?.name, "brain", "render-brain → brain");
+  assert.equal(resolveServiceTarget("render-browser")?.name, "browser", "render-browser → browser");
+  assert.equal(resolveServiceTarget("mcp-green")?.name, "mcp_green", "mcp-green → mcp_green (kebab)");
+  const mcpBlue = resolveServiceTarget("mcp_blue");
+  assert.ok(mcpBlue, "mcp_blue resolves (registry slot entry)");
+  assert.equal(mcpBlue.renderAccountId, "render-mcp", "mcp_blue uses the render-mcp account (ACCOUNT_MAP fix)");
+  assert.equal(resolveServiceTarget("render-mcp-blue")?.renderAccountId, "render-mcp", "render-mcp-blue → blue slot account");
+  const mcpGreenAccount = resolveServiceTarget("mcp_green")?.renderAccountId;
+  assert.equal(mcpGreenAccount, "render-mcp-green", "mcp_green uses the render-mcp-green account (ACCOUNT_MAP fix)");
+  assert.equal(resolveServiceTarget("render-nonexistent-xyz"), null, "অজানা নাম null — কখনো guessed target নয়");
+
+  // ── #3147: SERVICE_NOT_MAPPED এররে বৈধ-নামের তালিকা — এজেন্ট self-correct করতে পারবে ──
+  const names = listResolvableServiceNames();
+  for (const expectedName of ["core", "mcp_green", "render-primary", "render-mcp-green", "backend-api", "tiny-brain"]) {
+    assert.ok(names.includes(expectedName), `validServices must list ${expectedName}`);
+  }
 
   // 3. Container-safety: even if registry file path was mocked as missing, defaults hold
   const catalog = loadAuthoritativeServices();
