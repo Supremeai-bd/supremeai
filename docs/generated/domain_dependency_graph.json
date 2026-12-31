@@ -2022,7 +2022,7 @@
     {
       "evidence": [
         {
-          "line": 97,
+          "line": 96,
           "path": "ops/ci/sync_pr_queue_labels.py"
         }
       ],
