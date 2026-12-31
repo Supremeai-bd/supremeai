@@ -406,9 +406,9 @@
   },
   "graph": {
     "modules": 2239,
-    "edges": 5962,
+    "edges": 5963,
     "edge_kinds": {
-      "dispatch": 405,
+      "dispatch": 406,
       "dynamic": 61,
       "import": 4573,
       "shell": 18,
@@ -450,6 +450,7 @@
       "@.github/workflows/ci-pr.yml",
       "@.github/workflows/core-pr-ci-callback.yml",
       "@.github/workflows/cross-repo-issue-sync.yml",
+      "@.github/workflows/ghcr-image-dispatch.yml",
       "@.github/workflows/ops-maintenance.yml",
       "@.github/workflows/pr-ai-review-dispatch.yml",
       "@.github/workflows/pr-ai-review.yml",
@@ -838,6 +839,7 @@
       "@.github/workflows/pr-queue-advance.yml": 3,
       "@.github/actions/live-smoke/action.yml": 2,
       "@.github/actions/select-gh-token/action.yml": 2,
+      "@.github/workflows/ghcr-image-dispatch.yml": 2,
       "@skills/ai-knowledge-acquisition/SKILL.md": 2
     }
   },
@@ -69710,6 +69712,7 @@
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/core-pr-ci-callback.yml",
+        "@.github/workflows/ghcr-image-dispatch.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review-dispatch.yml",
         "@.github/workflows/pr-ai-review.yml",
@@ -77404,6 +77407,7 @@
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/core-pr-ci-callback.yml",
+        "@.github/workflows/ghcr-image-dispatch.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review-dispatch.yml",
         "@.github/workflows/pr-ai-review.yml",
@@ -77414,6 +77418,7 @@
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/core-pr-ci-callback.yml",
+        "@.github/workflows/ghcr-image-dispatch.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review-dispatch.yml",
         "@.github/workflows/pr-ai-review.yml",

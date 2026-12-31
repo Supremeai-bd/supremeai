@@ -147,6 +147,27 @@ jobs:
           path: /tmp/public-ops-logs/*.zip
           retention-days: 30
           if-no-files-found: ignore
+      # বাংলা মন্তব্য (Always-GHCR Phase 3/4): image-build শেষ হলেই image-backed
+      # Render সার্ভিসে (supremeai-api-green) ০-build-minute imageUrl deploy ট্রিগার।
+      - name: Trigger zero-build-minute GHCR deploy on image-backed Render services
+        if: >-
+          github.event.client_payload.kind == 'image-build' &&
+          vars.RENDER_IMAGE_DEPLOY == 'true' &&
+          vars.RENDER_CORE_SERVICE_ID != ''
+        env:
+          RENDER_API_KEY_9: ${{ secrets.RENDER_API_KEY_9 }}
+          SERVICE_ID: ${{ vars.RENDER_CORE_SERVICE_ID }}
+        run: |
+          if [ -z "${RENDER_API_KEY_9:-}" ]; then
+            echo "::warning::RENDER_API_KEY_9 not set — skipping image-backed Render deploy"
+            exit 0
+          fi
+          curl -fsSL -X POST \
+            -H "Authorization: Bearer ${RENDER_API_KEY_9}" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json" \
+            "https://api.render.com/v1/services/${SERVICE_ID}/deploys" \
+            -d '{"imageUrl":"ghcr.io/supremeai-bd/supremeai-api:latest"}' && echo "Triggered zero-build-minute GHCR deploy on ${SERVICE_ID}" || true
 
   warning-summary:
     name: "Summarize Workflow Warnings"
