@@ -19,6 +19,21 @@ if 'browser' not in sys.modules:
     browser_mod.__path__ = [str(REPO_ROOT)]
     sys.modules['browser'] = browser_mod
 
+# বাংলা মন্তব্য (2026-12-31, মিলিত-স্যুট মডিউল-দূষণ ফিক্স): রিপোতে তিনটি main.py আছে
+# (apps/core, apps/browser, apps/gateway) আর gateway-র conftest নিজের ডিরেক্টরিগুলো
+# sys.path-এর শীর্ষে বসায় — ফলে একই pytest প্রসেসে browser-টেস্টের খালি `import main`
+# অ্যাম্বিগুয়াস হয়ে ভুল (gateway/core) main তুলে আনত (লাইভ রসিদ: Core CI Runner-এর
+# মিলিত battery-তে test_relay_entrypoint-এর ৬টি ব্যর্থতা — '/mcp/...' রুটগুলোই প্রমাণ)।
+# কোনো অন্য স্যুট খালি-নামে main ইমপোর্ট করে না, তাই conftest-পর্যায়ে নির্দিষ্ট-ফাইল
+# প্রিলোডই সব browser-টেস্টের জন্য deterministic সমাধান।
+import importlib.util
+
+if 'main' not in sys.modules:
+    _main_spec = importlib.util.spec_from_file_location('main', _br / 'main.py')
+    _main_mod = importlib.util.module_from_spec(_main_spec)
+    sys.modules['main'] = _main_mod
+    _main_spec.loader.exec_module(_main_mod)
+
 
 import pytest
 
