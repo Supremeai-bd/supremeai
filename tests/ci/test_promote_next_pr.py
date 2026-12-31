@@ -142,6 +142,28 @@ def test_in_progress_pr_is_not_interrupted_by_update_branch():
         "woke": None, "reason": "already_in_progress", "pr": 3230}
 
 
+def test_already_green_pr_merges_directly_without_redundant_update_branch():
+    # বাংলা: PR #3237 রিগ্রেশন — core-pr-ci/all-gates ইতিমধ্যে SUCCESS হলে সরাসরি squash merge, update-branch নয়।
+    pr_green = [{
+        **NEXT[0],
+        "number": 3237,
+        "statusCheckRollup": [{"context": "core-pr-ci/all-gates", "state": "SUCCESS"}],
+    }]
+    seen: list[list[str]] = []
+
+    def gh(cmd):
+        seen.append(cmd)
+        if cmd[:2] == ["pr", "list"]:
+            return _cp(json.dumps(pr_green))
+        if cmd[:2] == ["pr", "merge"]:
+            return _cp("", 0)
+        raise AssertionError(f"should not call update-branch/rerun when already green: {cmd}")
+
+    assert pnp.wake_next_pr(REPO, exclude=3234, gh=gh) == {
+        "woke": 3237, "branch": "chore/x", "action": "direct_merge"}
+    assert any(c[:3] == ["pr", "merge", "3237"] for c in seen)
+
+
 def test_main_stays_zero_and_prints_a_json_report(capsys):
     # বাংলা: জাগানো advisory — কোনো ব্যর্থতায় exit-লাল নয়।
     def gh(cmd):
