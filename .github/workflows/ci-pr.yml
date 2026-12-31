@@ -37,7 +37,7 @@ concurrency:
   # নয় — rank-gate job API ranking করে (নিচে দেখুন); অন্য PR গুলো সমান্তরালে
   # শুধু cheap lane (fast-preflight/priority-retry) চালায়।
   group: ci-pr-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ vars.CORE_CI_AUTOFIX_CONTINUE != 'true' }}
 
 jobs:
   # ── ⓪ Owner-Hold Precheck (owner directive 2026-12-30): admin/owner approval
@@ -237,9 +237,10 @@ jobs:
     if: >-
       !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.rank-gate.outputs.fresh == 'true' &&
       (needs.autofix-preflight.result == 'success' || needs.autofix-preflight.result == 'skipped') &&
-      needs.autofix-preflight.outputs.pushed != 'true' &&
+      (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -253,6 +254,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.autofix-preflight.outputs.new_head_sha || github.sha }}
           fetch-depth: 0 # merge-base (budget/duplicate guard) আর guard path-filter-এর জন্য
           persist-credentials: false
       # fail-closed স্টাব: আপস্ট্রিম গেট ব্যর্থ হলে এই job skip নয় — fail করবে,
@@ -519,8 +521,9 @@ jobs:
     needs: [rank-gate, fast-preflight, priority-retry, autofix-preflight]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.rank-gate.outputs.fresh == 'true' &&
-      needs.autofix-preflight.outputs.pushed != 'true' &&
+      (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -544,6 +547,7 @@ jobs:
           exit 1
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.autofix-preflight.outputs.new_head_sha || github.sha }}
           persist-credentials: false
           fetch-depth: 2
       - uses: ./.github/actions/enforce-lf
@@ -698,13 +702,15 @@ jobs:
   # ── ②.5 Combined PR battery coverage gate (3 shards → 1 combined floor check) ──
   battery-coverage:
     name: "PR Battery Coverage Gate (combined)"
-    needs: [tests, rank-gate]
+    needs: [tests, rank-gate, autofix-preflight]
     if: >-
       !cancelled() &&
       needs.tests.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      (needs.autofix-preflight.result == 'success' || needs.autofix-preflight.result == 'skipped') &&
+      vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.rank-gate.outputs.fresh == 'true' &&
-      needs.autofix-preflight.outputs.pushed != 'true' &&
+      (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -716,6 +722,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.autofix-preflight.outputs.new_head_sha || github.sha }}
           persist-credentials: false
           fetch-depth: 2
       - name: Download shard coverage artifacts
@@ -757,8 +764,9 @@ jobs:
     needs: [rank-gate, fast-preflight, priority-retry, autofix-preflight]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.rank-gate.outputs.fresh == 'true' &&
-      needs.autofix-preflight.outputs.pushed != 'true' &&
+      (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -782,6 +790,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.autofix-preflight.outputs.new_head_sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - name: Check if language files changed
@@ -847,8 +856,9 @@ jobs:
     needs: [rank-gate, fast-preflight, priority-retry, autofix-preflight]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.rank-gate.outputs.fresh == 'true' &&
-      needs.autofix-preflight.outputs.pushed != 'true' &&
+      (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -866,6 +876,7 @@ jobs:
           exit 1
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.autofix-preflight.outputs.new_head_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
@@ -938,6 +949,7 @@ jobs:
       contents: write
     outputs:
       pushed: ${{ steps.autofix.outputs.pushed }}
+      new_head_sha: ${{ steps.autofix.outputs.new_head_sha }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -961,6 +973,7 @@ jobs:
           if [ "$last_author" = "github-actions[bot]" ] && [ "$last_subject" = "chore(ci): auto-regenerate stale derived files" ]; then
             echo "HEAD is already an autofix-preflight commit — skipping to prevent double-push loops."
             echo "pushed=false" >> "$GITHUB_OUTPUT"
+            echo "new_head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           pip install --quiet pyyaml
@@ -973,13 +986,15 @@ jobs:
             git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
               "HEAD:${{ github.event.pull_request.head.ref }}"
             echo "pushed=true" >> "$GITHUB_OUTPUT"
+            echo "new_head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           else
             echo "pushed=false" >> "$GITHUB_OUTPUT"
+            echo "new_head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           fi
       - name: Announce autofix push (this run stops here by design)
         if: steps.autofix.outputs.pushed == 'true'
         run: |
-          echo "::notice title=Autofix pushed — fresh run on new head::Derived files auto-regenerated and pushed as a new head commit. Remaining jobs in THIS run (Fast Preflight, Tier 1/2 tests incl. test files, CodeQL, Trivy, OSV) are skipped by design — the new head's run executes the full lane cleanly. GitHub attributes checks to the head SHA, so a head-moving autofix commit necessarily gets its own run."
+          echo "::notice title=Autofix pushed — fresh run on new head::Derived files auto-regenerated and pushed as a new head commit. Remaining jobs in THIS run (Fast Preflight, Tier 1/2 tests incl. test files, CodeQL, Trivy, OSV) are skipped by design — the new head's run executes the full lane cleanly. (Exception: vars.CORE_CI_AUTOFIX_CONTINUE=true হলে heavy jobs এই run-এই new_head_sha checkout করে tested SHA-তে status দেয়; required-check attribution-এর জন্য new head-এর নিজস্ব run তবুও পূর্ণ lane চালায়।) GitHub attributes checks to the head SHA, so a head-moving autofix commit necessarily gets its own run."
   # ── ③.5 Dynamic Rank-1 Gate: only lowest-numbered non-failing open PR may merge ──
   rank-gate:
     name: "Dynamic Rank-1 Gate"
@@ -1244,9 +1259,10 @@ jobs:
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.rank-gate.outputs.held == 'false' &&
       needs.rank-gate.outputs.fresh == 'true' &&
-      needs.autofix-preflight.outputs.pushed != 'true' &&
+      (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -1260,6 +1276,7 @@ jobs:
       - name: Checkout full history (git-history secret scan)
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.autofix-preflight.outputs.new_head_sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - name: Trivy fs scan — lockfiles, requirements, Dockerfiles (block HIGH/CRITICAL)
@@ -1289,6 +1306,7 @@ jobs:
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.rank-gate.outputs.held == 'false' &&
       needs.rank-gate.outputs.fresh == 'true' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
@@ -1347,8 +1365,9 @@ jobs:
     needs: [rank-gate, autofix-preflight]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      vars.CORE_CI_OFFLOAD_MODE != 'local' &&
       needs.rank-gate.outputs.fresh == 'true' &&
-      needs.autofix-preflight.outputs.pushed != 'true' &&
+      (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -1377,7 +1396,7 @@ jobs:
           fi
           python3 ops/ci/core_workflow_dispatch.py --dispatch \
             --pr-number "${{ github.event.pull_request.number }}" \
-            --sha "${{ github.event.pull_request.head.sha }}" \
+            --sha "${{ needs.autofix-preflight.outputs.new_head_sha || github.event.pull_request.head.sha }}" \
             --base-sha "${{ github.event.pull_request.base.sha }}" \
             --head-repo "${{ github.event.pull_request.head.repo.full_name }}"
 
