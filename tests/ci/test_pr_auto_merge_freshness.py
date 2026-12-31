@@ -49,8 +49,18 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     dependencies = auto_merge["needs"]
     assert set(dependencies) == ci_gates | security_gates | {"rank-gate"}
     assert "needs.rank-gate.outputs.held == 'false'" in condition
+    fast_lane_skippable = {"tests", "battery-coverage", "codeql", "edge-gateway", "trivy", "osv-pr"}
     for dependency in dependencies:
-        assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition)
+        if dependency in fast_lane_skippable:
+            # বাংলা মন্তব্য: generated/docs-only fast-lane-এ ভারী গেট skipped বৈধ, অন্য সব PR-এ অবশ্যই success।
+            assert re.search(
+                rf"\(needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*\|\|\s*"
+                rf"\(needs\.rank-gate\.outputs\.generated_only\s*==\s*'true'\s*&&\s*"
+                rf"needs\.{re.escape(dependency)}\.result\s*==\s*'skipped'\)\)\s*&&",
+                condition,
+            ), dependency
+        else:
+            assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition), dependency
     assert "needs.rank-gate.outputs.fresh == 'true'" in condition
 
     assert "branch-freshness" not in jobs
