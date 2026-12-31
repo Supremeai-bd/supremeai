@@ -285,6 +285,7 @@ def _affinity_order(order: List[str], user: Optional[str]) -> List[str]:
 
 
 @app.get("/health")
+@app.head("/health")
 async def health() -> Dict[str, Any]:
     cookies = loaded_cookies()  # attribute reads only: /health must not hit the vault
     service_name = os.getenv("SERVICE_NAME", "supremeai-scraper")

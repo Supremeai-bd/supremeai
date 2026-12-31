@@ -945,8 +945,7 @@ async def _upstash_readiness_snapshot() -> bool | None:
     return ok
 
 
-@app.get("/")
-@app.head("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def public_root():
     """Public landing status (#1729): exactly the four consumer-relevant fields.
 
@@ -962,11 +961,12 @@ async def public_root():
     )
 
 
-@app.get("/health")
-@app.get("/healthz")
-@app.get("/api/health")
-@app.get("/api/v1/health")
-@app.get("/v1/health")
+# বাংলা মন্তব্য (#3149): প্রোব-পথে GET+HEAD একসাথে — UptimeRobot-এর HEAD প্রোব `@app.get`-এ 405 খেত; api_route রূপটাই DRY।
+@app.api_route("/health", methods=["GET", "HEAD"])
+@app.api_route("/healthz", methods=["GET", "HEAD"])
+@app.api_route("/api/health", methods=["GET", "HEAD"])
+@app.api_route("/api/v1/health", methods=["GET", "HEAD"])
+@app.api_route("/v1/health", methods=["GET", "HEAD"])
 async def health_check():
     """Unauthenticated liveness probe. Always 200 OK when service is running.
 
@@ -987,7 +987,7 @@ async def health_check():
     )
 
 
-@app.get("/release")
+@app.api_route("/release", methods=["GET", "HEAD"])
 async def release_info():
     """Safe deployment identity endpoint (run 41918034520).
 
@@ -1084,7 +1084,7 @@ async def webhook_scout_status(
     return webhook_scout.get_status()
 
 
-@app.get("/readyz")
+@app.api_route("/readyz", methods=["GET", "HEAD"])
 async def readiness_check():
     """Configuration-based capability signal; no private provider details or inference."""
     timestamp = datetime.now(timezone.utc).isoformat()
