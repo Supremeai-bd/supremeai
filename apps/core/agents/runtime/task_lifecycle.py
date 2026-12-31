@@ -15,7 +15,7 @@ M3 "Retry, idempotency, timeout ও cancellation policy" — এই মডিউ
     (roadmap M1 acceptance: "Expired builder agent নিজে থেকে recover")।
 
 ব্যবহার (integration path — আজকে library, wire-up পরের slice):
-    from apps.core.agents.runtime.task_lifecycle import TaskLifecycleMachine, RetryPolicy
+    from core.agents.runtime.task_lifecycle import TaskLifecycleMachine, RetryPolicy
     machine = TaskLifecycleMachine(now_fn=lambda: time.time())
     machine.enqueue("wo-1", idempotency_key="k1")
     machine.claim("wo-1", claimed_by="builder-a", lease_seconds=300)
