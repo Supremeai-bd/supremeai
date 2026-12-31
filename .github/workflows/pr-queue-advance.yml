@@ -44,3 +44,30 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
         run: python3 ops/ci/promote_next_pr.py --repo "$GITHUB_REPOSITORY"
+
+  # বাংলা: সর্বজনীন reporter-চুক্তি (test_workflow_annotation_summary) — প্রতিটি workflow-তে
+  # nonblocking read-only warning observer থাকবে (silent-failure doctrine)।
+  warning-summary:
+    name: "Summarize Workflow Warnings"
+    if: always()
+    continue-on-error: true
+    needs: [wake-next-pr]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 ops/ci/workflow_annotation_summary.py

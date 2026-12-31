@@ -1175,6 +1175,11 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # বাংলা (#3166): shared-engine ধাপ রিপো-ফাইল চালায় — আগের inline-শেল যুগে checkout ছিল না।
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
       - name: Auto-delete older PR CI runs for this PR (keep only latest)
         env:
           GH_TOKEN: ${{ github.token }}
