@@ -2,7 +2,7 @@
   "functional_module_count": 2236,
   "functional_module_inventory": "docs/generated/architecture_gap_map.json",
   "functional_status_counts": {
-    "edges": 5940,
+    "edges": 5947,
     "reachable": 2228,
     "reachable_pct": 99.6,
     "unreachable": 8
@@ -12714,6 +12714,16 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/core/tests/api/test_health_check_redis.py"
+    },
+    {
+      "capability_signals": [
+        "browser",
+        "health"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/tests/api/test_health_head_support.py"
     },
     {
       "capability_signals": [
@@ -25994,6 +26004,7 @@
     },
     {
       "capability_signals": [
+        "execute",
         "mcp",
         "register"
       ],
@@ -26140,17 +26151,6 @@
     },
     {
       "capability_signals": [
-        "execute",
-        "mcp",
-        "register"
-      ],
-      "classification": "adapter",
-      "entrypoints": [],
-      "kind": "ts",
-      "path": "infra/mcp-control-plane/src/tools/agent_review_workflow.tools.ts"
-    },
-    {
-      "capability_signals": [
         "mcp",
         "register"
       ],
@@ -26202,6 +26202,7 @@
     },
     {
       "capability_signals": [
+        "execute",
         "mcp",
         "register"
       ],
@@ -26246,6 +26247,7 @@
     },
     {
       "capability_signals": [
+        "browser",
         "execute",
         "health",
         "mcp",
@@ -26804,6 +26806,7 @@
     },
     {
       "capability_signals": [
+        "browser",
         "health",
         "mcp"
       ],
