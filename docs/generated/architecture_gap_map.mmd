@@ -37,6 +37,7 @@ flowchart TD
         @__github/workflows/_nightly-tests__yml["@.github/workflows/_nightly-tests.yml"]
         @__github/workflows/brain-dataset-refresh__yml["@.github/workflows/brain-dataset-refresh.yml"]
         @__github/workflows/ci-pr__yml["@.github/workflows/ci-pr.yml"]
+        @__github/workflows/core-pr-ci-callback__yml["@.github/workflows/core-pr-ci-callback.yml"]
         @__github/workflows/cross-repo-issue-sync__yml["@.github/workflows/cross-repo-issue-sync.yml"]
         @__github/workflows/ops-maintenance__yml["@.github/workflows/ops-maintenance.yml"]
         @__github/workflows/pr-ai-review-dispatch__yml["@.github/workflows/pr-ai-review-dispatch.yml"]
@@ -148,6 +149,7 @@ flowchart TD
     @__github/workflows/_nightly-tests__yml --> @__github/workflows/_nightly-tests
     @__github/workflows/brain-dataset-refresh__yml --> @__github/workflows/brain-dataset-refresh
     @__github/workflows/ci-pr__yml --> @__github/workflows/ci-pr
+    @__github/workflows/core-pr-ci-callback__yml --> @__github/workflows/core-pr-ci-callback
     @__github/workflows/cross-repo-issue-sync__yml --> @__github/workflows/cross-repo-issue-sync
     @__github/workflows/ops-maintenance__yml --> @__github/workflows/ops-maintenance
     @__github/workflows/pr-ai-review-dispatch__yml --> @__github/workflows/pr-ai-review-dispatch
@@ -217,6 +219,7 @@ flowchart TD
     class @__github/workflows/_nightly-tests__yml live;
     class @__github/workflows/brain-dataset-refresh__yml live;
     class @__github/workflows/ci-pr__yml live;
+    class @__github/workflows/core-pr-ci-callback__yml live;
     class @__github/workflows/cross-repo-issue-sync__yml live;
     class @__github/workflows/ops-maintenance__yml live;
     class @__github/workflows/pr-ai-review-dispatch__yml live;

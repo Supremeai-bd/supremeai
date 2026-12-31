@@ -365,7 +365,6 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
-      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -406,9 +405,9 @@
   },
   "graph": {
     "modules": 2237,
-    "edges": 5955,
+    "edges": 5957,
     "edge_kinds": {
-      "dispatch": 403,
+      "dispatch": 405,
       "dynamic": 61,
       "import": 4569,
       "shell": 18,
@@ -448,6 +447,7 @@
       "@.github/workflows/_nightly-tests.yml",
       "@.github/workflows/brain-dataset-refresh.yml",
       "@.github/workflows/ci-pr.yml",
+      "@.github/workflows/core-pr-ci-callback.yml",
       "@.github/workflows/cross-repo-issue-sync.yml",
       "@.github/workflows/ops-maintenance.yml",
       "@.github/workflows/pr-ai-review-dispatch.yml",
@@ -833,6 +833,7 @@
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
       "@.pre-commit-config.yaml": 4,
+      "@.github/workflows/core-pr-ci-callback.yml": 3,
       "@.github/workflows/pr-queue-advance.yml": 3,
       "@.github/actions/live-smoke/action.yml": 2,
       "@.github/actions/select-gh-token/action.yml": 2,
@@ -69637,6 +69638,7 @@
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/core-pr-ci-callback.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review-dispatch.yml",
         "@.github/workflows/pr-ai-review.yml",
@@ -75075,10 +75077,12 @@
     "ops.ci.promote_next_pr": {
       "entrypoints": [
         "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/core-pr-ci-callback.yml",
         "@.github/workflows/pr-queue-advance.yml"
       ],
       "via": [
         "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/core-pr-ci-callback.yml",
         "@.github/workflows/pr-queue-advance.yml"
       ],
       "kind": "import"
@@ -77328,6 +77332,7 @@
       "entrypoints": [
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/core-pr-ci-callback.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review-dispatch.yml",
         "@.github/workflows/pr-ai-review.yml",
@@ -77337,6 +77342,7 @@
       "via": [
         "@.github/workflows/brain-dataset-refresh.yml",
         "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/core-pr-ci-callback.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review-dispatch.yml",
         "@.github/workflows/pr-ai-review.yml",

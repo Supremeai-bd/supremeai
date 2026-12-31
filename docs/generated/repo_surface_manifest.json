@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T14:02:39Z",
+  "generatedAt": "2026-12-31T16:24:02Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -504,6 +504,11 @@
     {
       "file": "ci-pr.yml",
       "name": "PR CI",
+      "schedules": []
+    },
+    {
+      "file": "core-pr-ci-callback.yml",
+      "name": "Core PR CI Callback (Phase 3/4)",
       "schedules": []
     },
     {
