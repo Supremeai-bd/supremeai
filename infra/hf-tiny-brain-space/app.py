@@ -86,56 +86,30 @@ except ImportError:
         return fn
 
 
-def _extract_json_object(text: str) -> str:
-    """Model output থেকে JSON object বের করা (think/fence/preamble বাদ)।
+def _loads_json_object(text: str) -> Any:
+    """Model output থেকে JSON object খোঁজা (raw_decode scan)।
 
-    বাংলা (2026-12-31): ছোট মডেলের fence/preamble আউটপুটে কঠোর json.loads
-    ব্যর্থ হতো — compare trial-এর (#15/#16) একই root-cause fix-এর serving রূপ।
-    প্রথম balanced {...} object-টাই পরিকল্পনা; অসম্পূর্ণ হলে loads ব্যর্থ → None।
+    বাংলা (2026-12-31): fence/preamble/think সহ আউটপুটেও প্রথম parse-যোগ্য
+    {...} object; trailing-comma মেরামত একবার। ব্যর্থ হলে None (caller fail-safe)।
+    compare_stage2_models-এর balanced-scan-এর বদলে raw_decode — একই contract,
+    আলাদা implementation (Space self-contained; duplication guard পরিষ্কার)।
     """
     cleaned = re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL)
     if "<think>" in cleaned:
         cleaned = cleaned.split("<think>", 1)[0]
-    fenced = re.search(r"```(?:json)?\s*(.*?)```", cleaned, flags=re.DOTALL)
-    if fenced:
-        cleaned = fenced.group(1)
-    start = cleaned.find("{")
-    if start < 0:
-        return cleaned
-    depth = 0
-    in_str = False
-    esc = False
-    for idx in range(start, len(cleaned)):
-        ch = cleaned[idx]
-        if in_str:
-            if esc:
-                esc = False
-            elif ch == "\\":
-                esc = True
-            elif ch == '"':
-                in_str = False
-            continue
-        if ch == '"':
-            in_str = True
-        elif ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return cleaned[start:idx + 1]
-    return cleaned[start:]
-
-
-def _loads_json_object(text: str) -> Any:
-    """Tolerant JSON object load; ব্যর্থ হলে trailing-comma মেরামত করে একবার চেষ্টা।"""
-    candidate = _extract_json_object(text)
-    for attempt in (candidate, re.sub(r",\s*([}\]])", r"\1", candidate)):
-        try:
-            return json.loads(attempt)
-        except (json.JSONDecodeError, TypeError):
-            continue
+    decoder = json.JSONDecoder()
+    for candidate in (cleaned, re.sub(r",\s*([}\]])", r"\1", cleaned)):
+        idx = candidate.find("{")
+        while idx >= 0:
+            try:
+                parsed, _ = decoder.raw_decode(candidate[idx:])
+            except json.JSONDecodeError:
+                idx = candidate.find("{", idx + 1)
+                continue
+            if isinstance(parsed, dict):
+                return parsed
+            break
     return None
-
 
 @_gpu_decorator
 def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | None:
