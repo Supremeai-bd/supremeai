@@ -521,6 +521,7 @@ jobs:
     needs: [rank-gate, fast-preflight, priority-retry, autofix-preflight]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.rank-gate.outputs.generated_only != 'true' &&
       vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.rank-gate.outputs.fresh == 'true' &&
       (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
@@ -764,6 +765,7 @@ jobs:
     needs: [rank-gate, fast-preflight, priority-retry, autofix-preflight]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.rank-gate.outputs.generated_only != 'true' &&
       vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.rank-gate.outputs.fresh == 'true' &&
       (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
@@ -856,6 +858,7 @@ jobs:
     needs: [rank-gate, fast-preflight, priority-retry, autofix-preflight]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.rank-gate.outputs.generated_only != 'true' &&
       vars.CORE_CI_OFFLOAD_MODE != 'offload' &&
       needs.rank-gate.outputs.fresh == 'true' &&
       (needs.autofix-preflight.outputs.pushed != 'true' || vars.CORE_CI_AUTOFIX_CONTINUE == 'true') &&
@@ -1018,6 +1021,7 @@ jobs:
       is_rank_1: ${{ steps.check.outputs.is_rank_1 }}
       held: ${{ steps.owner-precheck.outputs.held }}
       fresh: ${{ steps.freshness.outputs.fresh }}
+      generated_only: ${{ steps.generated-only.outputs.generated_only }}
     permissions:
       actions: write
       contents: write
@@ -1098,6 +1102,38 @@ jobs:
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
           --base-branch main
+      # বাংলা মন্তব্য: generated/docs-only fast-lane — diff শুধু নিরাপদ generated/docs
+      # ফাইলে সীমাবদ্ধ হলে ভারী Tier-2 battery/edge/trivy/osv স্কিপ করে ~১.৫ মিনিটে auto-merge।
+      - name: Classify generated/docs-only PR (fast-lane eligibility)
+        id: generated-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          exact = {
+              "AGENTS.md",
+              "README.md",
+              ".env.example",
+              "ops/ops/_INDEX.md",
+              "config/pr_pipeline_queue.yaml",
+              "docs/architecture/MODULE_MAP.md",
+          }
+          prefixes = ("docs/generated/",)
+          r = subprocess.run(
+              ["gh", "pr", "view", os.environ["PR_NUMBER"], "--repo", os.environ["GITHUB_REPOSITORY"], "--json", "files"],
+              capture_output=True, text=True, check=False,
+          )
+          is_gen = False
+          if r.returncode == 0:
+              files = [f.get("path", "") for f in (json.loads(r.stdout or "{}").get("files") or [])]
+              if files and all(p in exact or p.startswith(prefixes) for p in files):
+                  is_gen = True
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"generated_only={'true' if is_gen else 'false'}\n")
+          print(f"generated_only={is_gen}")
+          PY
 
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
@@ -1110,12 +1146,12 @@ jobs:
       needs.fast-preflight.result == 'success' &&
       needs.priority-retry.result == 'success' &&
       needs.checks.result == 'success' &&
-      needs.tests.result == 'success' &&
-      needs.battery-coverage.result == 'success' &&
-      needs.codeql.result == 'success' &&
-      needs.edge-gateway.result == 'success' &&
-      needs.trivy.result == 'success' &&
-      needs.osv-pr.result == 'success' &&
+      (needs.tests.result == 'success' || (needs.rank-gate.outputs.generated_only == 'true' && needs.tests.result == 'skipped')) &&
+      (needs.battery-coverage.result == 'success' || (needs.rank-gate.outputs.generated_only == 'true' && needs.battery-coverage.result == 'skipped')) &&
+      (needs.codeql.result == 'success' || (needs.rank-gate.outputs.generated_only == 'true' && needs.codeql.result == 'skipped')) &&
+      (needs.edge-gateway.result == 'success' || (needs.rank-gate.outputs.generated_only == 'true' && needs.edge-gateway.result == 'skipped')) &&
+      (needs.trivy.result == 'success' || (needs.rank-gate.outputs.generated_only == 'true' && needs.trivy.result == 'skipped')) &&
+      (needs.osv-pr.result == 'success' || (needs.rank-gate.outputs.generated_only == 'true' && needs.osv-pr.result == 'skipped')) &&
       needs.rank-gate.outputs.fresh == 'true' &&
       needs.autofix-preflight.result == 'success' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
@@ -1153,6 +1189,38 @@ jobs:
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
           --base-branch main
+      # বাংলা মন্তব্য: generated/docs-only fast-lane — diff শুধু নিরাপদ generated/docs
+      # ফাইলে সীমাবদ্ধ হলে ভারী Tier-2 battery/edge/trivy/osv স্কিপ করে ~১.৫ মিনিটে auto-merge।
+      - name: Classify generated/docs-only PR (fast-lane eligibility)
+        id: generated-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          exact = {
+              "AGENTS.md",
+              "README.md",
+              ".env.example",
+              "ops/ops/_INDEX.md",
+              "config/pr_pipeline_queue.yaml",
+              "docs/architecture/MODULE_MAP.md",
+          }
+          prefixes = ("docs/generated/",)
+          r = subprocess.run(
+              ["gh", "pr", "view", os.environ["PR_NUMBER"], "--repo", os.environ["GITHUB_REPOSITORY"], "--json", "files"],
+              capture_output=True, text=True, check=False,
+          )
+          is_gen = False
+          if r.returncode == 0:
+              files = [f.get("path", "") for f in (json.loads(r.stdout or "{}").get("files") or [])]
+              if files and all(p in exact or p.startswith(prefixes) for p in files):
+                  is_gen = True
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"generated_only={'true' if is_gen else 'false'}\n")
+          print(f"generated_only={is_gen}")
+          PY
       - name: Direct evidence-based squash merge; native auto-merge only as fallback
         if: ${{ success() && steps.final-freshness.outputs.fresh == 'true' }}
         env:
