@@ -46,7 +46,10 @@ def decide(value: int | None, threshold: int, diff_fp: str, prior_hold: str, lab
 
 
 def note(value: int, threshold: int) -> str:
-    return (f"⛔ উপকার {value}/100 (<{threshold}) — `{LABEL}`: CI-ব্যর্থতার মতো merge আটকানো, queue/bundle-এর বাইরে। "
+    # বাংলা (fix(ci) #3166, future-work #4): শ্রেণি-স্পষ্টীকরণ — এটি AI low-value
+    # **Admin-Approval Hold** (failed-CI নয়); আচরণ অপরিবর্তিত (merge-block + queue-বাইরে)।
+    return (f"⛔ উপকার {value}/100 (<{threshold}) — AI low-value **Admin-Approval Hold** (`{LABEL}`): "
+            "failed-CI নয়, তবে merge আটকানো ও queue/bundle-এর বাইরে। "
             "সিদ্ধান্ত: **Close** করুন, অথবা merge চাইলে org owner **Approve** করুন (এই diff-এ AI আর hold দেবে না)।")
 
 
