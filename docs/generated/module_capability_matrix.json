@@ -2,7 +2,7 @@
   "functional_module_count": 2237,
   "functional_module_inventory": "docs/generated/architecture_gap_map.json",
   "functional_status_counts": {
-    "edges": 5955,
+    "edges": 5958,
     "reachable": 2229,
     "reachable_pct": 99.6,
     "unreachable": 8
@@ -32117,6 +32117,7 @@
     },
     {
       "capability_signals": [
+        "dispatch",
         "execute",
         "mcp",
         "memory"
