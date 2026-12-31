@@ -248,7 +248,25 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         if (runState && !execution_id) tinyBrainExecutionState.complete(runState.executionId);
         return { content: [{ type: "text", text }], isError: true };
       }
-      if (!runState) return { content: [{ type: "text", text }], isError: false };
+      // বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 2): tenant-bound gateway caller না হলে
+      // টাওয়ার কোনো execution_id ইস্যু করে না — কিন্তু আগে সেটা response-এ জানানো হতো না।
+      // এজেন্ট Brain-এর decision_id-কে execution handle ধরে নিয়ে execute_step-এ
+      // "execution_id_expired_or_unknown" খেয়ে আটকে যেত (লাইভ-অডিট 2026-12-31-এ ঘটেছিল)।
+      // এখন সৎ এনভেলপ: execution_id:null + reason — পরিষ্কার নির্দেশনা সহ।
+      if (!runState) {
+        let parsedBody: Record<string, unknown> | null = null;
+        try { parsedBody = JSON.parse(text) as Record<string, unknown>; } catch { parsedBody = null; }
+        const envelope = parsedBody
+          ? {
+              ...parsedBody,
+              execution_id: null,
+              execution_available: false,
+              execution_reason: "tenant_bound_gateway_context_required",
+              execution_hint: "This caller has no tenant-bound gateway context, so no execution handle was issued. Execute the plan's steps yourself with regular Tower tools (they run under the same governance); tiny_brain.execute_step is reserved for tenant-bound gateway delegation. decision_id is NOT an execution handle.",
+            }
+          : text;
+        return { content: [{ type: "text", text: typeof envelope === "string" ? envelope : JSON.stringify(envelope) }], isError: false };
+      }
       let responseBody: Record<string, unknown>;
       try { responseBody = JSON.parse(text) as Record<string, unknown>; }
       catch { tinyBrainExecutionState.complete(runState.executionId); return { content: [{ type: "text", text }], isError: false }; }
@@ -318,7 +336,14 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
       const snapshot = discoverForPrompt(prompt, catalog);
       const lookup = tinyBrainExecutionState.get({ executionId: execution_id, tenantId, prompt,
         catalogRevision: snapshot.capability_catalog_revision, snapshotId: snapshot.capability_snapshot_id });
-      if (!lookup.ok) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: lookup.reason }) }], isError: true };
+      // বাংলা মন্তব্য (#3147): execution handle চেনা না গেলে reason-এর সাথে নির্দেশনা —
+      // decision_id কখনোই execution handle নয়; handle আসে শুধু tenant-bound
+      // tiny_brain.route response-এর execution_id ফিল্ড থেকে।
+      if (!lookup.ok) return { content: [{ type: "text", text: JSON.stringify(
+        lookup.reason === "execution_id_expired_or_unknown"
+          ? { ok: false, reason: lookup.reason, hint: "execution_id must come from the execution_id field of a tenant-bound tiny_brain.route response — decision_id is never an execution handle." }
+          : { ok: false, reason: lookup.reason }
+      ) }], isError: true };
       const step = tinyBrainExecutionState.readyStep(execution_id);
       const described = catalog.describe(tool);
       if (!step || step.capability_name !== tool || !described.ok) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "tool_not_the_next_planned_step" }) }], isError: true };
@@ -408,7 +433,14 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
       const snapshot = discoverForPrompt(prompt, catalog);
       const lookup = tinyBrainExecutionState.get({ executionId: execution_id, tenantId, prompt,
         catalogRevision: snapshot.capability_catalog_revision, snapshotId: snapshot.capability_snapshot_id });
-      if (!lookup.ok) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: lookup.reason }) }], isError: true };
+      // বাংলা মন্তব্য (#3147): execution handle চেনা না গেলে reason-এর সাথে নির্দেশনা —
+      // decision_id কখনোই execution handle নয়; handle আসে শুধু tenant-bound
+      // tiny_brain.route response-এর execution_id ফিল্ড থেকে।
+      if (!lookup.ok) return { content: [{ type: "text", text: JSON.stringify(
+        lookup.reason === "execution_id_expired_or_unknown"
+          ? { ok: false, reason: lookup.reason, hint: "execution_id must come from the execution_id field of a tenant-bound tiny_brain.route response — decision_id is never an execution handle." }
+          : { ok: false, reason: lookup.reason }
+      ) }], isError: true };
       const state = lookup.state;
       if (!tinyBrainExecutionState.allPlannedStepsComplete(execution_id)) {
         return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "plan_steps_not_complete" }) }], isError: true };
@@ -519,8 +551,12 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         reference: z.string().min(1).max(64),
         sha256: z.string().regex(/^[a-fA-F0-9]{64}$/),
       }).strict()).max(8).optional().default([]).describe("Evidence entries when verified=true (Brain rejects verified results without them)"),
-      decision_id: z.string().uuid()
-        .describe("Real decision_id from a tiny_brain.route response; Brain /v1/brain/experience requires it (422 without). Forwarded as-is — never fabricated"),
+      // বাংলা মন্তব্য (#3147): schema-রে বাধ্যতামূলক না করে runtime-এ বলবৎ — কারণ
+      // টুল DISABLED থাকলে (TINY_BRAIN_URL নেই) caller কোনো decision_id পাবেই না;
+      // schema-gate করলে সৎ DISABLED এনভেলপটাই অগম্য হয়ে যেত। enabled হলে অনুপস্থিতি
+      // স্পষ্ট এররে ফেরে — #2926-এর no-fabrication গ্যারান্টি অক্ষত।
+      decision_id: z.string().uuid().optional()
+        .describe("Real decision_id from a tiny_brain.route response; required when Tiny Brain is enabled (Brain 422 without it). Forwarded as-is — never fabricated"),
       tenant_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/).optional()
         .describe("Tenant scope for this experience; when absent, a tenant-bound caller's own tenant is auto-attached, and when supplied it must match that identity (fail-closed)"),
     },
