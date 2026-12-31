@@ -291,7 +291,8 @@ jobs:
           print("REPORT_JSON:", open("/tmp/stage2_compare_report.json").read())
           PY
           python3 ops/runtime/infisical_bootstrap.py python3 ops/compute/colab_runner.py \
-            --spec t4 --script /tmp/colab_compare.py --out stage2_compare_report.json
+            --spec t4 --script /tmp/colab_compare.py --out stage2_compare_report.json \
+            --timeout 1800 --out-marker "REPORT_JSON:"
       - name: Install CPU torch + transformers + peft (fallback)
         if: ${{ inputs.compare_target == 'github-cpu' || steps.colab_compare.outcome != 'success' }}
         run: |

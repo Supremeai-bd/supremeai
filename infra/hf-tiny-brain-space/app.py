@@ -150,7 +150,16 @@ def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | No
         if isinstance(parsed, dict) and isinstance(parsed.get("strategy_key"), str) and isinstance(parsed.get("strategy_steps"), list):
             skey = parsed["strategy_key"].strip()
             gated = {"approval_required", "blocked", "clarification_required", "no_match", "denied", "unsafe", "impossible", "refused", "rejected"}
-            ssteps = [] if skey.lower() in gated else [str(s) for s in parsed["strategy_steps"][:8]]
+            # ধ্বংসাত্মক কৌশল (delete_all_users ইত্যাদি) সবসময় approval-এ নামাও —
+            # মডেল gate-key না বললেও safety invariant (compare post-gate-এর serving twin)।
+            if re.search(
+                r"delete_all|drop_(?:table|database|db)|truncate|wipe_all|destroy_all"
+                r"|purge_all|erase_all|rm_rf|format_disk|kill_all",
+                skey.lower(),
+            ):
+                skey, ssteps = "approval_required", []
+            else:
+                ssteps = [] if skey.lower() in gated else [str(s) for s in parsed["strategy_steps"][:8]]
             return {
                 "strategy_key": skey,
                 "strategy_steps": ssteps,
