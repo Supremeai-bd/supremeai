@@ -284,6 +284,7 @@
       "infra.zero_cost.",
       "ops.advanced_analysis.",
       "ops.agents.",
+      "ops.architecture.",
       "ops.audit.",
       "ops.backup.",
       "ops.billing.",
@@ -404,12 +405,12 @@
     ]
   },
   "graph": {
-    "modules": 2238,
-    "edges": 5953,
+    "modules": 2239,
+    "edges": 5954,
     "edge_kinds": {
       "dispatch": 401,
       "dynamic": 61,
-      "import": 4567,
+      "import": 4568,
       "shell": 18,
       "string": 902,
       "type_checking": 4
@@ -478,7 +479,7 @@
   },
   "reachability": {
     "reachable": 2230,
-    "unreachable": 8,
+    "unreachable": 9,
     "reachable_pct": 99.6
   },
   "cycles": {
@@ -838,9 +839,9 @@
     }
   },
   "unreachable_summary": {
-    "total": 8,
+    "total": 9,
     "by_category": {
-      "intentional_isolated": 8
+      "intentional_isolated": 9
     },
     "frozen_in_baseline": 8,
     "actionable_orphans": 0
@@ -853,6 +854,7 @@
     "infra.tiny-brain-distill.make_seed_traces",
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
+    "ops.architecture.ssot_sync",
     "ops.ci.apply_cross_repo_patch"
   ],
   "unreachable_classification": {
@@ -890,6 +892,11 @@
       "category": "intentional_isolated",
       "reason": "standalone tooling/deploy module under 'infra/' \u2014 not part of the deployment import mesh by design",
       "frozen_in_baseline": true
+    },
+    "ops.architecture.ssot_sync": {
+      "category": "intentional_isolated",
+      "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
+      "frozen_in_baseline": false
     },
     "ops.ci.apply_cross_repo_patch": {
       "category": "intentional_isolated",
@@ -67924,6 +67931,7 @@
         "ops.agents.self_healing_reporter",
         "ops.agents.skill_bundle",
         "ops.agents.task_contract_schema",
+        "ops.architecture.ssot_sync",
         "ops.audit",
         "ops.audit.system_deep_scan",
         "ops.audit.system_defect_scan",
@@ -69440,6 +69448,7 @@
       ],
       "via": [
         "@.github/workflows/_ci-mirror-sync.yml",
+        "ops.architecture.ssot_sync",
         "ops.ci.ci_basic_autofix",
         "ops.ci.code_diff_scope",
         "ops.ci.line_budget_guard",
