@@ -19,31 +19,15 @@ from .main import GATEWAY_VERSION, create_app, error_response
 from .provider_chain import AttemptResult, ProviderChainExhausted, execute_chain
 from .rate_limit import RateDecision, SlidingWindowLimiter
 from .sanitization import (
-    # Re-exported (audit 2026-12-28: explicit list replaces the wildcard;
-    # names are sanitization.__all__, preserving gateway.<name> access).
+    # Re-exported (audit 2027-01-01: Rule 12 Hard Cut — ১৬টি zero-consumer alias
+    # বাদ; canonical সেট + masking.ts-mirror capability, sanitization.__all__ দেখুন)।
     SECRET_MASK,
     looks_like_secret_value,
-    mask_api_keys,
-    mask_secret,
     mask_secret_value,
-    mask_secrets,
-    redact,
-    redact_api_keys,
     redact_diagnostic,
-    redact_secrets,
     redact_secrets_in_text,
-    redact_sensitive,
-    redact_sensitive_text,
-    redact_tokens,
     sanitize,
-    sanitize_error,
     sanitize_error_message,
-    sanitize_error_msg,
-    sanitize_error_response,
-    sanitize_message,
-    sanitize_object,
-    sanitize_text,
-    sanitize_value,
 )
 
 __version__ = GATEWAY_VERSION

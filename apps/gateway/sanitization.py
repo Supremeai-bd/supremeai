@@ -124,16 +124,6 @@ def sanitize_error_message(message: Any) -> str:
     return redact_secrets_in_text(message)
 
 
-def sanitize_message(message: Any) -> str:
-    return redact_secrets_in_text(message)
-
-
-def sanitize_error(error: Any) -> str:
-    if hasattr(error, "args") and error.args:
-        return redact_secrets_in_text(str(error))
-    return redact_secrets_in_text(error)
-
-
 def sanitize(value: Any) -> Any:
     if isinstance(value, str):
         return redact_secrets_in_text(value)
@@ -146,54 +136,18 @@ def sanitize(value: Any) -> Any:
     return value
 
 
-def sanitize_value(value: Any) -> Any:
-    return sanitize(value)
-
-
-def sanitize_object(value: Any) -> Any:
-    return sanitize(value)
-
-
-def sanitize_error_response(value: Any) -> Any:
-    return sanitize(value)
-
-
-# Aliases covering possible naming variants.
-redact_secrets = redact_secrets_in_text
-redact = redact_secrets_in_text
-mask_secrets = redact_secrets_in_text
-mask_secret = mask_secret_value
-sanitize_error_msg = sanitize_error_message
-redact_api_keys = redact_secrets_in_text
-mask_api_keys = redact_secrets_in_text
-redact_tokens = redact_secrets_in_text
-redact_sensitive = redact_secrets_in_text
-sanitize_text = redact_secrets_in_text
-redact_sensitive_text = redact_secrets_in_text
-
-
+# বাংলা মন্তব্য (Rule 12 Hard Cut, 2027-01-01): ১৬টি zero-consumer alias/passthrough
+# নাম বাদ (sanitize_message/sanitize_value/sanitize_object/sanitize_error_response/
+# sanitize_error + redact_secrets/redact/mask_secrets/mask_secret/sanitize_error_msg/
+# redact_api_keys/mask_api_keys/redact_tokens/redact_sensitive/sanitize_text/
+# redact_sensitive_text)। Canonical সেট: redact_secrets_in_text → sanitize →
+# sanitize_error_message; masking.ts-mirror value-shape capability অক্ষুণ্ণ।
 __all__ = [
     "SECRET_MASK",
     "looks_like_secret_value",
-    "mask_api_keys",
-    "mask_secret",
     "mask_secret_value",
-    "mask_secrets",
-    "redact",
-    "redact_api_keys",
     "redact_diagnostic",
-    "redact_secrets",
     "redact_secrets_in_text",
-    "redact_sensitive",
-    "redact_sensitive_text",
-    "redact_tokens",
     "sanitize",
-    "sanitize_error",
     "sanitize_error_message",
-    "sanitize_error_msg",
-    "sanitize_error_response",
-    "sanitize_message",
-    "sanitize_object",
-    "sanitize_text",
-    "sanitize_value",
 ]
