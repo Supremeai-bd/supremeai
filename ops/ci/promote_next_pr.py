@@ -78,8 +78,19 @@ def _has_in_progress_checks(pr: dict[str, Any]) -> bool:
     return False
 
 
+def _all_gates_already_green(pr: dict[str, Any]) -> bool:
+    """বাংলা মন্তব্য: core-pr-ci/all-gates ইতিমধ্যে SUCCESS হলে (এবং strict: false)
+    অযথা update-branch করে আবার CI না চালিয়ে সরাসরি merge করা যাবে।"""
+    for check in pr.get("statusCheckRollup") or []:
+        ctx = str(check.get("context") or check.get("name") or "")
+        state = str(check.get("state") or check.get("conclusion") or "").upper()
+        if ctx == "core-pr-ci/all-gates" and state == "SUCCESS":
+            return True
+    return False
+
+
 def wake_next_pr(repo: str, exclude: int | None = None, gh: Gh = _gh) -> dict[str, Any]:
-    """বাংলা: পরের eligible PR-কে update-branch (নয়তো bounded rerun) দিয়ে জাগানো।"""
+    """বাংলা: পরের eligible PR-কে সরাসরি merge (ইতিমধ্যে green হলে), নয়তো update-branch/rerun দিয়ে জাগানো।"""
     exclude = -1 if exclude is None else int(exclude)
     candidates = eligible_next_prs(repo, exclude, gh)
     if not candidates:
@@ -89,6 +100,11 @@ def wake_next_pr(repo: str, exclude: int | None = None, gh: Gh = _gh) -> dict[st
     if _has_in_progress_checks(nxt):
         print(f"::notice::PR #{number} already has in-progress checks; skipping update-branch to avoid cancelling CI.")
         return {"woke": None, "reason": "already_in_progress", "pr": number}
+    if _all_gates_already_green(nxt):
+        mrg = gh(["pr", "merge", str(number), "--repo", repo, "--squash"])
+        if mrg.returncode == 0:
+            print(f"::notice::PR #{number} already passed core-pr-ci/all-gates — merged directly without redundant rerun.")
+            return {"woke": number, "branch": branch, "action": "direct_merge"}
     upd = gh(["api", "-X", "PUT", f"repos/{repo}/pulls/{number}/update-branch"])
     if upd.returncode == 0:
         print(f"::notice::Updated branch {branch} (PR #{number}) against main; fresh synchronize CI triggered.")
