@@ -151,23 +151,32 @@ def selected(**kwargs):
     return {job for job in JOBS if job != "warning-summary" and enabled(job, **kwargs)}
 
 
-def test_default_dispatch_starts_no_maintenance_arms():
-    assert selected() == {RESOLVE}
+def test_default_dispatch_runs_the_full_maintenance_sweep():
+    # বাংলা (fix(ci) #3165, 2026-12-31): manual dispatch = অপারেটরের ঘোষণা —
+    # ডিফল্টই full sweep; Tier-1-only এখন স্পষ্ট opt-out (`-f run_all=false`)।
+    jobs = selected()
+    assert MUTATING <= jobs
+    assert not (jobs & DISABLED)
+    assert "production-passive-baseline" not in jobs
+
+
+def test_explicit_run_all_false_opt_out_keeps_tier1_only():
+    assert selected(values={"run_all": False}) == {RESOLVE}
 
 
 def test_schema_audit_alone_cannot_trigger_mutating_arms():
-    assert selected(arms="db-schema-contract") == {RESOLVE, "db-schema-contract"}
+    assert selected(arms="db-schema-contract", values={"run_all": False}) == {RESOLVE, "db-schema-contract"}
 
 
 @pytest.mark.parametrize("arm", sorted(MUTATING))
 def test_mutating_arm_requires_exact_explicit_selection(arm):
-    assert selected(arms=arm) == {RESOLVE, arm}
+    assert selected(arms=arm, values={"run_all": False}) == {RESOLVE, arm}
     for other in ("", "db-schema-contract", "x-" + arm, arm + "-extra", "db-schema-contract, " + arm):
-        assert not enabled(arm, arms=other)
+        assert not enabled(arm, arms=other, values={"run_all": False})
 
 
 def test_multiple_explicit_arms_without_substring_aliasing():
-    assert selected(arms="db-schema-contract,rate-limit-inventory") == {
+    assert selected(arms="db-schema-contract,rate-limit-inventory", values={"run_all": False}) == {
         RESOLVE, "db-schema-contract", "rate-limit-inventory",
     }
 
@@ -175,14 +184,14 @@ def test_multiple_explicit_arms_without_substring_aliasing():
 @pytest.mark.parametrize("legacy,job", LEGACY.items())
 def test_existing_live_boolean_inputs_stay_compatible_without_blast_radius(legacy, job):
     assert legacy in INPUTS
-    assert selected(values={legacy: True}) == {RESOLVE, job}
+    assert selected(values={legacy: True, "run_all": False}) == {RESOLVE, job}
 
 
 @pytest.mark.parametrize("online", [True, False])
 def test_deep_audit_uses_only_the_correct_runner_tier(online):
     chosen = "deep-audit-local" if online else "deep-audit"
-    assert selected(arms="deep-audit", online=online) == {RESOLVE, chosen}
-    assert selected(values={"run_deep_audit": True}, online=online) == {RESOLVE, chosen}
+    assert selected(arms="deep-audit", online=online, values={"run_all": False}) == {RESOLVE, chosen}
+    assert selected(values={"run_deep_audit": True, "run_all": False}, online=online) == {RESOLVE, chosen}
 
 
 @pytest.mark.parametrize("online", [True, False])
@@ -217,7 +226,7 @@ def test_golden_eval_arm_still_dispatches_harness_and_gate():
 @pytest.mark.parametrize("online", [True, False])
 def test_deep_audit_weekly_jobs_remain_available_by_explicit_dispatch(online):
     chosen = "deep-audit-local" if online else "deep-audit"
-    assert selected(arms="deep-audit", online=online) == {RESOLVE, chosen}
+    assert selected(arms="deep-audit", online=online, values={"run_all": False}) == {RESOLVE, chosen}
 
 
 def test_daily_and_sunday_crons_are_disjoint_at_shared_local_time():
@@ -239,11 +248,20 @@ def test_run_all_remains_explicit_full_sweep_not_passive_rehearsal():
 
 @pytest.mark.parametrize("legacy", [False, True])
 def test_passive_rehearsal_branch_and_run_all_constraints_are_preserved(legacy):
-    kwargs = {"values": {"run_dast": True}} if legacy else {"arms": "production-passive-baseline"}
+    # বাংলা (#3165): ডিফল্ট run_all=true যুগে নিম্ন চেকগুলো opt-out (run_all=false) রেজিমে যাচাই।
+    kwargs = ({"values": {"run_dast": True, "run_all": False}} if legacy
+              else {"arms": "production-passive-baseline", "values": {"run_all": False}})
     assert not enabled("production-passive-baseline", **kwargs)
     assert enabled("production-passive-baseline", main=False, **kwargs)
     kwargs["values"] = {**kwargs.get("values", {}), "run_all": True}
     assert not enabled("production-passive-baseline", main=False, **kwargs)
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_passive_rehearsal_never_joins_the_default_full_sweep(legacy):
+    # বাংলা (#3165): run_all ডিফল্ট true হওয়ার পরেও rehearsal-only arm ডিফল্ট sweep-এ নয়।
+    kwargs = {"values": {"run_dast": True}} if legacy else {"arms": "production-passive-baseline"}
+    assert "production-passive-baseline" not in selected(**kwargs)
 
 
 @pytest.mark.parametrize("job", sorted(DISABLED))
@@ -271,21 +289,22 @@ ARMS = sorted(set(re.findall(r"contains\(format\(',\{0\},', inputs.arms\), ',([^
 @pytest.mark.parametrize("arm", ARMS)
 def test_every_dispatch_selector_is_isolated(arm):
     if arm == "production-passive-baseline":
-        assert selected(arms=arm, main=False) == {arm}
+        assert selected(arms=arm, main=False, values={"run_all": False}) == {arm}
     else:
         job = "deep-audit-local" if arm == "deep-audit" else arm
-        assert selected(arms=arm) == {RESOLVE, *ARM_DEPENDENTS.get(arm, {job})}
+        assert selected(arms=arm, values={"run_all": False}) == {RESOLVE, *ARM_DEPENDENTS.get(arm, {job})}
 
 
 @pytest.mark.parametrize("arms", ["all", "run_all", "*", "unknown-arm", "db-schema-contract-extra"])
 def test_unknown_or_wildcard_arms_do_not_broaden_dispatch(arms):
-    assert selected(arms=arms) == {RESOLVE}
+    # বাংলা (#3165): broadening না-হওয়ার বৈচিত্র্য এখন run_all=false opt-out-এর নিচে।
+    assert selected(arms=arms, values={"run_all": False}) == {RESOLVE}
 
 
 def test_access_control_probes_are_explicit_staging_only():
     # বাংলা: লাইভ HTTP probe — schedule/run_all কখনো চালাবে না; শুধু exact arm।
     job = "access-control-probes"
-    assert selected(arms=job) == {RESOLVE, job}
+    assert selected(arms=job, values={"run_all": False}) == {RESOLVE, job}
     assert job not in selected(event="schedule")
     assert job not in selected(values={"run_all": True})
     assert not enabled(job, arms=job, values={"run_all": True})

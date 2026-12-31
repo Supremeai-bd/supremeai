@@ -84,12 +84,14 @@ on:
   workflow_dispatch:
     inputs:
       run_all:
-        description: "Run ALL jobs at once (manual full sweep)"
+        description: "Run ALL jobs at once (manual full sweep; untick for Tier-1-only)"
         required: false
-        # বাংলা (#1496 dispatch contract, tests/ci/test_maintenance_dispatch_selection.py):
-        # default false — অননুমোদিত manual dispatch কোনো maintenance arm নিজে থেকে
-        # চালায় না; full sweep হলে অপারেটর ঘোষণা করে দিতে হয় (run_all টিক দিয়ে)।
-        default: false
+        # বাংলা (fix(ci) #3165 root-flip, 2026-12-31): manual dispatch নিজেই অপারেটরের
+        # full-sweep ঘোষণা — default true (#1496-এর দিকনির্দেশনা এখন উল্টো: opt-out)।
+        # প্রমাণ: run 52937001030 (run_all ছাড়া → সব জব skip) বনাম 52937518241
+        # (-f run_all=true → সব আর্ম চলে)। Tier-1-only চাইলে স্পষ্ট `-f run_all=false`;
+        # schedule কনটেক্সট অপরিবর্তিত (inputs শুধু workflow_dispatch-এ প্রযোজ্য)।
+        default: true
         type: boolean
       run_garak_redteam:
         description: 'Run weekly LLM red-team garak sweep arm'
