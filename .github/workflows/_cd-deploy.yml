@@ -60,6 +60,9 @@ jobs:
           RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
           RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
           RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
+          # mcp_green-এর ID env পাস না হলে planner তাকে UNREGISTERED ধরে
+          # (#5572 live: force-dispatch-এ mcp_green target হলে release fail)।
+          RENDER_MCP_BACKUP_SERVICE_ID: ${{ vars.RENDER_MCP_BACKUP_SERVICE_ID || secrets.RENDER_MCP_BACKUP_SERVICE_ID }}
           FORCE_DEPLOY: ${{ inputs.force_deploy }}
           DEPLOY_TARGETS: ${{ inputs.target_service || 'all' }}
         id: plan
@@ -323,9 +326,11 @@ jobs:
           RENDER_CORE_SERVICE_ID: ${{ vars.RENDER_CORE_SERVICE_ID }}
           RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
           RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
+          RENDER_MCP_BACKUP_SERVICE_ID: ${{ vars.RENDER_MCP_BACKUP_SERVICE_ID || secrets.RENDER_MCP_BACKUP_SERVICE_ID }}
           RENDER_API_KEY_1: ${{ secrets.RENDER_API_KEY_1 }}
           RENDER_API_KEY_2: ${{ secrets.RENDER_API_KEY_2 }}
           RENDER_API_KEY_3: ${{ secrets.RENDER_API_KEY_3 }}
+          RENDER_API_KEY_4: ${{ secrets.RENDER_API_KEY_4 }}
           RENDER_API_KEY_5: ${{ secrets.RENDER_API_KEY_5 }}
           RENDER_API_KEY_6: ${{ secrets.RENDER_API_KEY_6 }}
           RENDER_API_KEY_7: ${{ secrets.RENDER_API_KEY_7 }}
