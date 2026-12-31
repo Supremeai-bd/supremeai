@@ -13,9 +13,12 @@ App-level helpers are read at call time via ``route_seam`` so monkeypatches on
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import re
+import urllib.parse
+import urllib.request
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -181,6 +184,42 @@ async def _supabase_login_payload(email: str, password: str, admin_email: Option
             close_auth_client(auth_client)
 
 
+async def _verify_turnstile_if_enforced(body: dict, client_ip: str) -> None:
+    """Verify Cloudflare Turnstile token on Gateway auth routes when enforced (Security S1).
+
+    বাংলা মন্তব্য: Pages edge-এর পাশাপাশি সরাসরি Gateway (`api-ulw0.onrender.com`)
+    কল করে captcha বাইপাস ঠেকাতে `TURNSTILE_ENFORCE_GATEWAY=1` + `TURNSTILE_SECRET_KEY`
+    সেট থাকলে login/register-এ Turnstile টোকেন যাচাই বাধ্যতামূলক।
+    """
+    enforce = os.getenv("TURNSTILE_ENFORCE_GATEWAY", "").strip().lower() in {"1", "true", "yes"}
+    secret = os.getenv("TURNSTILE_SECRET_KEY", "").strip()
+    if not (enforce and secret):
+        return
+    token = str(body.get("turnstile_token") or body.get("cf-turnstile-response") or "").strip()
+    if not token:
+        raise HTTPException(status_code=403, detail="Captcha verification required")
+
+    def _siteverify() -> bool:
+        data = urllib.parse.urlencode({"secret": secret, "response": token, "remoteip": client_ip}).encode("utf-8")
+        req = urllib.request.Request(
+            "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+            data=data,
+            method="POST",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+        return bool(payload.get("success"))
+
+    try:
+        ok = await asyncio.to_thread(_siteverify)
+    except Exception as exc:
+        logger.warning("[auth] Turnstile siteverify failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Captcha verification service unavailable") from exc
+    if not ok:
+        raise HTTPException(status_code=403, detail="Captcha verification failed")
+
+
 @router.post("/api/v1/auth/login")
 @router.post("/api/auth/login")
 @router.post("/auth/login")
@@ -191,13 +230,15 @@ async def studio_auth_login(request: Request):
     # Passwords are compared byte-for-byte: never strip user input.
     password = str(body.get("password", ""))
 
-    allowed, retry_after = check_login_attempt(_seam("_client_ip")(request), email)
+    client_ip = _seam("_client_ip")(request)
+    allowed, retry_after = check_login_attempt(client_ip, email)
     if not allowed:
         raise HTTPException(
             status_code=429,
             detail="Too many login attempts. Try again later.",
             headers={"Retry-After": str(int(retry_after) + 1)},
         )
+    await _verify_turnstile_if_enforced(body, client_ip)
 
     admin_email = os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower() or None
     authorized_admin_emails = _seam("_env_admin_emails")()
@@ -240,6 +281,7 @@ async def studio_auth_register(request: Request):
             detail=f"Registration rate limit exceeded. Retry after {int(retry_after)}s.",
             headers={"Retry-After": str(int(retry_after) + 1)},
         )
+    await _verify_turnstile_if_enforced(body, _seam("_client_ip")(request))
 
     # Fail-closed preflight: never persist an account we cannot hand a signed
     # token to (otherwise a keygen outage leaves a row whose retry would 409).
@@ -263,6 +305,7 @@ async def studio_auth_register(request: Request):
         logger.warning("[register] persistence failed for %s: %s", email, type(exc).__name__)
         raise HTTPException(status_code=503, detail="Registration is temporarily unavailable")
 
+    require_email_verify = os.getenv("REQUIRE_EMAIL_VERIFICATION", "").strip().lower() in {"1", "true", "yes"}
     token = _seam("_issue_signed_token")(client_name=f"usr-{record['user_id']}", quota="standard")
     return {
         "token": token,
@@ -271,11 +314,14 @@ async def studio_auth_register(request: Request):
         "user_id": record["user_id"],
         "role": record["role"],
         "permissions": list(_USER_PERMISSIONS),
+        "email_verified": not require_email_verify,
+        "verification_required": require_email_verify,
         "user": {
             "id": record["user_id"],
             "email": record["email"],
             "name": record["name"],
             "role": record["role"],
+            "email_verified": not require_email_verify,
         },
     }
 
