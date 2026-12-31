@@ -37,7 +37,11 @@ HEALTH_SURFACE: list[tuple[str, list[str]]] = [
 
 
 def _route_methods(source: str, app_var: str) -> dict[str, set[str]]:
-    """AST থেকে `<app_var>.<method>("<path>")` ডেকোরেটরের পথ→সেট(মেথড) ম্যাপ।"""
+    """AST থেকে `<app_var>.<method>("<path>")` ডেকোরেটরের পথ→সেট(মেথড) ম্যাপ।
+
+    বাংলা: দুই রূপই চেনা হয় — একক-মেথড ডেকোরেটর (``app.get``/``app.head``) এবং
+    বহু-মেথড ``app.api_route("<path>", methods=[...])`` (gateway-এর DRY রূপ)।
+    """
     tree = ast.parse(source)
     table: dict[str, set[str]] = {}
     for node in ast.walk(tree):
@@ -49,12 +53,21 @@ def _route_methods(source: str, app_var: str) -> dict[str, set[str]]:
             call = dec.func
             if not (isinstance(call.value, ast.Name) and call.value.id == app_var):
                 continue
-            method = call.attr
-            if method not in {"get", "head", "post", "put", "delete", "patch"}:
-                continue
             if not (dec.args and isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str)):
                 continue
-            table.setdefault(dec.args[0].value, set()).add(method.upper())
+            path = dec.args[0].value
+            method = call.attr
+            if method == "api_route":
+                # বহু-মেথড রূপ: methods=["GET", "HEAD"] keyword থেকে সব মেথড নেওয়া
+                methods_kw = next((kw for kw in dec.keywords if kw.arg == "methods"), None)
+                if methods_kw is not None and isinstance(
+                    methods_kw.value, (ast.List, ast.Tuple)
+                ):
+                    for elt in methods_kw.value.elts:
+                        if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                            table.setdefault(path, set()).add(elt.value.upper())
+            elif method in {"get", "head", "post", "put", "delete", "patch"}:
+                table.setdefault(path, set()).add(method.upper())
     return table
 
 
