@@ -404,11 +404,11 @@
   },
   "graph": {
     "modules": 2236,
-    "edges": 5948,
+    "edges": 5949,
     "edge_kinds": {
       "dispatch": 398,
       "dynamic": 61,
-      "import": 4565,
+      "import": 4566,
       "shell": 18,
       "string": 902,
       "type_checking": 4
@@ -74443,6 +74443,7 @@
         "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
+        "ops.ci.secret_hygiene_guard",
         "ops.ci.secret_tools.guard",
         "ops.ci.secret_tools.registry"
       ],

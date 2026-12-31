@@ -510,7 +510,7 @@
 | `ops/ci/scope_intake.py` | Scope intake — Tower/agent task-এর আগে লিখিত scope, পরে enforce। | yes | yes |
 | `ops/ci/secondary_service_probes.py` | Secondary-service runtime evidence probes (issue #1100). | no | - |
 | `ops/ci/secret_graph_regen.py` | Secret graph regen guard (Phase 6 #30): verify secret_graph_nodes/edges are in sync with a | yes | - |
-| `ops/ci/secret_hygiene_guard.py` | Secret hygiene guard (Phase 6) - report-only by default. | yes | - |
+| `ops/ci/secret_hygiene_guard.py` | Secret hygiene guard (Phase 6) - report-only by default. | no | - |
 | `ops/ci/secret_naming_guard.py` | DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/guard.py-তে (Issue #1092 ফেজ ১)। | no | - |
 | `ops/ci/secret_scanner_policy.py` | secret_scanner_policy.py — Guardian gate: scan text/files for leaked secrets. | yes | - |
 | `ops/ci/security_gate.py` | Aggregate machine-readable CI security findings with fail-closed semantics. | no | - |
