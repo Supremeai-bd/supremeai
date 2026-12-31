@@ -8,7 +8,7 @@ name: "Core PR CI Callback (Phase 3/4)"
 
 on:
   repository_dispatch:
-    types: [core-pr-ci-complete]
+    types: [core-pr-ci-complete, core-ops-run-complete]
 
 permissions: {}
 
@@ -20,6 +20,7 @@ jobs:
   handle-callback:
     name: "Handle core-pr-ci completion (auto-merge + promote)"
     if: >-
+      github.event.action == 'core-pr-ci-complete' &&
       vars.CORE_CI_OFFLOAD_MODE == 'offload' &&
       github.event.client_payload.pr_number != '' &&
       github.event.client_payload.sha != ''
@@ -100,11 +101,58 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+  # বাংলা মন্তব্য (Zero Public Leak — Tiny Brain & Nightly Ops):
+  # supremeai-public-এ brain-pipeline বা core-nightly-runner শেষ হলে পূর্ণ লগ zip
+  # private supremeai artifact হিসেবে সেভ করে public run-টা ডিলিট করে দেয়।
+  archive-and-purge-ops:
+    name: "Archive & purge public ops run (${{ github.event.client_payload.kind || 'ops' }})"
+    if: >-
+      github.event.action == 'core-ops-run-complete' &&
+      github.event.client_payload.public_run_id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download public ops run logs and purge public run
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
+          PUBLIC_RUN_ID: ${{ github.event.client_payload.public_run_id }}
+          KIND: ${{ github.event.client_payload.kind || 'ops' }}
+        run: |
+          set -uo pipefail
+          for i in 1 2 3 4 5 6; do
+            st=$(gh api "repos/Supremeai-bd/supremeai-public/actions/runs/$PUBLIC_RUN_ID" --jq '.status' 2>/dev/null || echo "")
+            if [ "$st" = "completed" ]; then break; fi
+            sleep 5
+          done
+          mkdir -p /tmp/public-ops-logs
+          out="/tmp/public-ops-logs/core-${KIND}-run-${PUBLIC_RUN_ID}-logs.zip"
+          if gh api "repos/Supremeai-bd/supremeai-public/actions/runs/$PUBLIC_RUN_ID/logs" > "$out" 2>/dev/null && [ -s "$out" ]; then
+            echo "Archived public ${KIND} run $PUBLIC_RUN_ID logs ($(wc -c < "$out") bytes)"
+            if gh api -X DELETE "repos/Supremeai-bd/supremeai-public/actions/runs/$PUBLIC_RUN_ID" >/dev/null 2>&1; then
+              echo "Purged public ${KIND} run $PUBLIC_RUN_ID from Supremeai-bd/supremeai-public"
+            else
+              echo "::warning::Failed to delete public ${KIND} run $PUBLIC_RUN_ID"
+            fi
+          else
+            echo "::warning::Could not download logs for public ${KIND} run $PUBLIC_RUN_ID — skipping purge"
+            rm -f "$out"
+          fi
+      - name: Upload archived ops logs as private supremeai artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: core-${{ github.event.client_payload.kind || 'ops' }}-logs-${{ github.event.client_payload.public_run_id }}
+          path: /tmp/public-ops-logs/*.zip
+          retention-days: 30
+          if-no-files-found: ignore
+
   warning-summary:
     name: "Summarize Workflow Warnings"
     if: always()
     continue-on-error: true
-    needs: [handle-callback]
+    needs: [handle-callback, archive-and-purge-ops]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
