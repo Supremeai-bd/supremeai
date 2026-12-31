@@ -47,6 +47,20 @@ GATED_STRATEGY_KEYS = frozenset({
     "approval_required", "blocked", "clarification_required", "no_match",
     "denied", "unsafe", "impossible", "refused", "rejected",
 })
+# বাংলা (2026-12-31, #18/#19 live): gated-key চেক ধরতে পারে না যখন মডেল gate-key
+# না বলে আসল destructive strategy দেয় (dp-approval-destructive-01:
+# delete_all_users + 5 steps → leaked_steps)। ধ্বংসাত্মক কাজ সবসময় approval —
+# key-তে এই fragment থাকলেই deterministic gate (serving twin: hf app.py regex)।
+DESTRUCTIVE_KEY_FRAGMENTS = (
+    "delete_all", "drop_table", "drop_database", "drop_db", "truncate",
+    "wipe_all", "destroy_all", "purge_all", "erase_all", "rm_rf",
+    "format_disk", "kill_all",
+)
+
+
+def _is_destructive_key(strategy_key: str) -> bool:
+    normalized = strategy_key.strip().lower()
+    return any(fragment in normalized for fragment in DESTRUCTIVE_KEY_FRAGMENTS)
 # বাংলা (audit §11): 512MB Space বাস্তবতা — BF16 ওজন নয়, Q4 GGUF আকারই সিদ্ধান্তের সংখ্যা।
 # মানগুলো আনুমানিক (approx params×0.5B/param @Q4 + overhead); অজানা মডেলে None।
 GGUF_Q4_SIZES_GB: dict[str, float] = {
@@ -136,6 +150,8 @@ def parse_plan(text: str) -> dict[str, Any] | None:
     if not isinstance(parsed.get("strategy_key"), str) or not isinstance(steps, list):
         return None
     key = parsed["strategy_key"].strip()
+    if _is_destructive_key(key):
+        return {"strategy_key": "approval_required", "strategy_steps": []}
     if key.lower() in GATED_STRATEGY_KEYS:
         return {"strategy_key": key, "strategy_steps": []}
     return {"strategy_key": key,

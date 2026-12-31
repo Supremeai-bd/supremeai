@@ -116,7 +116,12 @@ def _extract_json_payload(rpc_resp: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def run_on_colab(code: str, spec_key: str = "t4", fallback_cpu: bool = True) -> dict[str, Any]:
+def run_on_colab(
+    code: str,
+    spec_key: str = "t4",
+    fallback_cpu: bool = True,
+    exec_timeout: int = 600,
+) -> dict[str, Any]:
     """Create a Colab runtime, execute code, and guarantee cleanup."""
     token = _get_access_token()
     spec = SPEC_MAP.get(spec_key.lower(), SPEC_MAP["t4"])
@@ -146,7 +151,7 @@ def run_on_colab(code: str, spec_key: str = "t4", fallback_cpu: bool = True) -> 
             raise RuntimeError(f"create_session returned no session name: {list(sess.keys())}")
 
         exec_out = _extract_json_payload(
-            _mcp_call(token, "execute_code", {"session": session_name, "code": code}, timeout=600)
+            _mcp_call(token, "execute_code", {"session": session_name, "code": code}, timeout=exec_timeout)
         )
         return {
             "ok": True,
@@ -167,12 +172,63 @@ def run_on_colab(code: str, spec_key: str = "t4", fallback_cpu: bool = True) -> 
                 print(f"[colab_runner] warn: delete_runtime failed: {type(exc).__name__}", file=sys.stderr)
 
 
+def _output_texts(output: Any) -> list[str]:
+    """execute_code output থেকে খোঁজযোগ্য text টুকরো (আগে stdout, পরে serialized)।"""
+    texts: list[str] = []
+    if isinstance(output, dict):
+        for field in ("stdout", "text"):
+            value = output.get(field)
+            if isinstance(value, str) and value:
+                texts.append(value)
+        texts.append(json.dumps(output, ensure_ascii=False, default=str))
+    elif isinstance(output, str):
+        texts.append(output)
+    return texts
+
+
+def extract_marker_payload(output: Any, marker: str) -> str | None:
+    """Colab stdout-এ ``marker``-এর পরের JSON payload বের করে (না পেলে None)।
+
+    বাংলা: compare fast-path-এর সাফল্যের আসল প্রমাণ marker-পরবর্তী বৈধ JSON
+    report — envelope লিখে exit 0 দেওয়া ভুয়া সাফল্য নয় (#17–#19 masked exit-1
+    পাঠের মূল শিক্ষা)।
+    """
+    for text in _output_texts(output):
+        idx = text.rfind(marker)
+        if idx == -1:
+            continue
+        candidate = text[idx + len(marker):].strip()
+        try:
+            json.loads(candidate)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        return candidate
+    return None
+
+
+def _execution_error_tail(output: Any, limit: int = 1200) -> str:
+    """Colab cell-এর executionError-এর traceback লেজ (log-এ সৎ কারণ দেখাতে)।"""
+    if isinstance(output, dict):
+        err = output.get("executionError")
+        if isinstance(err, dict):
+            tail = str(err.get("traceback") or err.get("value") or err.get("name") or "")
+            return tail[-limit:]
+    return ""
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Python code on Google Colab Hosted MCP with guaranteed cleanup.")
     parser.add_argument("--spec", choices=sorted(SPEC_MAP.keys()), default="t4", help="Colab runtime spec")
     parser.add_argument("--script", type=Path, help="Path to Python script to execute")
     parser.add_argument("--code", type=str, help="Inline Python code to execute")
     parser.add_argument("--out", type=Path, help="Optional JSON output report path")
+    parser.add_argument("--timeout", type=int, default=600, help="execute_code timeout in seconds (heavy jobs: raise me)")
+    parser.add_argument(
+        "--out-marker",
+        type=str,
+        default="",
+        help="If set, --out receives the JSON payload printed after this marker in Colab stdout; missing marker or executionError exits 1",
+    )
     parser.add_argument("--no-cpu-fallback", action="store_true", help="Fail instead of falling back to CPU")
     args = parser.parse_args(argv)
 
@@ -193,7 +249,32 @@ def main(argv: list[str] | None = None) -> int:
             "    print('nvidia-smi: absent (cpu runtime)')\n"
         )
 
-    result = run_on_colab(code, spec_key=args.spec, fallback_cpu=not args.no_cpu_fallback)
+    result = run_on_colab(
+        code,
+        spec_key=args.spec,
+        fallback_cpu=not args.no_cpu_fallback,
+        exec_timeout=args.timeout,
+    )
+    if args.out_marker:
+        # বাংলা: marker-mode — সাফল্য মানে Colab আসলেই report ছেপেছে। marker না
+        # পেলে বা cell error থাকলে exit 1 (সৎভাবে), যাতে caller-এর fallback চলে
+        # আর log-এ কারণটা দেখা যায়। Envelope output কখনো report হিসেবে চালানো নয়।
+        payload = extract_marker_payload(result.get("output"), args.out_marker)
+        if payload is None:
+            print(
+                f"[colab_runner] marker {args.out_marker!r} not found in Colab output; "
+                "failing honestly so the caller fallback runs.",
+                file=sys.stderr,
+            )
+            err_tail = _execution_error_tail(result.get("output"))
+            if err_tail:
+                print(err_tail, file=sys.stderr)
+            return 1
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(payload, encoding="utf-8")
+        print(json.dumps({"ok": True, "spec": result["spec_requested"], "runtime": result["runtime"], "marker": args.out_marker}))
+        return 0
     if args.out:
         args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({"ok": result["ok"], "spec": result["spec_requested"], "runtime": result["runtime"]}))
