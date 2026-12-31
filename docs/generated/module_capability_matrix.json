@@ -1,9 +1,9 @@
 {
-  "functional_module_count": 2235,
+  "functional_module_count": 2236,
   "functional_module_inventory": "docs/generated/architecture_gap_map.json",
   "functional_status_counts": {
-    "edges": 5946,
-    "reachable": 2227,
+    "edges": 5950,
+    "reachable": 2228,
     "reachable_pct": 99.6,
     "unreachable": 8
   },
@@ -28530,6 +28530,15 @@
     {
       "capability_signals": [],
       "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/architecture/ssot_sync.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
       "path": "ops/audit/__init__.py"
@@ -33115,5 +33124,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3633
+  "source_file_count": 3634
 }
