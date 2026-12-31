@@ -12,6 +12,7 @@ import argparse
 import http.client
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -24,6 +25,15 @@ from typing import Any
 
 COLAB_MCP_URL = "https://colaboratory.googleapis.com/mcp"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+
+# বাংলা মন্তব্য: free-tier "Create Runtime" quota (HTTP 429) — core lane আর
+# public twin একসাথে dispatch হলে burst হয়ে এক পক্ষ 429 পায় (Tiny Brain
+# public #9, 2026-12-31)। retry ছাড়া সেই পক্ষ নিশ্চিত হারে; তাই 429/5xx-এ
+# exponential backoff + jitter, Retry-After থাকলে সেটাই প্রাধান্য পায়।
+_MCP_MAX_ATTEMPTS = 5
+_MCP_BACKOFF_BASE_SECONDS = 10.0
+_MCP_BACKOFF_CAP_SECONDS = 120.0
+_MCP_RETRYABLE_HTTP = {429, 502, 503, 504}
 
 SPEC_MAP: dict[str, dict[str, str]] = {
     "t4": {"variant": "VARIANT_GPU", "accelerator": "T4", "shape": "SHAPE_STANDARD"},
@@ -66,46 +76,72 @@ def _get_access_token() -> str:
     return token
 
 
+def _retry_delay(exc: urllib.error.HTTPError, attempt: int) -> float:
+    """Backoff সেকেন্ড: Retry-After header থাকলে সেটা (cap সহ), নাহলে exponential + jitter।"""
+    retry_after = None
+    headers = getattr(exc, "headers", None) or getattr(exc, "hdrs", None)
+    if headers is not None:
+        try:
+            retry_after = int(str(headers.get("Retry-After", "")).strip())
+        except (TypeError, ValueError):
+            retry_after = None
+    if retry_after is not None and retry_after >= 0:
+        return min(float(retry_after), _MCP_BACKOFF_CAP_SECONDS)
+    backoff = min(_MCP_BACKOFF_CAP_SECONDS, _MCP_BACKOFF_BASE_SECONDS * (2 ** (attempt - 1)))
+    return backoff + random.uniform(0, 3)
+
+
 def _mcp_call(token: str, tool_name: str, arguments: dict[str, Any], timeout: int = 180) -> dict[str, Any]:
-    """Invoke a Google Colab Hosted MCP tool via JSON-RPC 2.0."""
-    rpc = {
-        "jsonrpc": "2.0",
-        "id": str(uuid.uuid4()),
-        "method": "tools/call",
-        "params": {"name": tool_name, "arguments": arguments},
-    }
-    req = urllib.request.Request(
-        COLAB_MCP_URL,
-        data=json.dumps(rpc).encode("utf-8"),
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json, text/event-stream",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8", errors="replace")
-    except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="replace")[:400]
-        raise RuntimeError(f"Colab MCP HTTP {exc.code} on {tool_name}: {err_body}") from None
-    except (ValueError, http.client.HTTPException) as exc:
-        # বাংলা (#20 live): gateway ~300s silent HTTP কানেকশন কেটে দিলে chunked
-        # read শেষ chunk-size পড়তে b'' পায় → ValueError(base 16)। traceback-এর
-        # বদলে পরিষ্কার কারণ; দীর্ঘ job-এ --poll নাও (কোনো কলই silent থাকে না)।
-        raise RuntimeError(
-            f"Colab MCP connection cut during {tool_name} (chunked read failed: {exc}); "
-            "for long jobs use --poll (background + polling)"
-        ) from None
-    # Handle either direct JSON or SSE `data: {...}` framing
-    for line in reversed(raw.splitlines()):
-        line = line.strip()
-        if line.startswith("data:"):
-            line = line[5:].strip()
-        if line.startswith("{"):
-            return json.loads(line)
-    raise RuntimeError(f"Unexpected MCP response for {tool_name}: {raw[:300]}")
+    """Invoke a Google Colab Hosted MCP tool via JSON-RPC 2.0 (429/5xx-এ backoff retry সহ)।"""
+    for attempt in range(1, _MCP_MAX_ATTEMPTS + 1):
+        rpc = {
+            "jsonrpc": "2.0",
+            "id": str(uuid.uuid4()),
+            "method": "tools/call",
+            "params": {"name": tool_name, "arguments": arguments},
+        }
+        req = urllib.request.Request(
+            COLAB_MCP_URL,
+            data=json.dumps(rpc).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")[:400]
+            if exc.code not in _MCP_RETRYABLE_HTTP or attempt == _MCP_MAX_ATTEMPTS:
+                raise RuntimeError(f"Colab MCP HTTP {exc.code} on {tool_name}: {err_body}") from None
+            delay = _retry_delay(exc, attempt)
+            print(
+                f"Colab MCP HTTP {exc.code} on {tool_name} (attempt {attempt}/{_MCP_MAX_ATTEMPTS})"
+                f" — retrying in {delay:.0f}s (quota/transient)",
+                file=sys.stderr,
+            )
+            time.sleep(delay)
+            continue
+        except (ValueError, http.client.HTTPException) as exc:
+            # বাংলা (#20 live): gateway ~300s silent HTTP কানেকশন কেটে দিলে chunked
+            # read শেষ chunk-size পড়তে b'' পায় → ValueError(base 16)। traceback-এর
+            # বদলে পরিষ্কার কারণ; দীর্ঘ job-এ --poll নাও (কোনো কলই silent থাকে না)।
+            raise RuntimeError(
+                f"Colab MCP connection cut during {tool_name} (chunked read failed: {exc}); "
+                "for long jobs use --poll (background + polling)"
+            ) from None
+        # Handle either direct JSON or SSE `data: {...}` framing
+        for line in reversed(raw.splitlines()):
+            line = line.strip()
+            if line.startswith("data:"):
+                line = line[5:].strip()
+            if line.startswith("{"):
+                return json.loads(line)
+        raise RuntimeError(f"Unexpected MCP response for {tool_name}: {raw[:300]}")
+    raise RuntimeError(f"Colab MCP {tool_name}: retry loop exhausted")  # pragma: no cover
 
 
 def _extract_json_payload(rpc_resp: dict[str, Any]) -> dict[str, Any]:
