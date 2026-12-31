@@ -34,8 +34,12 @@ def _post_row(table: str, row: dict[str, Any]) -> bool:
             "Prefer": "return=minimal",
         },
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return 200 <= resp.status < 300
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return 200 <= resp.status < 300
+    except Exception as exc:  # advisory: টেবিল অনুপস্থিত/network — traceback নয়, skip
+        print(f"[brain_report_writer] skipped {table}: {type(exc).__name__}: {exc}")
+        return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -51,7 +55,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args.input.is_file():
         print(f"[brain_report_writer] input missing: {args.input}")
         return 0
-    data = json.loads(args.input.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(args.input.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        print(f"[brain_report_writer] input unreadable: {exc}")
+        return 0
 
     if args.kind == "compare":
         row = {

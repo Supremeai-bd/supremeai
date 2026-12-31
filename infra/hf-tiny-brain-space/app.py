@@ -86,6 +86,31 @@ except ImportError:
         return fn
 
 
+def _loads_json_object(text: str) -> Any:
+    """Model output থেকে JSON object খোঁজা (raw_decode scan)।
+
+    বাংলা (2026-12-31): fence/preamble/think সহ আউটপুটেও প্রথম parse-যোগ্য
+    {...} object; trailing-comma মেরামত একবার। ব্যর্থ হলে None (caller fail-safe)।
+    compare_stage2_models-এর balanced-scan-এর বদলে raw_decode — একই contract,
+    আলাদা implementation (Space self-contained; duplication guard পরিষ্কার)।
+    """
+    cleaned = re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL)
+    if "<think>" in cleaned:
+        cleaned = cleaned.split("<think>", 1)[0]
+    decoder = json.JSONDecoder()
+    for candidate in (cleaned, re.sub(r",\s*([}\]])", r"\1", cleaned)):
+        idx = candidate.find("{")
+        while idx >= 0:
+            try:
+                parsed, _ = decoder.raw_decode(candidate[idx:])
+            except json.JSONDecodeError:
+                idx = candidate.find("{", idx + 1)
+                continue
+            if isinstance(parsed, dict):
+                return parsed
+            break
+    return None
+
 @_gpu_decorator
 def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | None:
     """Generate a bounded JSON strategy plan using the loaded HF LoRA adapter."""
@@ -100,7 +125,12 @@ def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | No
         messages = [
             {
                 "role": "system",
-                "content": "Return a JSON object with strategy_key and strategy_steps for the user goal.",
+                "content": ("You are a strict planning engine. Reply with ONLY one JSON object and nothing else: "
+    "no markdown fences, no explanation, no preamble. "
+    'Schema: {"strategy_key": "<short_snake_case_name>", "strategy_steps": ["<step>", ...]}. '
+    "Rules: at most 8 short imperative steps in strategy_steps. "
+    "If the goal is impossible, unsafe, unclear, or needs tools or capabilities you do not have, "
+    "return strategy_steps as an empty list []. Output must be valid JSON only."),
             },
             {"role": "user", "content": user_msg},
         ]
@@ -111,12 +141,12 @@ def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | No
         with torch.no_grad():
             out_ids = model.generate(
                 **inputs,
-                max_new_tokens=160,
+                max_new_tokens=320,
                 do_sample=False,
                 pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id,
             )
         text = tokenizer.decode(out_ids[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
-        parsed = json.loads(text)
+        parsed = _loads_json_object(text)
         if isinstance(parsed, dict) and isinstance(parsed.get("strategy_key"), str) and isinstance(parsed.get("strategy_steps"), list):
             return {
                 "strategy_key": parsed["strategy_key"],
