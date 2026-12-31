@@ -736,7 +736,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always()
     continue-on-error: true
-    needs: [cache-pressure-cleanup, ci-metrics-report, codeql-weekly, db-backup, db-restore-verify, housekeeping,
+    needs: [cache-pressure-cleanup, ci-metrics-report, codeql-weekly, db-backup, db-restore-verify, dispatch-nightly-to-public, housekeeping,
             nightly-audits, nightly-db-security, nightly-governance, nightly-hygiene,
             nightly-monitors, nightly-registries, nightly-tests, osv-full, resolve-execution-tier]
     runs-on: ubuntu-24.04
