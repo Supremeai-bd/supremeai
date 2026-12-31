@@ -684,12 +684,19 @@ jobs:
             echo "Open [Graph Audit] issue exists — skipping duplicate"
           fi
 
+      # বাংলা মন্তব্য (#3118 রুট-কজ #৩ সম্পূর্ণ — অপশন C): --refresh --audit
+      # persist হওয়া গ্রাফ (root graph.json + docs/generated/graph.json mirror)
+      # এখন রিপোর্ট-artifact-এর সাথেই হ্যান্ডঅফ হয় — আগে শুধু রিপোর্ট যেত,
+      # runner শেষ হলে গ্রাফই হারাত; ফলে নিয়মিত গ্রাফ হ্যান্ডঅফ লেন অসম্পূর্ণ ছিল।
       - name: Upload graph health report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: graph-health-${{ github.run_id }}
-          path: ci-reports/graph_health.*
+          path: |
+            ci-reports/graph_health.*
+            graph.json
+            docs/generated/graph.json
           if-no-files-found: ignore
           retention-days: 14
 
