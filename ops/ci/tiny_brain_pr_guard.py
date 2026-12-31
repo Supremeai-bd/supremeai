@@ -67,8 +67,7 @@ HEAVY_JOBS = {
 # সব required CI সবুজ হলে স্বয়ংক্রিয়ভাবে merge হয়।
 GATE_PATHS = {
     ".github/codeowners",
-    ".github/workflows/pr-queue-controller.yml",
-    ".github/workflows/pr-queue-events.yml",  # বাংলা: labeled-wake/base-retarget relay (controller থেকে আলাদা)।
+    # বাংলা (fix(ci) #3169 Phase-1): অবসরপ্রাপ্ত pr-queue-controller/events.yml এন্ট্রি কাটা — ফাইলই নেই।
     ".github/actions/sync-pr-queue/action.yml",  # বাংলা: privileged queue mutation-এর shared execution।
     "config/owner_approvers.json",
     # বাংলা: trusted CI-র package initializer/bootstrap বদলালেও import-কোড বদলায়।

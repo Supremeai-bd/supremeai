@@ -220,24 +220,3 @@ def tracker_gh(args: list[str]) -> str:
                                    env=env, timeout=60)
 
 
-def merge_gate_gh(args: tuple[str, ...], command: list[str], scope_markers: tuple[str, ...]) -> str:
-    """বাংলা: scope-ত্রুটিতেই কেবল একবার অনুমোদিত fallback; অন্য ত্রুটি fail-closed।"""
-    err = ""
-    try:
-        res = subprocess.run(command, capture_output=True, text=True, timeout=60, check=False)  # nosec B603 - list argv, shell=False
-        if res.returncode == 0:
-            return res.stdout.strip()
-        err = res.stderr or ""
-    except Exception as exc:
-        err = str(exc)
-    fb = (os.environ.get("GH_FALLBACK_TOKEN") or "").strip()
-    cur = (os.environ.get("GH_TOKEN") or "").strip()
-    if not fb or fb == cur or not any(m in err.lower() for m in scope_markers):
-        raise RuntimeError(f"gh {' '.join(args[:2])}… failed: {err[:200]}")
-    res2 = subprocess.run(  # nosec B603 - list argv, shell=False
-        command, capture_output=True, text=True, timeout=60, check=False,
-        env={**os.environ, "GH_TOKEN": fb},
-    )
-    if res2.returncode != 0:
-        raise RuntimeError(f"gh {' '.join(args[:2])}… failed (primary+fallback): {res2.stderr[:200]}")
-    return res2.stdout.strip()

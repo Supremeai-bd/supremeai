@@ -10,9 +10,9 @@
      কেন admin লাগবে তার তালিকা একটি মন্তব্যে, তারপর `bundle`।
   2. `bundle`: একাধিক অপেক্ষমাণ admin PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold
      (pr_queue_consolidation.fold_branch) → একটিই PR, একবার Approve।
-  3. org owner PR-এর "Approve" বাটন চাপলে pr-queue-controller.yml → `approved`:
-     approver allowlist-এ আছে কি না দেখে লেবেল সরায়; rerun নিজে নয় — Rank-1 waker: PR আসল Rank-1
-     হলেই update (base পুরোনো) বা শুধু landing (base বর্তমান), নইলে Rank 1-এর অপেক্ষা।
+  3. org owner PR-এর "Approve" বাটন চাপলে ci-pr.yml-এর approval-release ধাপ → `approved`
+     (fix(ci) #3168): approver allowlist-এ আছে কি না দেখে লেবেল সরায়; একই review-approved রানে
+     precheck পরিষ্কার অবস্থায় চলে full CI নেয়।
      merge-এর চূড়ান্ত কর্তৃপক্ষ তবুও trusted-base guard (owner_approval যাচাই)।
 এই স্ক্রিপ্ট কখনো merge করে না।
 """
@@ -60,8 +60,6 @@ SKIP_LABELS = set(_canonical_labels(
     "queue:needs-fix", "hold:ci-failed", "hold:needs-fix", "queue:blocked",
     "hold:fold-conflict", "queue:no-consolidate",
 ))
-LANDING_JOB = "PR Landing Decision"
-OWNER_HOLD_JOB = "Owner Review Hold (out of queue)"
 CI_FAILED = "hold:ci-failed"
 MAX_FOLDS = 5
 
@@ -350,17 +348,6 @@ def _wake_rank1(repo: str) -> bool:
     return done.returncode == 0
 
 
-def _only_hold_publication_failed(repo: str, pr: dict, api: Gh) -> bool:
-    """বাংলা: বর্তমান head-এ একমাত্র লাল check `Owner Review Hold` আর landing সবুজ — অর্থাৎ CI pass, শুধু hold
-    লেখা ব্যর্থ। প্রমাণ না পেলে False (fail-closed)।"""
-    sha = str((pr.get("head") or {}).get("sha") or "")
-    data = api(f"repos/{repo}/commits/{sha}/check-runs?per_page=100", check=False) if sha else None
-    runs = [r for r in (data or {}).get("check_runs") or [] if isinstance(r, dict)]
-    failed = {r.get("name") for r in runs if r.get("conclusion") in {"failure", "timed_out", "cancelled", "action_required"}}
-    landed = any(r.get("name") == LANDING_JOB and r.get("conclusion") == "success" for r in runs)
-    return bool(runs) and landed and failed == {OWNER_HOLD_JOB}
-
-
 def _no_wake(_repo: str) -> bool:
     """বাংলা: wake এই job-এ নয় — পরের queue-sync job (lock-এর ভেতরে) করে।"""
     return False
@@ -382,15 +369,10 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
     if pr.get("state") != "open":
         return {"released": False, "reason": "no_owner_hold"}
     if not _has(pr, NEEDS_OWNER_REVIEW):
-        if CI_FAILED in _labels(pr) and _only_hold_publication_failed(repo, pr, api):
-            # বাংলা (#2057): hold job নিজেই ব্যর্থ (label/comment লেখা হয়নি) → sync `hold:ci-failed` দিল, আর
-            # Approve কিছুই ছাড়াতে পারত না। CI-র বাকি সব সবুজ, তাই owner-এর Approve এই ব্যর্থতাকেও ছাড়ায়।
-            _delete_label(api, repo, number, CI_FAILED)
-            action = "queue_sync" if not wake else ("wake_rank1" if waker(repo) else "await_queue")
-            api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
-                "body": f"✅ @{reviewer} (org owner) Approve করেছেন — owner-hold publication ব্যর্থ হয়েছিল (CI বাকি সব সবুজ); "
-                        f"hold:ci-failed উঠল, PR queue-তে ফিরল (`{action}`)।"})
-            return {"released": True, "action": action, "reason": "hold_publication_failed"}
+        # বাংলা (fix(ci) #3169 Phase-1): পুরনো #2057 শাখাটি কাটা হলো — তার check-নাম `PR Landing Decision`/
+        # `Owner Review Hold (out of queue)` অবসরপ্রাপ্ত PR-queue lane-এর ছিল, আজ কোনো workflow-তে নেই, তাই
+        # `_only_hold_publication_failed` কখনোই সত্য হতো না (মৃত পাথ)। hold:ci-failed এখন শুধু সবুজ CI-প্রমাণে
+        # ছাড়ে (pr_ci_runs.green_pr_ci — sync_pr_queue_labels-এর `_ci_hold_sticky`)।
         if not _drop_ai_value_hold(repo, number, pr, api):
             return {"released": False, "reason": "no_owner_hold"}
         action = "queue_sync" if not wake else ("wake_rank1" if waker(repo) else "await_queue")
@@ -401,8 +383,7 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
     _drop_ai_value_hold(repo, number, pr, api)  # বাংলা: একই Approve দুই hold-ই ছাড়ে
     # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): CI pass করা PR approval বা rank-এর অপেক্ষায় থাকলে Rank 1 না হওয়া পর্যন্ত
     # কোনো rerun নয়। তাই এখানে সরাসরি rerun/update নয় — শুধু Rank-1 waker: এই PR এখন আসল Rank-1 হলে
-    # base পুরোনো → update-branch (full CI), base বর্তমান → শুধু landing job; Rank-1 না হলে কিছুই নয়, পরে
-    # `queue:rank-1` label পেলে labeled-wake (queue_landing_hold) শুধু landing চালায়।
+    # update-branch (base পুরোনো → full CI), Rank-1 না হলে কিছুই নয় (promote-next engine জাগাবে)।
     action = "queue_sync" if not wake else ("wake_rank1" if waker(repo) else "await_queue")
     api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
         "body": f"✅ @{reviewer} (org owner) Approve করেছেন — admin hold উঠল, PR queue-তে ফিরল (`{action}`)।"})

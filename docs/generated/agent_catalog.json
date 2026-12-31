@@ -2,10 +2,10 @@
   "counts": {
     "manual_missing_on_disk": 0,
     "manual_tools": 81,
-    "ops_cli": 340,
+    "ops_cli": 337,
     "tower_tools": 219
   },
-  "generatedAt": "2026-12-31T11:08:54Z",
+  "generatedAt": "2026-12-31T11:47:46Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -2181,18 +2181,6 @@
     },
     {
       "flags": [
-        "--branch-name",
-        "--discover"
-      ],
-      "has_format_flag": false,
-      "has_main": true,
-      "manual": null,
-      "path": "ops/ci/mark_branch_state.py",
-      "purpose": "Branch State Manager — lightweight label transitions (#4200).",
-      "supports_json": false
-    },
-    {
-      "flags": [
         "--self-test",
         "--files",
         "--all"
@@ -2326,20 +2314,6 @@
       "manual": null,
       "path": "ops/ci/memory_consolidation_guard.py",
       "purpose": "memory_consolidation_guard.py — Guardian gate for Memory (dedup/contradiction).",
-      "supports_json": false
-    },
-    {
-      "flags": [
-        "--pr",
-        "--scan",
-        "--execute",
-        "--limit"
-      ],
-      "has_format_flag": false,
-      "has_main": true,
-      "manual": null,
-      "path": "ops/ci/merge_gate.py",
-      "purpose": "Merge Gate (Sequential Landing Controller) — Pipeline 2 of the 3-Pipeline Law.",
       "supports_json": false
     },
     {
@@ -3137,19 +3111,6 @@
       "manual": null,
       "path": "ops/ci/pytest_progress_beacon.py",
       "purpose": "ops/ci/pytest_progress_beacon.py — ব্যাটারি কোথায় আটকে আছে, লগ ছাড়াই (#2220)।",
-      "supports_json": false
-    },
-    {
-      "flags": [
-        "--repo",
-        "--pr",
-        "--head-sha"
-      ],
-      "has_format_flag": false,
-      "has_main": true,
-      "manual": null,
-      "path": "ops/ci/queue_landing_hold.py",
-      "purpose": "বাংলা (#2046): parallel CI-তে সবুজ কিন্তু Rank 1-এর অপেক্ষায় আটকে থাকা PR-এর landing gate জাগানো।",
       "supports_json": false
     },
     {

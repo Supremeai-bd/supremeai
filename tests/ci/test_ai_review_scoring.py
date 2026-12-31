@@ -18,19 +18,23 @@ import pr_queue_consolidation as pqc  # noqa: E402
 GOOD = {"recommendation": "MERGE", "value": 96, "security_risk": 2, "summary_bn": "s", "ci_advice_bn": "পুরোনো"}
 
 
-def _ci(monkeypatch, failed):
+def _ci(monkeypatch, failed, verdict=None):
     jobs = {"jobs": [{"id": i, "name": n, "conclusion": "failure"} for i, n in enumerate(failed)]}
     monkeypatch.setattr(review, "_gh_json", lambda args, run: jobs if "/jobs" in args[0] else [])
-    return review.ci_status("o/r", "123", "failure" if failed else "success")
+    # বাংলা: verdict আলাদা দিলে failed-জব না-থাকা "aggregator-লাল" নকল করা যায় (#3169 চুক্তি)।
+    return review.ci_status("o/r", "123", verdict or ("failure" if failed else "success"))
 
 
 def test_gate_only_red_is_infra_and_does_not_change_the_verdict(monkeypatch):
-    infra = _ci(monkeypatch, ["PR Verification"])
+    # বাংলা (#3169 Phase-1 চুক্তি): GATE_JOBS-এর নামগুলো (PR Verification/PR Landing
+    # Decision) অবসরপ্রাপ্ত লেনের ছিল। infra-শ্রেণি এখন সৎ-সরল: run-verdict লাল কিন্তু
+    # কোনো নাম-নেই (aggregator/upstream প্রতিধ্বনি) — নাম-থাকা যেকোনো লাল জব = কোড।
+    infra = _ci(monkeypatch, [], verdict="failure")
     assert infra["state"] == "failed" and infra["kind"] == "infra"
     assert review.combine(GOOD, {}, [], set(), infra)["recommendation"] == "MERGE"
     body = review.render(GOOD, review.combine(GOOD, {}, [], set(), infra), {}, {}, "g/a", "fp", infra)
     assert "কোডের ব্যর্থতা নয়" in body
-    code = _ci(monkeypatch, ["PR Verification", "Tier 1: Cheap fatal syntax & workflow checks"])
+    code = _ci(monkeypatch, ["PR Checks (Tier 1: syntax + guards + fast suite + readiness)"])
     assert code["kind"] == "code" and review.combine(GOOD, {}, [], set(), code)["recommendation"] == "CHANGES"
     assert _ci(monkeypatch, [])["kind"] == ""
     # বাংলা: kind ছাড়া পুরোনো ci-dict = কোড-ব্যর্থতা ধরা (রক্ষণশীল)
