@@ -364,6 +364,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -404,9 +405,9 @@
   },
   "graph": {
     "modules": 2238,
-    "edges": 5952,
+    "edges": 5953,
     "edge_kinds": {
-      "dispatch": 400,
+      "dispatch": 401,
       "dynamic": 61,
       "import": 4567,
       "shell": 18,
@@ -830,9 +831,9 @@
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
       "@.pre-commit-config.yaml": 4,
+      "@.github/workflows/pr-queue-advance.yml": 3,
       "@.github/actions/live-smoke/action.yml": 2,
       "@.github/actions/select-gh-token/action.yml": 2,
-      "@.github/workflows/pr-queue-advance.yml": 2,
       "@skills/ai-knowledge-acquisition/SKILL.md": 2
     }
   },
@@ -75569,6 +75570,7 @@
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/pr-queue-advance.yml",
         "@.github/workflows/unified-pipeline.yml"
       ],
       "via": [
@@ -75576,6 +75578,7 @@
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/pr-queue-advance.yml",
         "@.github/workflows/unified-pipeline.yml"
       ],
       "kind": "import"
