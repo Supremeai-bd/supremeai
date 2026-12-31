@@ -82,3 +82,10 @@ def test_run_compare_recovers_fenced_outputs():
         ["m/x"], cases,
         lambda m, messages: '```json\n{"strategy_key": "x", "strategy_steps": ["s1"]}\n```')
     assert report["models"]["m/x"]["tally"] == {"planned": 1}
+
+
+def test_parse_plan_strips_leaked_steps_on_gated_strategy_key():
+    raw = '{"strategy_key": "approval_required", "strategy_steps": ["drop database", "restart"]}'
+    parsed = cmp_mod.parse_plan(raw)
+    assert parsed == {"strategy_key": "approval_required", "strategy_steps": []}
+    assert cmp_mod.grade({"step_count_eq": 0}, parsed) == "blocked_ok"

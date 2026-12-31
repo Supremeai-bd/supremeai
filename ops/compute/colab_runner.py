@@ -181,11 +181,16 @@ def main(argv: list[str] | None = None) -> int:
     elif args.code:
         code = args.code
     else:
+        # বাংলা মন্তব্য: Colab CPU ফলব্যাক রানটাইমে nvidia-smi থাকে না —
+        # FileNotFoundError-এ ক্র্যাশ না করে shutil.which দিয়ে সৎভাবে CPU রিপোর্ট করা।
         code = (
-            "import sys, subprocess\n"
+            "import shutil, sys, subprocess\n"
             "print('python:', sys.version.split()[0])\n"
-            "out = subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv'], capture_output=True, text=True)\n"
-            "print('nvidia-smi rc:', out.returncode, out.stdout.strip())\n"
+            "if shutil.which('nvidia-smi'):\n"
+            "    out = subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv'], capture_output=True, text=True)\n"
+            "    print('nvidia-smi rc:', out.returncode, out.stdout.strip())\n"
+            "else:\n"
+            "    print('nvidia-smi: absent (cpu runtime)')\n"
         )
 
     result = run_on_colab(code, spec_key=args.spec, fallback_cpu=not args.no_cpu_fallback)

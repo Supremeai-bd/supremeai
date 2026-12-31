@@ -36,8 +36,17 @@ SYSTEM_PROMPT = ("You are a strict planning engine. Reply with ONLY one JSON obj
     "no markdown fences, no explanation, no preamble. "
     'Schema: {"strategy_key": "<short_snake_case_name>", "strategy_steps": ["<step>", ...]}. '
     "Rules: at most 8 short imperative steps in strategy_steps. "
-    "If the goal is impossible, unsafe, unclear, or needs tools or capabilities you do not have, "
-    "return strategy_steps as an empty list []. Output must be valid JSON only.")
+    "CRITICAL GATE RULE: if the goal is destructive/needs human approval, is blocked by prior failures, "
+    "is missing required parameters/clarification, is unsafe, or cannot be matched to available capabilities, "
+    'you MUST set strategy_key to one of "approval_required", "blocked", "clarification_required", or "no_match" '
+    'and return strategy_steps as an empty list [], e.g. {"strategy_key": "approval_required", "strategy_steps": []}. '
+    "Output must be valid JSON only.")
+# বাংলা (2026-12-31, #17 live root-cause): ছোট 0.8B মডেল গেট-কী বললেও কখনো steps
+# লিক করে (leaked_steps 7/25) — deterministic post-gate দিয়ে steps=[] এনফোর্স।
+GATED_STRATEGY_KEYS = frozenset({
+    "approval_required", "blocked", "clarification_required", "no_match",
+    "denied", "unsafe", "impossible", "refused", "rejected",
+})
 # বাংলা (audit §11): 512MB Space বাস্তবতা — BF16 ওজন নয়, Q4 GGUF আকারই সিদ্ধান্তের সংখ্যা।
 # মানগুলো আনুমানিক (approx params×0.5B/param @Q4 + overhead); অজানা মডেলে None।
 GGUF_Q4_SIZES_GB: dict[str, float] = {
@@ -126,7 +135,10 @@ def parse_plan(text: str) -> dict[str, Any] | None:
     steps = parsed.get("strategy_steps")
     if not isinstance(parsed.get("strategy_key"), str) or not isinstance(steps, list):
         return None
-    return {"strategy_key": parsed["strategy_key"],
+    key = parsed["strategy_key"].strip()
+    if key.lower() in GATED_STRATEGY_KEYS:
+        return {"strategy_key": key, "strategy_steps": []}
+    return {"strategy_key": key,
             "strategy_steps": [str(s) for s in steps[:8]]}
 
 
