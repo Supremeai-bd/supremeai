@@ -93,6 +93,30 @@ jobs:
         if: steps.owner-precheck.outputs.held == 'true'
         run: |
           echo "::notice title=HELD — admin approval required::PR #${{ github.event.pull_request.number }} trusted owner/admin approval er jonno hold e ache — tai ei run e Fast Preflight shoho baki shob job skip kora holo (workflow effectively stopped). Current head e Approve korlei porer run e full CI (Fast Preflight + Tier 1/2 + CodeQL/Trivy/OSV) cholbe."
+      # বাংলা (2027-01-01 owner directive): offload মোডে Admin Approve হলে
+      # core-pr-ci আগে থেকেই pass (success) থাকলে সাথে সাথে squash-merge হবে,
+      # আর চলমান থাকলে cancel/re-run না করে callback-এ মার্জের অপেক্ষা করবে।
+      - name: Merge immediately on approval if core-pr-ci already passed (offload mode)
+        if: >-
+          github.event_name == 'pull_request_review' &&
+          github.event.review.state == 'approved' &&
+          vars.CORE_CI_OFFLOAD_MODE == 'offload' &&
+          steps.owner-precheck.outputs.held != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          STATUS="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/status" \
+            --jq '.statuses[] | select(.context == "core-pr-ci/all-gates") | .state' | head -n 1 || true)"
+          echo "core-pr-ci/all-gates status on ${HEAD_SHA}: ${STATUS:-none}"
+          if [ "$STATUS" = "success" ]; then
+            echo "Admin approved and core-pr-ci/all-gates already passed — merging PR #${PR_NUMBER}..."
+            gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash \
+              || gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash \
+              || true
+          fi
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
   #    ব্যয়বহুল job-গুলোর আগে। পদক্ষেপগুলো checks job-এর হুবহু অংশ (equivalence অক্ষত;
   #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
@@ -108,6 +132,7 @@ jobs:
       !cancelled() &&
       needs.owner-precheck.result == 'success' &&
       (needs.owner-precheck.outputs.held != 'true' || vars.CORE_CI_OFFLOAD_MODE == 'offload') &&
+      (github.event_name != 'pull_request_review' || vars.CORE_CI_OFFLOAD_MODE != 'offload') &&
       (needs.autofix-preflight.result == 'success' || needs.autofix-preflight.result == 'skipped') &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || (github.event_name == 'pull_request_review' && github.event.review.state == 'approved')) &&
@@ -946,6 +971,7 @@ jobs:
       !cancelled() &&
       needs.owner-precheck.result == 'success' &&
       (needs.owner-precheck.outputs.held != 'true' || vars.CORE_CI_OFFLOAD_MODE == 'offload') &&
+      (github.event_name != 'pull_request_review' || vars.CORE_CI_OFFLOAD_MODE != 'offload') &&
       (vars.CORE_CI_OFFLOAD_MODE == 'offload' || (needs.rank-gate.outputs.is_rank_1 == 'true' && needs.rank-gate.outputs.fresh == 'true')) &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
@@ -1440,6 +1466,7 @@ jobs:
       !cancelled() &&
       needs.owner-precheck.result == 'success' &&
       (needs.owner-precheck.outputs.held != 'true' || vars.CORE_CI_OFFLOAD_MODE == 'offload') &&
+      (github.event_name != 'pull_request_review' || vars.CORE_CI_OFFLOAD_MODE != 'offload') &&
       needs.fast-preflight.result == 'success' &&
       (vars.CORE_CI_OFFLOAD_MODE == 'offload' || (needs.rank-gate.outputs.is_rank_1 == 'true' && needs.rank-gate.outputs.fresh == 'true')) &&
       vars.CORE_CI_OFFLOAD_MODE != 'local' &&
