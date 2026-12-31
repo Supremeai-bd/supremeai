@@ -28,7 +28,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODELS = ["Qwen/Qwen2.5-0.5B-Instruct", "Qwen/Qwen3.5-0.8B"]
+# বাংলা (2027-01-01, #20/#21 live প্রমাণ): Qwen2.5-0.5B-Instruct (planned 0/25,
+# parse_fail 12/25) ফরম্যাট ফ্লোরের নিচে — বাদ দিয়ে Qwen3.5-0.8B-এ ফোকাস।
+DEFAULT_MODELS = ["Qwen/Qwen3.5-0.8B"]
 # বাংলা (2026-12-31, #15/#16 live root-cause): দুর্বল এক-লাইন prompt-এ ছোট মডেল
 # fence/preamble/steps-leak সহ আউটপুট দিত (parse_fail 19+5, leaked_steps 7)।
 # Strict JSON contract + blocked→empty-steps নিয়ম app.py serving-এর সাথেও shared।
