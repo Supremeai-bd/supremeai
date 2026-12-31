@@ -1333,7 +1333,12 @@ async def decide_capability_proposal(proposal_id: str, request: Request,
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail="Proposal not found.")
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        # বাংলা মন্তব্য (CWE-209, #1840): raw exception string response body-তে না পাঠিয়ে fixed literal দিই।
+        logger.warning("capability proposal decision rejected (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid capability proposal decision request.",
+        ) from None
     _onb.save_store(_onb.store_path(), rows)
     return {"proposal": decided}
 
