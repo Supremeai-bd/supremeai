@@ -87,8 +87,14 @@ services:
     # GitHub Actions owns selective deployment. Keeping Render native
     # autoDeploy enabled would rebuild this service on every main commit.
     autoDeploy: false
-    dockerfilePath: apps/browser/Dockerfile
-    dockerContext: apps/browser
+    # বাংলা মন্তব্য (drift-audit 2026-12-31): আগে dockerfilePath apps/browser/Dockerfile +
+    # dockerContext apps/browser লেখা ছিল — ফলাফল একই ফাইল হলেও লাইভ সার্ভিসের বানান
+    # (rootDir: apps/browser + dockerfilePath: ./Dockerfile + dockerContext: .) ভিন্ন, তাই
+    # check_render_config_drift প্রতি রানে ভুয়া DRIFT দিত। IaC এখন যাচাইকৃত-কার্যরত লাইভ আকৃতিই
+    # মিরর করে — rootDir-এর ভেতরে Dockerfile, context রুট।
+    rootDir: apps/browser
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /health
     envVars:
       - key: GEMINI_PROFILE_DIR
