@@ -529,5 +529,48 @@ class LoaderStdlibContractTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
 
 
+class GraphQLSchemaContractTests(unittest.TestCase):
+    """#3217-রেগ্রেশন: GitHub GraphQL এনাম-রিনেম (PRState → PullRequestState) চুক্তি।"""
+
+    def _fake_opener(self, captured: dict):
+        import io as _io
+        import json as _json
+
+        class _Resp:
+            def __init__(self, body: bytes):
+                self._buf = _io.BytesIO(body)
+                self.headers = {}
+
+            def read(self):
+                return self._buf.read()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        def opener(req, timeout=30):
+            captured["query"] = req.data.decode()
+            page = {"nodes": [{"number": 7, "body": "",
+                               "closingIssuesReferences": {"nodes": [], "pageInfo": {"hasNextPage": False}}}],
+                    "pageInfo": {"hasNextPage": False}}
+            body = {"data": {"repository": {"pullRequests": page}}}
+            return _Resp(_json.dumps(body).encode())
+
+        return opener
+
+    def test_merged_pr_evidence_query_uses_current_pullrequeststate_enum(self):
+        # বাংলা মন্তব্য (#3217): GitHub-এর GraphQL স্কিমায় পুরনো `PRState` ইনপুট-টাইপ
+        # আর নেই (`PRState isn't a defined input type` → প্রতি রাতে reconcile লাল)।
+        # চুক্তি: কোয়েরি বর্তমান `[PullRequestState!]!` টাইপ ব্যবহার করবে।
+        captured: dict = {}
+        api = life.GitHub(token="t", opener=self._fake_opener(captured))
+        prs = api._merged_prs("Supremeai-bd/supremeai")
+        self.assertEqual(prs[0]["number"], 7)
+        self.assertIn("$states:[PullRequestState!]!", captured["query"])
+        self.assertNotIn("[PRState!]", captured["query"])
+
+
 if __name__ == "__main__":
     unittest.main()

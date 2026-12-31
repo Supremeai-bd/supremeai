@@ -77,7 +77,7 @@ def _iso_values(**overrides):
     return vals
 
 
-def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, values=None, schedule=DAILY_SCHEDULE):
+def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, values=None, schedule=DAILY_SCHEDULE, repo_vars=None):
     # বাংলা: শুধু এই expression grammar ব্যাখ্যা করি; eval/shell/network চালাই না।
     condition = JOBS[job].get("if", True)
     if isinstance(condition, bool):
@@ -110,6 +110,10 @@ def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, 
     for key in sorted(replacements, key=len, reverse=True):
         condition = condition.replace(key, repr(replacements[key]))
     condition = re.sub(r"inputs\.(\w+)", lambda m: repr(settings.get(m[1], "")), condition)
+    # বাংলা (#3217): `vars.<NAME>` — repo-variable context (CORE_NIGHTLY_OFFLOAD_MODE)।
+    # মডেল: unset → খালি স্ট্রিং (shadow-mode default, বিদ্যমান টেস্ট-অর্থ অপরিবর্তিত)।
+    _vars = dict(repo_vars or {})
+    condition = re.sub(r"vars\.(\w+)", lambda m: repr(_vars.get(m[1], "")), condition)
     condition = condition.replace("&&", " and ").replace("||", " or ")
 
     def visit(node):
@@ -326,3 +330,32 @@ def test_access_control_probes_are_explicit_staging_only():
     assert "ops/ci/tenant_negative_battery.py" in steps  # #2578: scripts/ → ops/
     assert "ops/security/idor_runtime_matrix.py" in steps
     assert "production host" in steps
+
+
+# বাংলা (#3217): CORE_NIGHTLY_OFFLOAD_MODE — nightly heavy-arm double-execution
+# বন্ধের চুক্তি। offload=on হলে ডুপ্লিকেটেড ভারী arm লোকালে স্কিপ (public runner একবার চালায়);
+# unset (shadow default) হলে আগের মতোই লোকালে চলে।
+OFFLOAD_HEAVY_ARMS = {"chaos-suite", "browser-e2e", "full-suite-ratchet", "codeql-weekly", "osv-full"}
+
+
+def test_offload_mode_skips_duplicated_heavy_arms_locally():
+    offload = {"CORE_NIGHTLY_OFFLOAD_MODE": "offload"}
+    jobs = selected(schedule=WEEKLY_SCHEDULE, repo_vars=offload)
+    for arm in OFFLOAD_HEAVY_ARMS:
+        assert arm not in jobs, f"offload-মোডে {arm} লোকালে চলা নিষিদ্ধ — public runner-ই চালায়"
+    assert "dispatch-nightly-to-public" not in jobs  # bridge infrastructure, selected() থেকে বাদই
+
+
+def test_shadow_mode_default_keeps_heavy_arms_local():
+    # বাংলা: repo variable unset → আগের আচরণ অক্ষত (shadow double-run)।
+    jobs = selected(schedule=WEEKLY_SCHEDULE)
+    assert OFFLOAD_HEAVY_ARMS <= jobs, "shadow-ডিফল্টে ভারী weekly arm-গুলো লোকালে চলবেই"
+
+
+def test_offload_mode_daily_arms_unaffected():
+    # বাংলা: offload কেবল public-runner-এ ডুপ্লিকেটেড ভারী arm স্কিপ করে — daily
+    # ops arm (housekeeping/db-backup/ratchet-বাইরের জব) স্বাভাবিক থাকবে।
+    offload = {"CORE_NIGHTLY_OFFLOAD_MODE": "offload"}
+    assert "housekeeping" in selected(event="schedule", schedule=DAILY_SCHEDULE, repo_vars=offload)
+    assert "db-backup" in selected(event="schedule", schedule=DAILY_SCHEDULE, repo_vars=offload)
+    assert "live-smoke" in selected(event="schedule", schedule=DAILY_SCHEDULE, repo_vars=offload)

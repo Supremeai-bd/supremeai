@@ -258,7 +258,7 @@ class GitHub:
         result: list[dict] = []
         while True:
             data = self.call("graphql", method="POST", payload={"query": """
-query($owner:String!, $name:String!, $cursor:String, $states:[PRState!]!) {
+query($owner:String!, $name:String!, $cursor:String, $states:[PullRequestState!]!) {
   repository(owner:$owner, name:$name) {
     pullRequests(states:$states, first:100, after:$cursor) {
       nodes { number body""" + commits_field + """
