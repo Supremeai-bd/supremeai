@@ -25,11 +25,25 @@ try {
     auth.push(String((init?.headers as Record<string, string>).Authorization));
     return auth.length === 1 ? json(401, { message: "Unauthenticated" }) : json(200, []);
   };
-  const result = await checkKaggle() as { status: string; poolSize: number; httpStatus: number };
-  assert.deepEqual(auth, ["Bearer KGAT_invalid", "Bearer KGAT_valid"]);
+  // বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 8): তৃতীয় কলটি kernel-scope প্রোব (নিরীহ নন-এগজিস্ট্যান্ট slug)।
+  // প্রোব 200 পেলে kernelScope:"ok" → স্বাস্থ্য "healthy"।
+  const result = await checkKaggle() as { status: string; poolSize: number; httpStatus: number; kernelScope: string };
+  assert.deepEqual(auth, ["Bearer KGAT_invalid", "Bearer KGAT_valid", "Bearer KGAT_invalid"]);
   assert.equal(result.status, "healthy");
+  assert.equal(result.kernelScope, "ok");
   assert.equal(result.poolSize, 2);
   assert.equal(result.httpStatus, 200);
+
+  // kernel-scope denied (403) → সৎ "degraded" রিপোর্ট + পরিষ্কার reason।
+  const deniedAuth: string[] = [];
+  globalThis.fetch = async (_input, init) => {
+    deniedAuth.push(String((init?.headers as Record<string, string>).Authorization));
+    return deniedAuth.length <= 1 ? json(200, []) : json(403, { message: "Permission 'kernels.get' was denied" });
+  };
+  const denied = await checkKaggle() as { status: string; kernelScope: string; reason?: string };
+  assert.equal(denied.status, "degraded");
+  assert.equal(denied.kernelScope, "denied");
+  assert.match(denied.reason ?? "", /kernels\.push/);
   for (const status of [401, 403, 429]) assert.equal(isKaggleRetryableError(new KaggleApiError("API", status, {})), true);
   assert.equal(isKaggleRetryableError(new Error("Kaggle API error (401): Unauthenticated")), true);
   assert.equal(isKaggleRetryableError(new Error("Kaggle API error (500): Internal")), false);
@@ -53,7 +67,8 @@ try {
     return fallbackAuth.length === 1 ? json(403, { message: "Forbidden" }) : json(200, []);
   };
   const fallback = await probeServiceHealth(service);
-  assert.deepEqual(fallbackAuth, ["Bearer KGAT_invalid", `Basic ${Buffer.from("fixture-user:fixture-key").toString("base64")}`]);
+  // বাংলা মন্তব্য (#3147): তৃতীয় কল = kernel-scope প্রোব — pool আবার প্রথম টোকেন থেকে শুরু করে।
+  assert.deepEqual(fallbackAuth, ["Bearer KGAT_invalid", `Basic ${Buffer.from("fixture-user:fixture-key").toString("base64")}`, "Bearer KGAT_invalid"]);
   assert.equal(fallback.status, "healthy");
   assert.equal(fallback.poolSize, 2);
   assert.equal(fallback.httpStatus, 200);

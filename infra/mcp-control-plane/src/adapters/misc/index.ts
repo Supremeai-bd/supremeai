@@ -136,6 +136,13 @@ export async function checkKaggle(): Promise<unknown> {
   if (kagglePool().length === 0) throw new Error("KAGGLE_API_TOKENS is not configured.");
 
   const start = Date.now();
+  // বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 8): আগে শুধু competitions/list (reachability)
+  // প্রোব করে "healthy" ঘোষণা করা হতো — অথচ pool টোকেনে kernel scope না থাকলে
+  // kaggle_push_kernel/kernel_status সত্তর্কভাবে ব্যর্থ হতো (লাইভ প্রমাণ 2026-12-31:
+  // push 400 "Invalid value for 'id'", status 403 "Permission 'kernels.get' was denied")।
+  // এখন kernel-permission ক্লাসের প্রতিনিধিত্বকারী নিরীহ প্রোব (kernels/status, নন-এগজিস্ট্যান্ট slug):
+  //   403 → scope অস্বীকৃত → status "degraded" + সুস্পষ্ট reason
+  //   200/404 → scope উপস্থিত → kernel টুল-পরিবার সম্ভবত ব্যবহারযোগ্য
   const response = await kagglePool().execute(
     async (token) => {
       const isBearer = token.startsWith("KGAT_");
@@ -151,11 +158,50 @@ export async function checkKaggle(): Promise<unknown> {
     isKaggleRetryableError,
   );
 
+  // বাংলা মন্তব্য: object-holder — TS control-flow narrowing-এ let-লিটারেল তুল্যতা
+  // (TS2367) এড়াতে অ্যাসাইনমেন্টগুলো ক্লোজারে হয়।
+  const kernelProbe: { scope: "ok" | "denied" | "unverified"; detail: string } = { scope: "unverified", detail: "" };
+  try {
+    await kagglePool().execute(
+      async (token) => {
+        const isBearer = token.startsWith("KGAT_");
+        const authHeader = isBearer ? `Bearer ${token}` : `Basic ${Buffer.from(token).toString('base64')}`;
+        // নিরীহ প্রোব: নন-এগজিস্ট্যান্ট slug — অস্তিত্ব তো নেই-ই, পারমিশন চেক আগে হয়।
+        const res = await httpRequest(
+          "https://www.kaggle.com/api/v1/kernels/status?userName=supremeai-probe&kernelSlug=health-probe-nonexistent",
+          { headers: { Authorization: authHeader }, retries: 0 },
+        );
+        if (res.status === 403) {
+          const detail = typeof res.data === "object" && res.data !== null
+            ? String((res.data as Record<string, unknown>).message ?? "")
+            : "";
+          kernelProbe.scope = "denied";
+          kernelProbe.detail = detail || "kernels.get permission denied (403)";
+        } else {
+          kernelProbe.scope = "ok";
+        }
+        return res;
+      },
+      isKaggleRetryableError,
+    );
+  } catch (err) {
+    kernelProbe.detail = (err as Error)?.message ?? "kernel scope probe failed";
+  }
+
   return {
-    status: "healthy",
+    status: kernelProbe.scope === "denied" ? "degraded" : "healthy",
     poolSize: kagglePool().length,
     httpStatus: response.status,
-    latencyMs: Date.now() - start
+    latencyMs: Date.now() - start,
+    kernelScope: kernelProbe.scope,
+    ...(kernelProbe.scope === "denied"
+      ? {
+          reason: `Kaggle API reachable, but the pool token lacks kernel permissions (${kernelProbe.detail}) — misc_kaggle_push_kernel / misc_kaggle_kernel_status will fail. Rotate KAGGLE_API_TOKENS with kernels.push/kernels.get scopes.`,
+        }
+      : {}),
+    ...(kernelProbe.scope === "unverified" && kernelProbe.detail
+      ? { kernelScopeNote: kernelProbe.detail }
+      : {}),
   };
 }
 
