@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T11:51:17Z",
+  "generatedAt": "2026-12-31T14:02:39Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -519,6 +519,11 @@
         "0 21 * * 0-5",
         "0 21 * * 6"
       ]
+    },
+    {
+      "file": "pr-ai-review-dispatch.yml",
+      "name": "PR AI Review Dispatch (to public runner)",
+      "schedules": []
     },
     {
       "file": "pr-ai-review.yml",
