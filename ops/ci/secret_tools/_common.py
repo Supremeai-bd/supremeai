@@ -8,10 +8,13 @@ secret_hygiene_guard.py-র parse_audit একই রেজেক্স-কো�
 """
 from __future__ import annotations
 
+import argparse
+import contextlib
 import json
 import re
+import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 DEFAULT_REGISTRY = "ops/ci/canonical_name_registry.json"
 
@@ -63,3 +66,27 @@ def is_fake(k: str) -> bool:
     return k.startswith(("TEST_", "MOCK_", "PLACEHOLDER_", "INVALID_", "MISSING_", "TOTALLY_UNKNOWN_",
                          "MY_SECRET", "STRONG_SECRET", "ASYNC_SECRET", "REDACTED_", "FATAL_SECRET",
                          "MODE_FATAL_", "HARDCODED_", "UNRELATED_VAULT_", "VAULT_SECRET", "VAULT_TOKEN"))
+
+
+def parse_guard_cli(self_test_fn: Callable[[], int]) -> tuple[argparse.Namespace, Any, int | None]:
+    """শেয়ার্ড guard CLI প্রিঅ্যাম্বল (--check/--strict/--self-test/--json) — DRY (#3158)।"""
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
+    args = ap.parse_args()
+    dest = sys.stderr if args.json else sys.stdout
+    if args.self_test:
+        ctx = contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext()
+        with ctx:
+            rc = self_test_fn()
+        if args.json:
+            print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
+        return args, dest, rc
+    if not args.check:
+        ap.print_help(file=dest)
+        if args.json:
+            print(json.dumps({"mode": "help", "hint": "run with --check for the report"}, ensure_ascii=False))
+        return args, dest, 0
+    return args, dest, None

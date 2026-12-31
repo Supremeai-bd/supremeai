@@ -22,6 +22,8 @@ check_required_secrets.py শিম পরে #1915-এ হার্ড-কা�
 from __future__ import annotations
 
 import argparse
+import contextlib
+import json
 import os
 import re
 import sys
@@ -86,16 +88,15 @@ def self_test():
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--check", action="store_true")
-    ap.add_argument("--strict", action="store_true")
-    ap.add_argument("--self-test", action="store_true")
-    args = ap.parse_args()
-    if args.self_test:
-        return self_test()
-    if not args.check:
-        ap.print_help()
-        return 0
+    try:
+        from ops.ci.secret_tools._common import parse_guard_cli
+    except ImportError:
+        from _common import parse_guard_cli
+
+    # বাংলা মন্তব্য (#1092/#3158): শেয়ার্ড CLI প্রিঅ্যাম্বল — secret_hygiene_guard-এর সাথে DRY
+    args, dest, early_rc = parse_guard_cli(self_test)
+    if early_rc is not None:
+        return early_rc
 
     reg = load_registry()
     amap = build_alias_map(reg)
@@ -103,23 +104,27 @@ def main():
 
     from collections import Counter
     c = Counter(f[2] for f in findings)
-    print(f"== alias usage: {len(findings)} occurrence(s) across {len(c)} alias(es)")
+    print(f"== alias usage: {len(findings)} occurrence(s) across {len(c)} alias(es)", file=dest)
     for alias, canon in sorted(amap.items()):
         n = c.get(alias, 0)
         if n:
-            print(f"   {alias} -> {canon}: {n} occurrence(s)")
+            print(f"   {alias} -> {canon}: {n} occurrence(s)", file=dest)
     shown = 0
     for p, i, alias, canon in findings:
         if shown < 15:
-            print(f"      {p}:{i}")
+            print(f"      {p}:{i}", file=dest)
             shown += 1
     if len(findings) > shown:
-        print(f"      ... and {len(findings)-shown} more")
+        print(f"      ... and {len(findings)-shown} more", file=dest)
 
+    if args.json:
+        print(json.dumps({"ok": not (args.strict and findings), "strict": args.strict,
+                          "alias_occurrences": len(findings), "distinct_aliases": len(c),
+                          "sample": [f"{p}:{i}" for p, i, _a, _c in findings[:15]]}, ensure_ascii=False, indent=2))
     if args.strict and findings:
-        print(f"FAIL (strict): {len(findings)} alias occurrence(s)")
+        print(f"FAIL (strict): {len(findings)} alias occurrence(s)", file=dest)
         return 1
-    print("OK (report-only)" if not args.strict else "OK")
+    print("OK (report-only)" if not args.strict else "OK", file=dest)
     return 0
 
 

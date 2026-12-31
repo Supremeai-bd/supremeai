@@ -5,7 +5,7 @@
     "ops_cli": 338,
     "tower_tools": 219
   },
-  "generatedAt": "2026-12-31T02:30:26Z",
+  "generatedAt": "2026-12-31T10:55:03Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -3656,18 +3656,13 @@
       "supports_json": true
     },
     {
-      "flags": [
-        "--check",
-        "--strict",
-        "--self-test",
-        "--json"
-      ],
+      "flags": [],
       "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/secret_hygiene_guard.py",
       "purpose": "Secret hygiene guard (Phase 6) - report-only by default.",
-      "supports_json": true
+      "supports_json": false
     },
     {
       "flags": [],
