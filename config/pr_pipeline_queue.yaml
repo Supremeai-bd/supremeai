@@ -20,19 +20,13 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 3177
+  - pr: 3199
     repo: supremeai
     level: 2
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 3179
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 3180
+  - pr: 3200
     repo: supremeai
     level: 2
     lane: agent
