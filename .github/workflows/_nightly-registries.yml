@@ -392,6 +392,7 @@ jobs:
       - name: Live golden eval (90% quality threshold; infra outage = warning)
         env:
           SUPREME_EVAL_ENDPOINT: ${{ secrets.SUPREME_EVAL_ENDPOINT }}
+          SUPREME_EVAL_LOGIN_URL: ${{ vars.SUPREME_EVAL_LOGIN_URL }}
           SUPREME_EVAL_TOKEN: ${{ secrets.SUPREME_EVAL_TOKEN }}
           SUPREME_EVAL_EMAIL: ${{ secrets.SUPREME_EVAL_EMAIL }}
           SUPREME_EVAL_PASSWORD: ${{ secrets.SUPREME_EVAL_PASSWORD }}
