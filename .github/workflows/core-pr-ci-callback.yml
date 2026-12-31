@@ -52,6 +52,45 @@ jobs:
               gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash || true
           fi
           python3 ops/ci/promote_next_pr.py --repo "$GITHUB_REPOSITORY" --exclude "$PR_NUMBER" || true
+      # বাংলা মন্তব্য (Zero Public Leak + Private Archive): pass বা fail যাই হোক,
+      # supremeai-public রানের পুরো লগ zip ডাউনলোড করে private supremeai artifact-এ
+      # সংরক্ষণ করা হয় এবং তারপর supremeai-public থেকে run-টা ডিলিট করা হয়।
+      - name: Archive public runner logs (pass & fail) and purge public run
+        if: ${{ always() && github.event.client_payload.public_run_id != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
+          PUBLIC_RUN_ID: ${{ github.event.client_payload.public_run_id }}
+          PR_NUMBER: ${{ github.event.client_payload.pr_number }}
+        run: |
+          set -uo pipefail
+          # Wait briefly for warning-summary (~3s) to finish so run is completed before log download/delete
+          for i in 1 2 3 4 5 6; do
+            st=$(gh api "repos/Supremeai-bd/supremeai-public/actions/runs/$PUBLIC_RUN_ID" --jq '.status' 2>/dev/null || echo "")
+            if [ "$st" = "completed" ]; then break; fi
+            sleep 5
+          done
+          mkdir -p /tmp/public-ci-logs
+          out="/tmp/public-ci-logs/core-pr-${PR_NUMBER}-run-${PUBLIC_RUN_ID}-logs.zip"
+          if gh api "repos/Supremeai-bd/supremeai-public/actions/runs/$PUBLIC_RUN_ID/logs" > "$out" 2>/dev/null && [ -s "$out" ]; then
+            echo "Archived public run $PUBLIC_RUN_ID logs ($(wc -c < "$out") bytes)"
+            # Delete public run only after logs are safely archived locally for upload
+            if gh api -X DELETE "repos/Supremeai-bd/supremeai-public/actions/runs/$PUBLIC_RUN_ID" >/dev/null 2>&1; then
+              echo "Purged public run $PUBLIC_RUN_ID from Supremeai-bd/supremeai-public"
+            else
+              echo "::warning::Failed to delete public run $PUBLIC_RUN_ID (check SELF_HEAL_PAT actions:write scope)"
+            fi
+          else
+            echo "::warning::Could not download logs for public run $PUBLIC_RUN_ID — skipping purge"
+            rm -f "$out"
+          fi
+      - name: Upload archived CI logs as private supremeai artifact
+        if: ${{ always() && github.event.client_payload.public_run_id != '' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: core-pr-${{ github.event.client_payload.pr_number }}-ci-logs-${{ github.event.client_payload.public_run_id }}
+          path: /tmp/public-ci-logs/*.zip
+          retention-days: 30
+          if-no-files-found: ignore
 
   warning-summary:
     name: "Summarize Workflow Warnings"
