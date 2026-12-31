@@ -25,9 +25,14 @@ def test_render_pins_gateway_and_browser_contexts():
     assert gateway["dockerContext"] == "."
     assert gateway["healthCheckPath"] == "/healthz"
 
+    # বাংলা মন্তব্য (2026-12-31, #3160/#3161 ফল-সমরেখণ): browser-এন্ট্রি এখন যাচাইকৃত-কার্যরত
+    # লাইভ সেটআপের আকৃতি মিরর করে — rootDir-এর ভেতরে Dockerfile + context রুট
+    # (আগের apps/browser/Dockerfile+apps/browser বানান কার্যকর হলেও লাইভের সাথে
+    # অমিল ছিল, তাই check_render_config_drift প্রতি রানে ভুয়া DRIFT দিত)।
     browser = SERVICES["supremeai-browser-live"]
-    assert browser["dockerfilePath"] == "apps/browser/Dockerfile"
-    assert browser["dockerContext"] == "apps/browser"
+    assert browser["rootDir"] == "apps/browser"
+    assert browser["dockerfilePath"] == "./Dockerfile"
+    assert browser["dockerContext"] == "."
     assert browser["healthCheckPath"] == "/health"
 
 
