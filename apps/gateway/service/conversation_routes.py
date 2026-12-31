@@ -95,6 +95,43 @@ async def create_or_update_conversation(
     return {"status": "ok", "conversation": res}
 
 
+@router.patch("/api/v1/chat/conversations/{conversation_id}")
+@router.patch("/v1/chat/conversations/{conversation_id}")
+@router.patch("/api/v1/conversations/{conversation_id}")
+@router.patch("/v1/conversations/{conversation_id}")
+async def update_conversation(
+    conversation_id: str,
+    request: Request,
+    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
+):
+    """Partial update of conversation metadata (title/metadata).
+
+    বাংলা মন্তব্য (#3238, live browser audit 2027-01-01): Studio frontend-এর
+    ``conversationService.renameConversation`` প্রতি chat session-এ
+    ``PATCH /api/v1/conversations/{id}`` পাঠায় ({title}) — gateway-তে এই
+    method-টা ছিল না বলে প্রতিবার 405 যেত এবং AI-generated title/rename নীরবে
+    ব্যর্থ হত। POST upsert-এর একই ``save_conversation`` seam reuse (Rule 8
+    DRY) — নতুন storage path নয়। id শুধু path থেকে আসে (body-র id override
+    নয়); title/metadata দুটোই অনুপস্থিত হলে 422।
+    """
+    body = await _authed_json_body(request, x_supremeai_key)
+    title = body.get("title")
+    metadata = body.get("metadata")
+    if title is None and metadata is None:
+        raise HTTPException(status_code=422, detail="Provide title or metadata to update")
+
+    if not _seam("save_conversation"):
+        raise HTTPException(status_code=503, detail="Conversation storage unavailable")
+    user_id = _seam("_extract_user_id")(request)
+    try:
+        res = _seam("save_conversation")(
+            conversation_id, user_id=user_id, title=title, metadata=metadata
+        )
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="Conversation access denied")
+    return {"status": "ok", "conversation": res}
+
+
 @router.delete("/api/v1/chat/conversations/{conversation_id}")
 @router.delete("/v1/chat/conversations/{conversation_id}")
 @router.delete("/api/v1/conversations/{conversation_id}")

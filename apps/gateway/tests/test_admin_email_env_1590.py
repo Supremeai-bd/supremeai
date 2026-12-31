@@ -71,6 +71,35 @@ def test_env_helpers_parse_lists(no_admin_env):
     assert admin_auth.primary_admin_email() == "solo@example.invalid"
 
 
+def test_env_helpers_parse_json_array_from_vault(no_admin_env):
+    """(#3238 ফলো-আপ, live audit 2027-01-01) Infisical vault-এ ADMIN_EMAILS
+    JSON-array string হিসেবে থাকে — CSV split করলে raw '["a@b.com"]' পুরোটাই
+    allowlist-এ ঢুকে যেত এবং /auth/me email ফিল্ড ভাঙত।"""
+    no_admin_env.setenv("ADMIN_EMAILS", '["NiloyJoy7@example.invalid"]')
+    parsed = app_module._env_admin_emails()
+    assert parsed == {"niloyjoy7@example.invalid"}
+    assert "[" not in next(iter(parsed))
+    assert '"' not in next(iter(parsed))
+
+    # multi-address JSON array
+    no_admin_env.setenv("ADMIN_EMAILS", '["a@example.invalid", "b@example.invalid"]')
+    assert app_module._env_admin_emails() == {"a@example.invalid", "b@example.invalid"}
+
+    # ADMIN_EMAIL single JSON array also parses
+    no_admin_env.setenv("ADMIN_EMAILS", "")
+    no_admin_env.setenv("ADMIN_EMAIL", '["solo@example.invalid"]')
+    assert app_module._env_admin_emails() == {"solo@example.invalid"}
+
+    # broken JSON falls back to the CSV path instead of dropping the entry
+    no_admin_env.delenv("ADMIN_EMAIL", raising=False)
+    no_admin_env.setenv("ADMIN_EMAILS", '["broken@example.invalid')
+    assert app_module._env_admin_emails() == {"broken@example.invalid"}
+
+    # CSV behaviour unchanged (regression guard)
+    no_admin_env.setenv("ADMIN_EMAILS", "a@example.invalid,b@example.invalid")
+    assert app_module._env_admin_emails() == {"a@example.invalid", "b@example.invalid"}
+
+
 def test_login_is_fail_closed_without_admin_env(no_admin_env):
     no_admin_env.setenv("SUPREMEAI_ADMIN_PASSWORD", "correct-horse-1590")
     no_admin_env.setenv("SUPREMEAI_MASTER_KEY", "test-master-key-32-bytes-supersecret-token")
