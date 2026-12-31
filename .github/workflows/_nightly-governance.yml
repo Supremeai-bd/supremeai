@@ -244,11 +244,12 @@ jobs:
         run: python .github/scripts/constitution/template_gate.py --issue 0
 
   # ---------------------------------------------------------------------------
-  # Kaggle Empirical Learning (consolidated nightly job)
+  # Kaggle Empirical Learning (consolidated nightly job — disabled until Kaggle scope verified; Colab T4 active)
   # ---------------------------------------------------------------------------
   kaggle-learning:
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',kaggle-learning,'))) || (github.event_name == 'schedule')
+      vars.KAGGLE_ENABLED == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',kaggle-learning,'))) || (github.event_name == 'schedule'))
     name: "🧠 Kaggle Empirical Learning"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
