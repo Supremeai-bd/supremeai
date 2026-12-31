@@ -49,8 +49,13 @@ jobs:
             exit 0
           fi
           if [ "$CI_STATE" = "success" ]; then
-            gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash || \
-              gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash || true
+            HAS_HOLD=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '[.labels[].name] | index("hold:owner-review") != null')
+            if [ "$HAS_HOLD" = "true" ]; then
+              echo "::notice::PR #$PR_NUMBER has hold:owner-review — CI passed, waiting for admin approval before merge."
+            else
+              gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash || \
+                gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash || true
+            fi
           fi
           python3 ops/ci/promote_next_pr.py --repo "$GITHUB_REPOSITORY" --exclude "$PR_NUMBER" || true
       # বাংলা মন্তব্য (Zero Public Leak + Private Archive): pass বা fail যাই হোক,
