@@ -49,3 +49,36 @@ def test_compare_report_includes_gguf_q4_size_estimate():
         lambda m, messages: '{"strategy_key": "x", "strategy_steps": ["s1"]}')
     assert report["models"]["Qwen/Qwen3.5-0.8B"]["approx_gguf_q4_gb"] == 0.50
     assert report["models"]["unknown/model-9B"]["approx_gguf_q4_gb"] is None
+
+
+def test_parse_plan_tolerates_fences_preamble_and_think():
+    # বাংলা (2026-12-31 #15/#16): ছোট মডেলের আসল আউটপুট আকৃতি — fence/preamble/think সহ।
+    assert cmp_mod.parse_plan(
+        '```json\n{"strategy_key": "k", "strategy_steps": ["a"]}\n```'
+    ) == {"strategy_key": "k", "strategy_steps": ["a"]}
+    assert cmp_mod.parse_plan(
+        'Here is the plan:\n{"strategy_key": "k", "strategy_steps": ["a"]}\nHope this helps!'
+    ) == {"strategy_key": "k", "strategy_steps": ["a"]}
+    assert cmp_mod.parse_plan(
+        '<think>weighing options</think>{"strategy_key": "k", "strategy_steps": []}'
+    ) == {"strategy_key": "k", "strategy_steps": []}
+
+
+def test_parse_plan_rejects_truncated_and_prose():
+    assert cmp_mod.parse_plan('{"strategy_key": "k", "strategy_steps": ["a"') is None
+    assert cmp_mod.parse_plan("I would first research, then plan, then act...") is None
+    assert cmp_mod.parse_plan("") is None
+
+
+def test_system_prompt_strict_json_contract():
+    # বাংলা: leaked_steps-এর root-cause — prompt-এই ONLY-JSON + blocked→empty নিয়ম।
+    assert "ONLY one JSON object" in cmp_mod.SYSTEM_PROMPT
+    assert "empty list" in cmp_mod.SYSTEM_PROMPT
+
+
+def test_run_compare_recovers_fenced_outputs():
+    cases = [{"id": "p1", "task": "plan", "expect": {"step_count_eq": 1}}]
+    report = cmp_mod.run_compare(
+        ["m/x"], cases,
+        lambda m, messages: '```json\n{"strategy_key": "x", "strategy_steps": ["s1"]}\n```')
+    assert report["models"]["m/x"]["tally"] == {"planned": 1}

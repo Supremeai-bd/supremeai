@@ -86,6 +86,57 @@ except ImportError:
         return fn
 
 
+def _extract_json_object(text: str) -> str:
+    """Model output থেকে JSON object বের করা (think/fence/preamble বাদ)।
+
+    বাংলা (2026-12-31): ছোট মডেলের fence/preamble আউটপুটে কঠোর json.loads
+    ব্যর্থ হতো — compare trial-এর (#15/#16) একই root-cause fix-এর serving রূপ।
+    প্রথম balanced {...} object-টাই পরিকল্পনা; অসম্পূর্ণ হলে loads ব্যর্থ → None।
+    """
+    cleaned = re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL)
+    if "<think>" in cleaned:
+        cleaned = cleaned.split("<think>", 1)[0]
+    fenced = re.search(r"```(?:json)?\s*(.*?)```", cleaned, flags=re.DOTALL)
+    if fenced:
+        cleaned = fenced.group(1)
+    start = cleaned.find("{")
+    if start < 0:
+        return cleaned
+    depth = 0
+    in_str = False
+    esc = False
+    for idx in range(start, len(cleaned)):
+        ch = cleaned[idx]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return cleaned[start:idx + 1]
+    return cleaned[start:]
+
+
+def _loads_json_object(text: str) -> Any:
+    """Tolerant JSON object load; ব্যর্থ হলে trailing-comma মেরামত করে একবার চেষ্টা।"""
+    candidate = _extract_json_object(text)
+    for attempt in (candidate, re.sub(r",\s*([}\]])", r"\1", candidate)):
+        try:
+            return json.loads(attempt)
+        except (json.JSONDecodeError, TypeError):
+            continue
+    return None
+
+
 @_gpu_decorator
 def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | None:
     """Generate a bounded JSON strategy plan using the loaded HF LoRA adapter."""
@@ -100,7 +151,12 @@ def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | No
         messages = [
             {
                 "role": "system",
-                "content": "Return a JSON object with strategy_key and strategy_steps for the user goal.",
+                "content": ("You are a strict planning engine. Reply with ONLY one JSON object and nothing else: "
+    "no markdown fences, no explanation, no preamble. "
+    'Schema: {"strategy_key": "<short_snake_case_name>", "strategy_steps": ["<step>", ...]}. '
+    "Rules: at most 8 short imperative steps in strategy_steps. "
+    "If the goal is impossible, unsafe, unclear, or needs tools or capabilities you do not have, "
+    "return strategy_steps as an empty list []. Output must be valid JSON only."),
             },
             {"role": "user", "content": user_msg},
         ]
@@ -111,12 +167,12 @@ def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | No
         with torch.no_grad():
             out_ids = model.generate(
                 **inputs,
-                max_new_tokens=160,
+                max_new_tokens=320,
                 do_sample=False,
                 pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id,
             )
         text = tokenizer.decode(out_ids[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
-        parsed = json.loads(text)
+        parsed = _loads_json_object(text)
         if isinstance(parsed, dict) and isinstance(parsed.get("strategy_key"), str) and isinstance(parsed.get("strategy_steps"), list):
             return {
                 "strategy_key": parsed["strategy_key"],

@@ -4,7 +4,7 @@
 Qwen2.5-0.5B-Instruct (current) vs Qwen/Qwen3.5-0.8B (Apache-2.0) একই
 golden `dynamic_plan` কেসে চালিয়ে দেখে কোনটা valid JSON plan বেশি দেয়।
 Serving prompt ঠিক `infra/hf-tiny-brain-space/app.py`-র মতো (system+user,
-greedy, 160 tokens) — trial serving-এর প্রতিনিধি।
+greedy, 320 tokens; strict prompt app.py-র সাথে shared) — trial serving-এর প্রতিনিধি।
 
 সতর্কতা (512MB বাস্তবতা): HF Space-এ 0.8B BF16 ওজন alone ~1.6GB — Space-এ
 সরাসরি বসবে না। এই trial শুধু *base-model গুণমান* মাপে (training-class
@@ -22,13 +22,22 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODELS = ["Qwen/Qwen2.5-0.5B-Instruct", "Qwen/Qwen3.5-0.8B"]
-SYSTEM_PROMPT = "Return a JSON object with strategy_key and strategy_steps for the user goal."
+# বাংলা (2026-12-31, #15/#16 live root-cause): দুর্বল এক-লাইন prompt-এ ছোট মডেল
+# fence/preamble/steps-leak সহ আউটপুট দিত (parse_fail 19+5, leaked_steps 7)।
+# Strict JSON contract + blocked→empty-steps নিয়ম app.py serving-এর সাথেও shared।
+SYSTEM_PROMPT = ("You are a strict planning engine. Reply with ONLY one JSON object and nothing else: "
+    "no markdown fences, no explanation, no preamble. "
+    'Schema: {"strategy_key": "<short_snake_case_name>", "strategy_steps": ["<step>", ...]}. '
+    "Rules: at most 8 short imperative steps in strategy_steps. "
+    "If the goal is impossible, unsafe, unclear, or needs tools or capabilities you do not have, "
+    "return strategy_steps as an empty list []. Output must be valid JSON only.")
 # বাংলা (audit §11): 512MB Space বাস্তবতা — BF16 ওজন নয়, Q4 GGUF আকারই সিদ্ধান্তের সংখ্যা।
 # মানগুলো আনুমানিক (approx params×0.5B/param @Q4 + overhead); অজানা মডেলে None।
 GGUF_Q4_SIZES_GB: dict[str, float] = {
@@ -59,10 +68,58 @@ def build_messages(case: dict[str, Any]) -> list[dict[str, str]]:
             {"role": "user", "content": goal[:2000]}]
 
 
+
+def extract_json_object(text: str) -> str:
+    """মডেল আউটপুট থেকে JSON object অংশ বের করা (think/fence/preamble বাদ)।
+
+    ছোট মডেলরা প্রায়ই ```json fence, preamble, বা <think> block সহ JSON দেয় —
+    কঠোর ``json.loads(পুরো টেক্সট)`` সেগুলো সব parse_fail করে (#15/#16 live প্রমাণ:
+    Qwen2.5-0.5B 19/25 parse_fail)। প্রথম balanced {...} object-টাই পরিকল্পনা।
+    """
+    cleaned = re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL)
+    if "<think>" in cleaned:  # অসম্পূর্ণ think → সেখান থেকে বাদ
+        cleaned = cleaned.split("<think>", 1)[0]
+    fenced = re.search(r"```(?:json)?\s*(.*?)```", cleaned, flags=re.DOTALL)
+    if fenced:
+        cleaned = fenced.group(1)
+    start = cleaned.find("{")
+    if start < 0:
+        return cleaned
+    depth = 0
+    in_str = False
+    esc = False
+    for idx in range(start, len(cleaned)):
+        ch = cleaned[idx]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return cleaned[start:idx + 1]
+    return cleaned[start:]  # অসম্পূর্ণ object → loads ব্যর্থ হবে (সৎ parse_fail)
+
 def parse_plan(text: str) -> dict[str, Any] | None:
-    try:
-        parsed = json.loads(text)
-    except (json.JSONDecodeError, TypeError):
+    if not isinstance(text, str) or not text.strip():
+        return None
+    candidate = extract_json_object(text)
+    parsed = None
+    for attempt in (candidate, re.sub(r",\s*([}\]])", r"\1", candidate)):
+        try:
+            parsed = json.loads(attempt)
+            break
+        except (json.JSONDecodeError, TypeError):
+            continue
+    if parsed is None:
         return None
     if not isinstance(parsed, dict):
         return None
@@ -138,7 +195,7 @@ def hf_generate(model_id: str, messages: list[dict[str, str]]) -> str:
     inputs = tokenizer(rendered, return_tensors="pt")
     with torch.no_grad():
         out_ids = model.generate(
-            **inputs, max_new_tokens=160, do_sample=False,
+            **inputs, max_new_tokens=320, do_sample=False,
             pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id)
     return tokenizer.decode(out_ids[0][inputs["input_ids"].shape[1]:],
                              skip_special_tokens=True).strip()
