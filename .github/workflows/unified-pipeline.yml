@@ -424,8 +424,11 @@ jobs:
     # required gate-গুলোর প্রত্যেকটি অবশ্যই success—missing/skipped/unknown/partial result deploy আটকায়।
     # pre-deploy ব্যর্থতায় কোনো rollback নয়; কারণ নতুন deploy হয়নি।
     needs: [resolve-execution-tier, fatal-gate, deploy-window]
+    # বাংলা মন্তব্য (Always-GHCR): RENDER_IMAGE_DEPLOY=true হলে পুরনো Render source-build
+    # CD Deploy Mesh স্কিপ হয় — পরিবর্তে ghcr-image-dispatch.yml + core-pr-ci-callback.yml চালায়।
     if: >-
       always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      vars.RENDER_IMAGE_DEPLOY != 'true' &&
       needs.resolve-execution-tier.result == 'success' &&
       needs.resolve-execution-tier.outputs.tested_sha == github.sha &&
       needs.fatal-gate.result == 'success' &&
