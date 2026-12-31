@@ -648,3 +648,58 @@ def test_plan_skips_ci_path_prs_unless_env_allows(monkeypatch):
     skipped2: dict[int, str] = {}
     assert pqc.plan_consolidation(entries, "supremeai", meta, skipped=skipped2) == [(2, 3)]
     assert skipped2 == {}
+
+
+def test_s4_eject_last_follower_on_fail():
+    relabeled: list[tuple[str, int, list[str]]] = []
+    commented: list[tuple[str, int, str]] = []
+    out = pqc.eject_last_follower_on_fail(
+        "supremeai",
+        3100,
+        [3101, 3102, 3103],
+        relabel=lambda r, p, lbls: relabeled.append((r, p, lbls)),
+        comment=lambda r, p, b: commented.append((r, p, b)),
+    )
+    assert out == {"ejected": 3103, "remaining": [3101, 3102], "reason": "ejected_last_follower"}
+    assert relabeled == [("supremeai", 3103, ["hold:ci-failed"])]
+    assert len(commented) == 2
+    assert pqc.eject_last_follower_on_fail("supremeai", 3100, [])["ejected"] is None
+
+
+def test_s5_verify_bundle_integrity():
+    assert pqc.verify_bundle_integrity(
+        tested_bundle_sha="aaa",
+        live_host_head="aaa",
+        fold_base_sha="m1",
+        live_main_sha="m1",
+        bundle_files=["apps/core/a.py"],
+    ) == {"ok": True, "reason": "ok"}
+    # Head SHA mismatch (TOCTOU) must fail
+    bad_head = pqc.verify_bundle_integrity(
+        tested_bundle_sha="aaa",
+        live_host_head="bbb",
+        fold_base_sha="m1",
+        live_main_sha="m1",
+        bundle_files=["apps/core/a.py"],
+    )
+    assert bad_head["ok"] is False and bad_head["reason"] == "head_sha_mismatch"
+    # Disjoint main drift is safe
+    assert pqc.verify_bundle_integrity(
+        tested_bundle_sha="aaa",
+        live_host_head="aaa",
+        fold_base_sha="m1",
+        live_main_sha="m2",
+        bundle_files=["apps/core/a.py"],
+        main_drift_files=["apps/core/b.py"],
+    )["ok"] is True
+    # Overlapping main drift must fail
+    bad_drift = pqc.verify_bundle_integrity(
+        tested_bundle_sha="aaa",
+        live_host_head="aaa",
+        fold_base_sha="m1",
+        live_main_sha="m2",
+        bundle_files=["apps/core/a.py"],
+        main_drift_files=["apps/core/a.py", "apps/core/c.py"],
+    )
+    assert bad_drift["ok"] is False and bad_drift["reason"] == "overlapping_main_drift"
+    assert bad_drift["overlap"] == ["apps/core/a.py"]
