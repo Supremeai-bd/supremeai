@@ -82,12 +82,15 @@ export async function registerContext7Adapter(server: McpServer): Promise<void> 
   );
 
   // Documentation Fetch Tool
+  // বাংলা মন্তব্য (#3147, লাইভ-অডিট Fix 7): আগে url বাধ্যতামূলক ছিল অথচ description
+  // "URL or topic" বলত — topic-only কল validation-এ মরত। এখন url optional;
+  // topic দিলে পরিচিত doc-source-এর অফিসিয়াল URL-এ resolve হয়।
   server.tool(
     "docs.fetch",
-    "Fetch a specific documentation page by URL or topic",
+    "Fetch a documentation page as readable text by URL or topic. topic matches a known doc source (supabase, vercel, render, cloudflare, nextjs, fastapi, typescript, python) when no url is given.",
     {
-      url: z.string().describe("Full URL of the documentation page"),
-      topic: z.string().optional().describe("Topic to fetch"),
+      url: z.string().optional().describe("Full URL of the documentation page (or omit and pass topic)"),
+      topic: z.string().optional().describe("Known doc source name (e.g. fastapi, nextjs) resolved to its official docs URL"),
     },
     { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
     async ({ url, topic }) => {
@@ -163,18 +166,70 @@ async function searchDocs(query: string, source?: string, limit: number = 5): Pr
     }));
 }
 
-async function fetchDocPage(url: string, topic?: string): Promise<string> {
+async function fetchDocPage(url?: string, topic?: string): Promise<string> {
   try {
-    const response = await fetch(url);
+    // বাংলা মন্তব্য (#3147): topic-only কলে পরিচিত doc-source URL-এ resolve; অজানা topic-এ সৎ এরর।
+    let target = url?.trim();
+    if (!target && topic?.trim()) {
+      const source = BUILTIN_DOC_SOURCES.find((s) => s.name === topic.trim().toLowerCase());
+      if (!source) {
+        const known = BUILTIN_DOC_SOURCES.map((s) => s.name).join(", ");
+        return `Unknown docs topic '${topic.trim()}'. Known topics: ${known}. Alternatively pass a full 'url'.`;
+      }
+      target = source.url;
+    }
+    if (!target) {
+      return "Provide either 'url' (full documentation page URL) or 'topic' (known doc source name).";
+    }
+    let normalized: URL;
+    try {
+      normalized = new URL(target);
+    } catch {
+      return `Invalid documentation URL: '${target}'`;
+    }
+    if (normalized.protocol !== "http:" && normalized.protocol !== "https:") {
+      return `Unsupported documentation URL scheme: '${normalized.protocol}' (only http/https)`;
+    }
+    const response = await fetch(normalized, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) {
       return "Failed to fetch documentation: " + response.status + " " + response.statusText;
     }
     const text = await response.text();
-    return text.substring(0, 5000) + (text.length > 5000 ? "\n\n... (truncated)" : "");
+    const contentType = response.headers.get("content-type") ?? "";
+    // বাংলা মন্তব্য (#3147): আগে কাঁচা HTML ফেরত যেত (টোকেন-বাজেয়াপ্তি)। এখন HTML হলে
+    // হালকা টেক্সট-এক্সট্র্যাকশন (নতুন কোনো dependency নয়) — markdown/markdown-ish সোর্স আগের মতোই।
+    const isHtml = contentType.includes("html") || /^\s*<(?:!doctype|html|head|body|div|section)/i.test(text);
+    const body = isHtml ? htmlToReadableText(text) : text;
+    return body.substring(0, 5000) + (body.length > 5000 ? "\n\n... (truncated)" : "");
   } catch (error) {
   console.error(error instanceof Error ? error.name : "error");
     return "Error fetching documentation: " + String(error);
   }
+}
+
+/**
+ * বাংলা মন্তব্য (#3147): শূন্য-dependency HTML→টেক্সট — script/style ব্লক ফেলে
+ * ব্লক-লেভেল ট্যাগগুলো নতুন লাইনে ভেঙে বাকি ট্যাগ ছাঁটা হয়। পূর্ণ markdown-কনভার্টার
+ * নয় (উদ্দেশ্যই তা নয় — firecrawl_scrape সেই কাজ করে); লক্ষ্য শুধু পাঠযোগ্য টেক্সট।
+ */
+function htmlToReadableText(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, "")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(?:br|\/p|\/div|\/section|\/article|\/li|\/h[1-6]|\/tr|\/pre|\/blockquote)\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n\s*\n+/g, "\n\n")
+    .trim();
 }
 
 function calculateRelevance(query: string, source: DocSource): number {
