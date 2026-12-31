@@ -530,4 +530,4 @@ and a field-tested troubleshooting table. The governance contracts live in
 - **Agent Operating System:** [`docs/AGENT_OPERATING_SYSTEM.md`](./docs/AGENT_OPERATING_SYSTEM.md) — The continuous autonomous verification ladder and self-healing engine.
 - **Federation Architecture:** AGENTS.md + [`ECOSYSTEM_MAP.md`](./ECOSYSTEM_MAP.md) — The monorepo SSOT topology. <!-- wiring audit 2026-11-11: docs/FEDERATION_CHARTER.md does not exist — replaced with the repo-root ECOSYSTEM_MAP that does -->
 <!-- heartbeat: 2026103106 -->
-<!-- lane-parity-marker-20261231c: SHA-to-SHA verification (local PR CI vs public runner) -->
+<!-- lane-parity-marker-20261231d: SHA-to-SHA verification (local PR CI vs public runner) -->
