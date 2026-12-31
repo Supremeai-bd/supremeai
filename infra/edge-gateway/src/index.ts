@@ -3,7 +3,7 @@
  */
 
 import { createEdgeGatewayApp } from './app';
-import { runBlueGreenCron, type BlueGreenCronEnv } from './blueGreenCron';
+import { pingActiveBlueGreenSlots, runBlueGreenCron, type BlueGreenCronEnv } from './blueGreenCron';
 import type { ApiBindings } from './types';
 
 export interface WorkerExecutionContext {
@@ -19,10 +19,11 @@ export default {
     return app.fetch(request, env);
   },
   scheduled(_event: unknown, env: BlueGreenCronEnv, ctx?: WorkerExecutionContext): void {
-    const task = runBlueGreenCron(env).then((result) => {
+    const task = runBlueGreenCron(env).then(async (result) => {
       if (result.switched.length > 0 || result.waiting.length > 0) {
         console.info('[blue-green-cron]', JSON.stringify(result));
       }
+      await pingActiveBlueGreenSlots(env);
       return result;
     });
     if (ctx) {
