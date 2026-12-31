@@ -505,3 +505,62 @@ def consolidate(
         if items:
             print(f"::notice::consolidation {key}: {', '.join(items)}", file=sys.stderr)
     return report
+
+
+# ── Phase 0.6 S4: Eject-on-Fail (bundle CI fail হলে শেষ follower eject) ───────
+def eject_last_follower_on_fail(
+    repo: str,
+    host_pr: int,
+    folded_followers: list[int],
+    *,
+    relabel: Callable[[str, int, list[str]], None] = _relabel,
+    comment: Callable[[str, int, str], None] = _comment,
+) -> dict[str, Any]:
+    """বাংলা মন্তব্য (S4): consolidated bundle-এর CI ব্যর্থ হলে শেষ fold হওয়া follower-কে
+    `hold:ci-failed` লেবেল দিয়ে eject করে বাকি bundle host-কে এগোতে দেওয়া।"""
+    if not folded_followers:
+        return {"ejected": None, "remaining": [], "reason": "no_folded_followers"}
+    ejected = int(folded_followers[-1])
+    remaining = [int(p) for p in folded_followers[:-1]]
+    relabel(repo, ejected, ["hold:ci-failed"])
+    comment(
+        repo,
+        ejected,
+        f"⚠️ Consolidated bundle #{host_pr} CI ব্যর্থ হওয়ায় #{ejected}-কে `hold:ci-failed` দিয়ে eject করা হলো।",
+    )
+    comment(
+        repo,
+        host_pr,
+        f"🧹 S4 eject-on-fail: #{ejected} বাদ দেওয়া হলো; বাকি bundle ({len(remaining)} follower) এগোবে।",
+    )
+    return {"ejected": ejected, "remaining": remaining, "reason": "ejected_last_follower"}
+
+
+# ── Phase 0.6 S5: Bundle Integrity Guard (merge-time TOCTOU & drift check) ────
+def verify_bundle_integrity(
+    *,
+    tested_bundle_sha: str,
+    live_host_head: str,
+    fold_base_sha: str,
+    live_main_sha: str,
+    bundle_files: list[str] | set[str],
+    main_drift_files: list[str] | set[str] | None = None,
+) -> dict[str, Any]:
+    """বাংলা মন্তব্য (S5): merge-এর ঠিক আগে যাচাই — host head হুবহু tested SHA কি না
+    এবং main এগোলে তার drift-path bundle-এর path-এর সাথে disjoint কি না।"""
+    if not tested_bundle_sha or tested_bundle_sha != live_host_head:
+        return {
+            "ok": False,
+            "reason": "head_sha_mismatch",
+            "tested_sha": tested_bundle_sha,
+            "live_head": live_host_head,
+        }
+    if live_main_sha and fold_base_sha and live_main_sha != fold_base_sha:
+        overlap = sorted(set(bundle_files) & set(main_drift_files or ()))
+        if overlap:
+            return {
+                "ok": False,
+                "reason": "overlapping_main_drift",
+                "overlap": overlap,
+            }
+    return {"ok": True, "reason": "ok"}
