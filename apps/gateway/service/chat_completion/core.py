@@ -1085,16 +1085,21 @@ async def _execute_chat_completion(
                         response_data, _seam('validate_and_sanitize'), logger
                     )
                 except HTTPException as sanitize_exc:
-                    # বাংলা মন্তব্য (live audit 2027-01-01, #nonstream-stub): quality
-                    # guard (stub/degenerate content) একটি slot-এর উত্তর নাকচ করলে
-                    # সেটা আগে পুরো request-কে 500 দিয়ে মেরে ফেলত। উপরের
-                    # degenerate-repetition guard-এর সাথে parity — status 502 করে
-                    # shared fail-over path-এ (injury + next candidate) ফেলে দিই।
+                    # বাংলা মন্তব্য (live audit 2027-01-01, #nonstream-stub): শুধু
+                    # quality guard-এর stub/broken content rejection-এই পরের slot-এ
+                    # fail over করব। Sanitizer unavailable (503), crash (500), বা
+                    # malformed tool_calls (500) আগের মতোই fail-closed re-raise হবে।
+                    cause = sanitize_exc.__cause__
+                    if not (
+                        isinstance(cause, ValueError)
+                        and "stub or broken content rejected" in str(cause)
+                    ):
+                        raise
                     logger.warning(
                         "Squad slot %s (%s) content rejected by quality guard (%s); failing over.",
                         slot.name,
                         provider,
-                        sanitize_exc.detail,
+                        cause,
                     )
                     status = 502
                     response_data = {"error": "Content rejected by quality guard (stub or broken reply)"}
