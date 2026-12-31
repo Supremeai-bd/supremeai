@@ -22,6 +22,9 @@ export const CSP_HEADER_VALUE =
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "Strict-Transport-Security": HSTS_HEADER_VALUE,
   "Content-Security-Policy": CSP_HEADER_VALUE,
+  // বাংলা মন্তব্য (#3227): gateway parity — XFO DENY লিগ্যাসি ব্রাউজার/scanner-এর জন্য;
+  // আধুনিক ব্রাউজারে CSP frame-ancestors 'none'-ই এমবেড ব্লক করে।
+  "X-Frame-Options": "DENY",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
 };
