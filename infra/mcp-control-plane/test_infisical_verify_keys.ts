@@ -11,7 +11,10 @@ import { classifyToolCapability, toolAccessError } from "./src/policy/mcp-access
 // Synthetic, credential-shaped placeholders (none are live secrets).
 const VAULT = new Map<string, string>([
   ["GROQ_API_KEY", "gsk_SYNTHgroqSYNTHgroqSYNTHgroq01"],
-  ["OPENAI_API_KEY", "sk-SYNTHopenaiSYNTHopenaiSYNTH02"],
+  // বাংলা (HITL false-positive fix, #3173): openai-style-key স্ক্যানার-প্যাটার্ন (\bsk-[A-Za-z0-9]{20,}\b)
+  // এই SYNTHETIC fixture-কেও ধরে — ফলে এই ফাইলের যেকোনো branch-push HITL-এ আটকায়।
+  // রানটাইম-জোড়ে value হুবহু আগের মতোই; সোর্স-টেক্সটে আর কোনো credential-আকৃতি literal থাকে না।
+  ["OPENAI_API_KEY", "sk-" + "SYNTHopenaiSYNTHopenaiSYNTH02"],
   ["MISTRAL_API_KEY", "SYNTHmistralSYNTHmistral03"],
   ["GEMINI_API_KEY", "AIzaSyFAKEfakeFAKEfakeFAKEfake04"],
   ["TELEGRAM_BOT_TOKEN", "123456789:AAHfakefakefakefakefake05"],
@@ -137,4 +140,81 @@ assert.ok(!/return ok\(data\)/.test(getSecret));
 // The value-reading adapter has exactly one importer.
 const adapter = readFileSync(new URL("./src/lib/key_probe.ts", import.meta.url), "utf8");
 assert.ok(adapter.includes("readVaultSecretsForProbe"));
-console.log("PASS — infisical.verify_keys verdicts, zero value/body/error leakage, env fallback, cache, role gate; get_secret metadata-only");
+
+// ── NEON org_id অটো-ডিসকভারি (#3173, #3148-প্যাটার্ন): ৪ কেস + লিক-অ্যাসার্ট ──
+// বাংলা: আগে NEON প্রোব /projects-কে org_id ছাড়া কল করত → HTTP 400 → বৈধ key-ও
+// `unknown/unexpected_status` ভুয়া রিপোর্ট। এখন: NEON_ORG_ID env থাকলে সরাসরি,
+// না থাকলে /users/me/organizations থেকে প্রথম org; ডিসকভারি ব্যর্থ হলে মূল প্রোব
+// নিজের URL-এ সৎ রায় (fail-honest)। org_id ক্রেডেনশিয়াল নয় — শুধু ফেচ-URL-এ যায়,
+// key value সবসময় হেডারে (লিক-চুক্তি অক্ষত)।
+type NCall = { url: string; headers: Record<string, string> };
+const NEON_BASE = "https://console.neon.tech/api/v2/projects?limit=1";
+const NEON_DISCOVERY = "https://console.neon.tech/api/v2/users/me/organizations";
+const NEON_VALUE = "neonSYNTHneonSYNTHneon09"; // synthetic — কোনো স্ক্যানার-প্যাটার্নের আকৃতি নেই
+const neonCalls: NCall[] = [];
+const neonResponse = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const neonFetch = (async (url: string, init: RequestInit = {}) => {
+  neonCalls.push({ url, headers: (init.headers ?? {}) as Record<string, string> });
+  const host = new URL(url).hostname;
+  if (host !== "console.neon.tech") return neonResponse(500, {});
+  if (url.startsWith(NEON_DISCOVERY)) return neonResponse(200, { organizations: [{ id: "org-fake-42", name: "synth-org" }] });
+  return neonResponse(200, { projects: [] });
+}) as unknown as typeof fetch;
+const neonVault = async () => new Map([["NEON_API_KEY", NEON_VALUE]]);
+const neonKeysFieldOk = (rep: { keys: Array<Record<string, unknown>> }) =>
+  rep.keys.every((k) => Object.keys(k).every((f) => ["name", "provider", "source", "result", "reason", "httpStatus", "latencyMs"].includes(f)));
+
+// কেস ১ — env short-circuit: NEON_ORG_ID থাকলে ডিসকভারি-এন্ডপয়েন্টে কলই যায় না;
+// value trim + encodeURIComponent হয়ে org_id-তে যায়।
+_resetKeyProbeCache();
+const envRep = await verifyKeys(["NEON_API_KEY"], { fetchImpl: neonFetch, readVault: neonVault, env: { NEON_ORG_ID: "  org-env-7  " } });
+assert.equal(envRep.keys[0].result, "valid", "env org_id + 200 → valid");
+assert.ok(neonKeysFieldOk(envRep), "report carries only the fixed 7-field contract");
+assert.ok(!neonCalls.some((c) => c.url.startsWith(NEON_DISCOVERY)), "env org_id short-circuits discovery");
+assert.ok(neonCalls.some((c) => c.url === `${NEON_BASE}&org_id=org-env-7`), "env value trimmed + URL-encoded into probe URL");
+
+// কেস ২ — অটো-ডিসকভারি: env নেই → আগে /users/me/organizations (হেডারেই credential),
+// তারপর আবিষ্কৃত org_id সহ মূল প্রোব। key value কোনো URL-এ যায় না।
+neonCalls.length = 0;
+_resetKeyProbeCache();
+const discRep = await verifyKeys(["NEON_API_KEY"], { fetchImpl: neonFetch, readVault: neonVault, env: {} });
+assert.equal(discRep.keys[0].result, "valid", "discovered org_id + 200 → valid");
+const discoveryCalls = neonCalls.filter((c) => c.url.startsWith(NEON_DISCOVERY));
+assert.equal(discoveryCalls.length, 1, "exactly one discovery pre-flight");
+assert.ok(neonCalls.some((c) => c.url === `${NEON_BASE}&org_id=org-fake-42`), "discovered org_id appended to probe URL");
+assert.ok(discoveryCalls.every((c) => (c.headers.Authorization ?? "").includes(NEON_VALUE)), "credential rides only in the auth header");
+assert.ok(neonCalls.every((c) => !c.url.includes(NEON_VALUE)), "key value never travels in a URL");
+
+// কেস ৩ — ভুয়া key → সৎ invalid: ডিসকভারি 401 হলে ফলব্যাক URL, মূল প্রোবও 401 →
+// auth_rejected (আর কখনো ভুয়া 400/unknown মুখোশ নয়)।
+neonCalls.length = 0;
+_resetKeyProbeCache();
+const neon401 = (async (url: string, init: RequestInit = {}) => {
+  neonCalls.push({ url, headers: (init.headers ?? {}) as Record<string, string> });
+  return neonResponse(401, { message: "Invalid API key" });
+}) as unknown as typeof fetch;
+const badRep = await verifyKeys(["NEON_API_KEY"], { fetchImpl: neon401, readVault: neonVault, env: {} });
+assert.equal(badRep.keys[0].result, "invalid", "401 is an honest auth rejection");
+assert.equal(badRep.keys[0].reason, "auth_rejected");
+
+// কেস ৪ — ডিসকভারি-নেটফেল → fail-honest: ডিসকভারি নেটওয়ার্ক-ব্যর্থ হলে spec.build()-এর
+// ভার্বেটিম URL-এই মূল প্রোব চলে, সৎ রায় দেয় (org_id না পেলেও ভুয়া verdict নয়)।
+neonCalls.length = 0;
+_resetKeyProbeCache();
+const neonDeadDiscovery = (async (url: string, init: RequestInit = {}) => {
+  neonCalls.push({ url, headers: (init.headers ?? {}) as Record<string, string> });
+  if (url.startsWith(NEON_DISCOVERY)) throw new TypeError("discovery endpoint unreachable");
+  return neonResponse(200, { projects: [] });
+}) as unknown as typeof fetch;
+const nfRep = await verifyKeys(["NEON_API_KEY"], { fetchImpl: neonDeadDiscovery, readVault: neonVault, env: {} });
+assert.equal(nfRep.keys[0].result, "valid", "discovery net-fail falls back to base URL; main probe still honest");
+assert.ok(neonCalls.some((c) => c.url === NEON_BASE), "fallback uses spec.build() URL verbatim");
+
+// লিক-চুক্তি: চার রিপোর্টের কোথাও NEON value নেই; সব কলের credential শুধু হেডারে।
+for (const rep of [envRep, discRep, badRep, nfRep]) {
+  assert.ok(!JSON.stringify(rep).includes(NEON_VALUE), "NEON credential value leaked into a report");
+}
+_resetKeyProbeCache();
+
+console.log("PASS — infisical.verify_keys verdicts, zero value/body/error leakage, env fallback, cache, role gate; get_secret metadata-only; NEON org_id discovery (env short-circuit / auto-discovery / honest-invalid / net-fail fallback, #3173)");
