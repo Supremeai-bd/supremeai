@@ -37,6 +37,11 @@ interface ProbeSpec {
   /** Statuses that mean "this credential is rejected" (default 401). */
   invalid?: number[];
   okBody?: (body: any) => boolean;
+  /** Async pre-step that resolves the final probe URL before the main request (e.g. Neon org_id
+   *  auto-discovery, #3148 pattern). Runs inside the probe's abort budget; the credential value
+   *  may only travel in headers here, never in a URL, and any failure falls back to build()'s URL
+   *  so the main probe classifies honestly (fail-honest, #3173). */
+  resolveUrl?: (fetchImpl: typeof fetch, env: NodeJS.ProcessEnv, value: string, signal: AbortSignal) => Promise<string>;
 }
 
 const bearer = (url: string, extra: Record<string, string> = {}) =>
@@ -58,7 +63,32 @@ const EXACT: Record<string, ProbeSpec> = {
   FIRECRAWL_API_KEY: models("firecrawl", "https://api.firecrawl.dev/v2/team/credit-usage"),
   HF_TOKEN: models("huggingface", "https://huggingface.co/api/whoami-v2"),
   HUGGINGFACE_API_KEY: models("huggingface", "https://huggingface.co/api/whoami-v2"),
-  NEON_API_KEY: models("neon", "https://console.neon.tech/api/v2/projects?limit=1"),
+  NEON_API_KEY: {
+    // বাংলা মন্তব্য (#3173): Neon API v2 /projects org_id ছাড়া HTTP 400 দেয় ("org_id is required"),
+    // ফলে বৈধ key-ও `unknown/unexpected_status 400` হত — প্রোব-নিদান ব্যর্থতা, আসল সমস্যা নয়।
+    // রুট-ফিক্স PR #3148 (neon_list_projects)-এর একই প্যাটার্ন: NEON_ORG_ID env →
+    // /users/me/organizations-এর প্রথম org। ডিসকভারি নিজেই ব্যর্থ হলে মূল প্রোব সৎ ভার্ডিক্ট দেয়।
+    // org_id কোনো ক্রেডেনশিয়াল নয় — রিপোর্টে যায় না, শুধু ফেচ-URL-এ যায় (লিক-স্ক্যান অক্ষত)।
+    provider: "neon",
+    build: bearer("https://console.neon.tech/api/v2/projects?limit=1"),
+    resolveUrl: async (fetchImpl, env, value, signal) => {
+      const base = "https://console.neon.tech/api/v2/projects?limit=1";
+      const fromEnv = (env.NEON_ORG_ID || "").trim();
+      if (fromEnv) return `${base}&org_id=${encodeURIComponent(fromEnv)}`;
+      try {
+        const res = await fetchImpl("https://console.neon.tech/api/v2/users/me/organizations", {
+          headers: { Authorization: `Bearer ${value}` }, signal, redirect: "manual",
+        });
+        if (!res.ok) { await res.body?.cancel().catch(() => undefined); return base; }
+        const body = (await res.json().catch(() => null)) as { organizations?: Array<{ id?: string }> } | null;
+        const orgId = (body?.organizations ?? []).find((o) => o.id)?.id;
+        await res.body?.cancel().catch(() => undefined);
+        return orgId ? `${base}&org_id=${encodeURIComponent(orgId)}` : base;
+      } catch {
+        return base; // fail-honest: মূল প্রোবই 401/400 ইত্যাদি সৎভাবে শ্রেণিবদ্ধ করবে
+      }
+    },
+  },
   VERCEL_TOKEN: models("vercel", "https://api.vercel.com/v2/user"),
   STRIPE_SECRET_KEY: models("stripe", "https://api.stripe.com/v1/balance"),
   SUPABASE_ACCESS_TOKEN: models("supabase-mgmt", "https://api.supabase.com/v1/projects"),
@@ -138,13 +168,16 @@ function classify(status: number, spec: ProbeSpec): { result: Verdict; reason: R
   return { result: "unknown", reason: "unexpected_status" };
 }
 
-async function probeOne(name: string, value: string, spec: ProbeSpec, companions: string[], fetchImpl: typeof fetch): Promise<Pick<KeyReport, "result" | "reason" | "httpStatus" | "latencyMs">> {
+async function probeOne(name: string, value: string, spec: ProbeSpec, companions: string[], fetchImpl: typeof fetch, env: NodeJS.ProcessEnv): Promise<Pick<KeyReport, "result" | "reason" | "httpStatus" | "latencyMs">> {
   const req = spec.build(value, companions);
   const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetchImpl(req.url, { method: req.method ?? "GET", headers: req.headers, signal: controller.signal, redirect: "manual" });
+    // বাংলা মন্তব্য (#3173): resolveUrl প্রি-ফ্লাইট একই abort-বাজেটের ভেতরে — হ্যাং করলে
+    // পুরো প্রোব timeout_or_network। ব্যর্থ হলে spec.build()-এর URL-ই থাকে (fail-honest)।
+    const url = spec.resolveUrl ? await spec.resolveUrl(fetchImpl, env, value, controller.signal) : req.url;
+    const res = await fetchImpl(url, { method: req.method ?? "GET", headers: req.headers, signal: controller.signal, redirect: "manual" });
     const latencyMs = Date.now() - started;
     let { result, reason } = classify(res.status, spec);
     if (result === "valid" && spec.okBody) {
@@ -224,7 +257,7 @@ export async function verifyKeys(requested: string[] | undefined, opts: VerifyOp
       const cacheKey = `${name}\u0000${found.source}`;
       const hit = cache.get(cacheKey);
       if (hit && now() - hit.at < CACHE_MS) { reports[i] = hit.report; continue; }
-      const report: KeyReport = { ...base, ...(await probeOne(name, found.value, spec, companions, fetchImpl)) };
+      const report: KeyReport = { ...base, ...(await probeOne(name, found.value, spec, companions, fetchImpl, env)) };
       cache.set(cacheKey, { at: now(), report });
       reports[i] = report;
     }
