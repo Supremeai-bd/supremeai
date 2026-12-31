@@ -106,6 +106,7 @@ export async function registerHuggingFaceTools(server: McpServer): Promise<void>
         .optional()
         .describe("Optional Hugging Face model repo ID ('owner/name'). Omit to check all default SupremeAI models."),
     },
+    { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
     async ({ repo_id }) => {
       const targets = repo_id ? [repo_id.trim()] : [...DEFAULT_HF_MODELS];
       const results = await Promise.all(targets.map((id) => fetchHfModelStatus(id)));
