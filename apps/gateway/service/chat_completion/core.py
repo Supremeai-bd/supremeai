@@ -1080,33 +1080,49 @@ async def _execute_chat_completion(
                 response_data["model"] = served_model
                 response_data["supremeai"] = _seam('build_brand')("api", provider, served_model)
 
-                response_data, chat_content = sanitize_response_payload(
-                    response_data, _seam('validate_and_sanitize'), logger
-                )
-                headers = {
-                    "X-SupremeAI-Provider": "supremeai-dynamic-squad",
-                    "X-SupremeAI-Slot": "adaptive-route",
-                    "X-SupremeAI-Tier": "free-tier-adaptive",
-                }
-                await persist_assistant_reply(
-                    conv_id=conv_id,
-                    chat_content=chat_content,
-                    user_id=user_id,
-                    served_model=served_model,
-                    supremeai_meta=response_data.get("supremeai"),
-                    append_fn=_seam('append_canonical_message'),
-                    logger_obj=logger,
-                )
+                try:
+                    response_data, chat_content = sanitize_response_payload(
+                        response_data, _seam('validate_and_sanitize'), logger
+                    )
+                except HTTPException as sanitize_exc:
+                    # বাংলা মন্তব্য (live audit 2027-01-01, #nonstream-stub): quality
+                    # guard (stub/degenerate content) একটি slot-এর উত্তর নাকচ করলে
+                    # সেটা আগে পুরো request-কে 500 দিয়ে মেরে ফেলত। উপরের
+                    # degenerate-repetition guard-এর সাথে parity — status 502 করে
+                    # shared fail-over path-এ (injury + next candidate) ফেলে দিই।
+                    logger.warning(
+                        "Squad slot %s (%s) content rejected by quality guard (%s); failing over.",
+                        slot.name,
+                        provider,
+                        sanitize_exc.detail,
+                    )
+                    status = 502
+                    response_data = {"error": "Content rejected by quality guard (stub or broken reply)"}
+                else:
+                    headers = {
+                        "X-SupremeAI-Provider": "supremeai-dynamic-squad",
+                        "X-SupremeAI-Slot": "adaptive-route",
+                        "X-SupremeAI-Tier": "free-tier-adaptive",
+                    }
+                    await persist_assistant_reply(
+                        conv_id=conv_id,
+                        chat_content=chat_content,
+                        user_id=user_id,
+                        served_model=served_model,
+                        supremeai_meta=response_data.get("supremeai"),
+                        append_fn=_seam('append_canonical_message'),
+                        logger_obj=logger,
+                    )
 
-                # Streaming chunk generator for Kilo Code / IDEs
-                # (Audit P0-5: removed the fake word-by-word re-simulation —
-                # streaming clients are now served by the live upstream proxy
-                # branch above, before any buffering happens.)
-                trace.mark("upstream")
-                trace.provider = provider
-                trace.log()
-                headers["Server-Timing"] = trace.server_timing()
-                return JSONResponse(status_code=status, content=response_data, headers=headers)
+                    # Streaming chunk generator for Kilo Code / IDEs
+                    # (Audit P0-5: removed the fake word-by-word re-simulation —
+                    # streaming clients are now served by the live upstream proxy
+                    # branch above, before any buffering happens.)
+                    trace.mark("upstream")
+                    trace.provider = provider
+                    trace.log()
+                    headers["Server-Timing"] = trace.server_timing()
+                    return JSONResponse(status_code=status, content=response_data, headers=headers)
 
             pool = _seam('squad').pools.get(provider)
             if pool:
