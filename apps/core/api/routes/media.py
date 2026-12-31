@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 
 from core.config import settings
@@ -50,3 +51,35 @@ async def get_upload_url(request: UploadRequest, user=Depends(get_current_user))
         "file_path": safe_filename,
         "public_url": f"{getattr(settings, 'r2_public_url', 'https://pub-your-r2.dev')}/{safe_filename}",
     }
+
+
+class CodeToImageRequest(BaseModel):
+    prompt: str
+    aspectRatio: str | None = None
+
+
+_CODE_TO_IMAGE_ASPECTS = {"1:1", "16:9", "9:16"}
+
+
+@router.post("/code-to-image")
+async def code_to_image(request: CodeToImageRequest, user=Depends(get_current_user)):
+    """Zero-cost code-to-image (issue #7): prompt → Tiny Brain SceneRecipe → PNG/SVG।
+
+    Paid image API নয়, কোনো API key লাগে না — director + renderer দুটোই
+    deterministic কোড। Mirror-এর ``/api/media/code-to-image`` এখানে relay করে;
+    chat client-এর tier-2 (Gemini key না থাকলে) এটাই আসল ছবি দেয়।
+    """
+    prompt = (request.prompt or "").strip()
+    if not prompt:
+        raise HTTPException(status_code=400, detail="prompt is required.")
+    if len(prompt) > 1000:
+        raise HTTPException(status_code=400, detail="prompt is too long.")
+    aspect = request.aspectRatio if request.aspectRatio in _CODE_TO_IMAGE_ASPECTS else None
+
+    def _build() -> dict:
+        from core.brain.visual_gen.service import generate_code_to_image
+
+        return generate_code_to_image(prompt, aspect)
+
+    # Playwright screenshot sync হলে event loop আটকাবে না — thread-এ চালাও।
+    return await asyncio.to_thread(_build)

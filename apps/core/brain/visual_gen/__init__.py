@@ -48,6 +48,7 @@ from .render import (
     render_svg,
 )
 from .scene_recipe import Canvas, Layer, RecipeError, SceneRecipe, validate_recipe
+from .service import generate_code_to_image
 
 # Dual-namespace identity (repo convention, cf. core/brain/model_registry.py):
 # ``brain.visual_gen`` এবং ``core.brain.visual_gen`` একই module object হবে।
@@ -71,6 +72,7 @@ __all__ = [
     "direct",
     "direct_with_llm",
     "extract_json",
+    "generate_code_to_image",
     "is_visual_request",
     "png_has_visible_pixels",
     "render_html",
