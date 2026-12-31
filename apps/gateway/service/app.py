@@ -1655,3 +1655,11 @@ from .preference_routes import (  # noqa: E402,F401 — re-export for remaining 
 )
 app.include_router(_preference_routes_router)
 
+# ── Zero-cost code-to-image (/api/v1/media/code-to-image): #3191-ফলো-আপ — core-র চুক্তি-টুইন এখানেও ──
+# বাংলা: mirror-এর /api/media/code-to-image relay SUPREMEAI_CORE_URL (এই gateway)-এ আসে;
+# core-অ্যাপ আলাদা করে deploy না-থাকায় gateway-ই visual_gen লেনটি (ইমেজে ship-করা core/
+# থেকে) serve করে — চুক্তি apps/core/api/routes/media.py-র হুবহু।
+from .media_routes import router as _media_routes_router  # noqa: E402
+from .media_routes import code_to_image  # noqa: E402,F401 — re-export for tests
+app.include_router(_media_routes_router)
+
