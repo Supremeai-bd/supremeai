@@ -87,6 +87,11 @@ def _validate_value(name: str, schema: dict[str, Any], value: Any, depth: int) -
         return _check_bounds(name, schema, int(value))
     if declared != actual:
         return f"'{name}' must be of type {declared}"
+    if declared == "boolean":
+        # বাংলা মন্তব্য (#3223 / upstream UB-109): বৈধ boolean-এর কোনো দৈর্ঘ্য/সীমা-চেক নেই —
+        # আগে নিচের object-শাখার len(value) চলে টাইপ-ম্যাচ করা বৈধ বুলিয়ানে
+        # `TypeError: object of type 'bool' has no len()` করত (প্রতিটি বৈধ টুল-কলে)।
+        return None
     if declared == "string":
         if len(value) > MAX_STRING_CHARS:
             return f"'{name}' exceeds the maximum length of {MAX_STRING_CHARS} characters"

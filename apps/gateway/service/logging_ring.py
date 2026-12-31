@@ -54,4 +54,8 @@ class RingBufferLogHandler(logging.Handler):
                 for item in items
                 if search in item["message"].lower() or search in item["name"].lower()
             ]
-        return items[-limit:]
+        # বাংলা মন্তব্য (#3223 / upstream UB-127): limit<=0-এর সৎ শূন্য-সিম্যান্টিক্স —
+        # আগে items[-0:] == items[0:] হয়ে **সম্পূর্ণ** বাফার ফেরত দিত (গোপনীয়তা-বিপরীত),
+        # আর negative limit পেছনের-দিকের ভুল স্লাইস করত।
+        safe_limit = max(0, int(limit))
+        return items[-safe_limit:] if safe_limit else []
