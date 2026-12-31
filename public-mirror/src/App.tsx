@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { clearSavedMemoriesCache, userMemoryService } from './services/userMemoryService';
 import { decodeArtifactSharePayload } from './utils/previewShare';
 import { Sidebar } from './components/Sidebar';
@@ -50,11 +50,13 @@ import {
 } from './components/app/liveVoiceTurnPlan';
 import { AppMaintenanceOverlay, AppSystemBanners } from './components/app/AppSystemBannersAndLock';
 import { AppChatWorkspace } from './components/app/AppChatWorkspace';
-import { AppSubviewRouter } from './components/app/AppSubviewRouter';
 import { AppGlobalModals } from './components/app/AppGlobalModals';
 import { prepareGroundedProjectPrompt } from './services/projectService';
 import { safeStorage } from './utils/safeStorage';
-import { AdminSidebarSlot } from './components/admin/AdminSidebarSlot';
+
+// বাংলা মন্তব্য (#3101): ভারী সাব-ভিউ গাছ React.lazy চাঙ্কে — ল্যান্ডিং বান্ডেল হালকা (frontend_performance_guard চুক্তি)।
+const AppSubviewRouter = lazy(() => import('./components/app/AppSubviewRouter').then((m) => ({ default: m.AppSubviewRouter })));
+const AdminSidebarSlot = lazy(() => import('./components/admin/AdminSidebarSlot').then((m) => ({ default: m.AdminSidebarSlot })));
 
 // বাংলা মন্তব্য: SupremeAI Studio রুট অ্যাপ্লিকেশন শেল — লাইভ সিঙ্ক, JARVIS/Voice ব্রিজ, চ্যাট ওয়ার্কস্পেস ও সাব-ভিউ রাউটার সমন্বয় করে।
 export default function App() {
@@ -749,6 +751,7 @@ export default function App() {
         />
 
         <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden relative z-10">
+          <Suspense fallback={null}>
           {isMaintenanceBlocked && (
             <AppMaintenanceOverlay
               maintenanceMessage={platformConfig.maintenanceMessage}
@@ -866,6 +869,7 @@ export default function App() {
               onPreviewVoice={(sampleText) => liveVoice.speakFallbackText(sampleText || '')}
             />
           )}
+          </Suspense>
         </div>
 
         <AppGlobalModals

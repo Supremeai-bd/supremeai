@@ -422,9 +422,13 @@ class TestFrontendPerformanceGuard(unittest.TestCase):
         self.assertTrue(frontend_performance_guard__self_test())
 
     def test_active_app_tsx(self):
-        app_path = Path('studio/src/App.tsx')
-        if not app_path.exists():
-            self.skipTest('studio/src/App.tsx not found in repository root')
+        # বাংলা মন্তব্য (#3101): dead studio/ পাথ → লাইভ public-mirror/ পাথ; skip সরানো হয়েছে —
+        # পাথ না পাওয়া গেলে টেস্ট এখন জোরে ব্যর্থ হবে (নীরব কভারেজ-হানি প্রতিরোধ)।
+        app_path = Path('public-mirror/src/App.tsx')
+        assert app_path.exists(), (
+            'public-mirror/src/App.tsx not found in repository root — '
+            'frontend performance guard লাইভ-ট্রি যাচাই ফের অন্ধ হয়ে গেছে; পাথ রিম্যাপ করুন'
+        )
         content = app_path.read_text(encoding='utf-8')
         violations = check_app_code_splitting(content)
         self.assertEqual(violations, [], f'Performance violations found: {violations}')
