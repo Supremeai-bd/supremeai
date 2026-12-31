@@ -123,7 +123,7 @@ jobs:
 
   resolve-tier:
     name: Resolve execution tier (Local PC vs GitHub)
-    if: ${{ github.event_name == 'schedule' || inputs.run_dataset_refresh }}
+    if: ${{ vars.CORE_CI_OFFLOAD_MODE != 'offload' && (github.event_name == 'schedule' || inputs.run_dataset_refresh) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -154,7 +154,7 @@ jobs:
   refresh:
     name: Mine dataset + train NB (advisory artifacts)
     needs: [resolve-tier]
-    if: ${{ github.event_name == 'schedule' || inputs.run_dataset_refresh }}
+    if: ${{ vars.CORE_CI_OFFLOAD_MODE != 'offload' && (github.event_name == 'schedule' || inputs.run_dataset_refresh) }}
     runs-on: ${{ fromJSON(needs.resolve-tier.outputs.runner_label || '"ubuntu-24.04"') }}
     timeout-minutes: 30
     steps:
@@ -250,7 +250,7 @@ jobs:
 
   compare:
     name: Compare Stage-2 models (Colab T4 default, CPU fallback)
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_stage2_compare }}
+    if: ${{ vars.CORE_CI_OFFLOAD_MODE != 'offload' && github.event_name == 'workflow_dispatch' && inputs.run_stage2_compare }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -334,7 +334,7 @@ jobs:
 
   colab-run:
     name: Run on Google Colab Hosted MCP (T4 / TPU / CPU)
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_colab_gpu }}
+    if: ${{ vars.CORE_CI_OFFLOAD_MODE != 'offload' && github.event_name == 'workflow_dispatch' && inputs.run_colab_gpu }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
