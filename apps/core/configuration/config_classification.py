@@ -17,7 +17,10 @@ from enum import StrEnum
 # করা হলো যাতে `from core.configuration.config_classification import CONFIG_SPECS` (এবং
 # ConfigSpec/ConfigClass/ConfigSource) আগের মতোই কাজ করে — কোনো call-site
 # বদলাতে হয়নি। নির্ভরতা একমুখী: এই মডিউল → data মডিউল, উল্টোটা নয়।
-from apps.core.configuration.config_specs_data import (
+# বাংলা (#3244): flat `core.` নেমস্পেস — গেটওয়ে/core ডকার-ইমেজে `apps/` প্যাকেজ নেই
+# (`apps/core → /app/core`), তাই `apps.core.…` import প্রোডাকশনে ModuleNotFoundError হয়ে
+# পুরো import-chain ভেঙে দিত (চ্যাট ৫০০)। রানটাইম কনভেনশন: `from core.… import`।
+from core.configuration.config_specs_data import (
     CONFIG_SPECS,
     ConfigClass,
     ConfigSource,

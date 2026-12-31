@@ -8,7 +8,8 @@ import importlib
 import sys as _sys
 from typing import Any
 
-from apps.core.monitoring.logging_config import logger
+# বাংলা (#3244): flat `core.` নেমস্পেস — ডকার-ইমেজে `apps` প্যাকেজ নেই, `apps.core.…` প্রোডাকশনে ভাঙে।
+from core.monitoring.logging_config import logger
 
 # Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
 _sys.modules.setdefault("utils.lazy_loader", _sys.modules[__name__])

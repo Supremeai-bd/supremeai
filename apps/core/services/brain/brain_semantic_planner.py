@@ -156,7 +156,8 @@ def _cosine(left: dict[str, float], right: dict[str, float]) -> float:
 
 
 try:
-    from apps.core.services.brain.router import _bounded_budget, _complexity_rank
+    # বাংলা (#3244): flat `core.` নেমস্পেস আগে — ডকার-ইমেজে `apps` প্যাকেজ নেই।
+    from core.services.brain.router import _bounded_budget, _complexity_rank
 except ImportError:
     from router import _bounded_budget, _complexity_rank  # type: ignore[no-redef]
 
