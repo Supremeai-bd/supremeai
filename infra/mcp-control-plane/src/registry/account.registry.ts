@@ -269,6 +269,23 @@ export function buildAccountRegistry(): ProviderAccount[] {
       healthPath: "/health",
       available: isAvailable("RENDER_API_KEY_7") || hasAnyRenderKey || Boolean(env.render.browser.url),
     },
+    {
+      // বাংলা মন্তব্য: Render Account 9 (RENDER_API_KEY_9 — supremeai-api-green, srv-dcrcgdrl550s73cd7deg)
+      id: "render-account-9",
+      provider: "render",
+      displayName: "Render Account 9 (supremeai-api-green)",
+      role: "core-api-green-account9",
+      slotGroup: "standalone",
+      slotColor: "standalone",
+      environment: "production",
+      capabilities: ["health", "logs", "deploy", "restart", "env_vars"],
+      apiKeyRef: "RENDER_API_KEY_9",
+      apiKeyRefs: ["RENDER_API_KEY", "RENDER_API_TOKEN"],
+      url: process.env.RENDER_API_GREEN_9_URL || "https://supremeai-api-green.onrender.com",
+      serviceId: process.env.RENDER_API_GREEN_9_SERVICE_ID || "srv-dcrcgdrl550s73cd7deg",
+      healthPath: "/healthz",
+      available: isAvailable("RENDER_API_KEY_9") || hasAnyRenderKey,
+    },
 
     // ── GitHub — SupremeAI Primary (Supremeai-bd/supremeai) ────────
     {
