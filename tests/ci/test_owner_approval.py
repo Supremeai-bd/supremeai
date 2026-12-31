@@ -672,3 +672,25 @@ def test_nonsensitive_pr_preserves_approval_after_followup_fixes():
         approvers=({"owner"}, set()),
     )
     assert approver == "owner"
+
+
+def test_precheck_treats_ai_low_value_hold_as_admin_approval_hold(monkeypatch):
+    # বাংলা (fix(ci) #3166, future-work #4): AI low-value hold → precheck held (ভারী lane বন্ধ —
+    # failed-CI নয়, Admin-Approval Hold); নতুন hold-লেবেল/মন্তব্য লেখা হয় না।
+    pr = _pr(5, ["hold:needs-fix", "ai:low-value"])
+    api = _precheck_api(monkeypatch, pr, [])
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["held"] is True and result["reason"] == "ai_low_value_hold"
+    assert "AI low-value hold" in result["reasons"][0]
+    assert not api.writes("POST") and not api.writes("DELETE")
+
+
+def test_precheck_releases_ai_hold_when_owner_already_approved(monkeypatch):
+    # বাংলা (fix(ci) #3166, future-work #3): verified owner Approve থাকলে precheck-ই AI hold ছাড়ে।
+    pr = _pr(5, ["hold:needs-fix", "ai:low-value"])
+    api = _precheck_api(monkeypatch, pr, [], approver="SaifulHaqueNiloy")
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["held"] is False
+    deleted = {path for path, _ in api.writes("DELETE")}
+    assert {f"repos/{REPO}/issues/5/labels/ai%3Alow-value",
+            f"repos/{REPO}/issues/5/labels/hold%3Aneeds-fix"} <= deleted

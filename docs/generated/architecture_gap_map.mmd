@@ -40,6 +40,7 @@ flowchart TD
         @__github/workflows/cross-repo-issue-sync__yml["@.github/workflows/cross-repo-issue-sync.yml"]
         @__github/workflows/ops-maintenance__yml["@.github/workflows/ops-maintenance.yml"]
         @__github/workflows/pr-ai-review__yml["@.github/workflows/pr-ai-review.yml"]
+        @__github/workflows/pr-queue-advance__yml["@.github/workflows/pr-queue-advance.yml"]
         @__github/workflows/unified-pipeline__yml["@.github/workflows/unified-pipeline.yml"]
         @__pre-commit-config__yaml["@.pre-commit-config.yaml"]
         @Makefile["@Makefile"]
@@ -79,7 +80,7 @@ flowchart TD
         ops__audit["ops.audit · 3 modules"]
         ops__backup["ops.backup · 5 modules"]
         ops__billing["ops.billing · 2 modules"]
-        ops__ci["ops.ci · 337 modules"]
+        ops__ci["ops.ci · 339 modules"]
         ops__compute["ops.compute · 1 modules"]
         ops__db["ops.db · 5 modules"]
         ops__deploy["ops.deploy · 4 modules"]
@@ -148,6 +149,7 @@ flowchart TD
     @__github/workflows/cross-repo-issue-sync__yml --> @__github/workflows/cross-repo-issue-sync
     @__github/workflows/ops-maintenance__yml --> @__github/workflows/ops-maintenance
     @__github/workflows/pr-ai-review__yml --> @__github/workflows/pr-ai-review
+    @__github/workflows/pr-queue-advance__yml --> @__github/workflows/pr-queue-advance
     @__github/workflows/unified-pipeline__yml --> @__github/workflows/unified-pipeline
     @__pre-commit-config__yaml --> @__pre-commit-config
     @Makefile --> @Makefile
@@ -215,6 +217,7 @@ flowchart TD
     class @__github/workflows/cross-repo-issue-sync__yml live;
     class @__github/workflows/ops-maintenance__yml live;
     class @__github/workflows/pr-ai-review__yml live;
+    class @__github/workflows/pr-queue-advance__yml live;
     class @__github/workflows/unified-pipeline__yml live;
     class @__pre-commit-config__yaml live;
     class @Makefile live;

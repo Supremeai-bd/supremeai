@@ -34,6 +34,11 @@ from urllib.parse import quote
 
 import tiny_brain_pr_guard as guard
 
+try:  # বাংলা (fix(ci) #3166): AI low-value hold-এর মালিকানা-মার্কার যাচাই precheck-এই করে।
+    from . import ai_value_hold as value_hold
+except ImportError:
+    import ai_value_hold as value_hold  # type: ignore[no-redef]
+
 if __package__:
     from .gh_transport import GitHubAPIError, owner_api as gh
 else:
@@ -186,6 +191,20 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
     reasons += guard.budget_reasons(files, repo=repo, head_sha=head_sha, api=api)
     if guard.is_unverified_bridge_pr(pr):
         reasons.append("bridge_submitter_unverified")
+    # বাংলা (fix(ci) #3166, future-work #4): AI low-value hold = **Admin-Approval Hold** — precheck-ই
+    # এটাকে held হিসেবে ধরে ভারী lane আটকায় (owner-hold-এর মতোই, runtime-সাশ্রয়); verified
+    # owner Approve থাকলে লেবেল ছেড়ে দেয় (ci-pr-এর approval-release ধাপ approve-এ আগেই ছাড়ে)।
+    if value_hold.MARKER_LABEL in _labels(pr):
+        try:
+            ai_approver = guard.owner_approval(pr, files, repo=repo, head_sha=head_sha,
+                                               base_sha=base_sha, api=api) or None
+        except Exception:  # noqa: BLE001 - evidence ব্যর্থ = not approved (fail-closed hold)
+            ai_approver = None
+        if ai_approver:
+            _drop_ai_value_hold(repo, number, pr, api)
+        else:
+            return {"admin": True, "held": True, "reason": "ai_low_value_hold",
+                    "reasons": ["AI low-value hold (ai:low-value) — org owner Approve/Close-এর অপেক্ষায়"]}
     if not reasons:
         if _has(pr, NEEDS_OWNER_REVIEW):
             _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)

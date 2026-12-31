@@ -29,7 +29,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      actions: read
+      # বাংলা (fix(ci) #3166, future-work #4): AI hold বসলে চলমান ভারী ci-pr রান cancel (runtime-সাশ্রয়)।
+      actions: write
       contents: read
       issues: write
       pull-requests: write

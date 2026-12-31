@@ -451,9 +451,13 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     assert not any("gh pr merge" in command for command in commands)
     ci_pr_text = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
     merges = [ln for ln in ci_pr_text.splitlines() if "gh pr merge" in ln]
-    assert len(merges) == 1
-    assert "--auto" in merges[0] and "--squash" in merges[0] and "--delete-branch" in merges[0]
-    assert "--admin" not in merges[0]
+    # বাংলা (fix #3166): এক-লেন দুই-আদেশ — প্রথমে সরাসরি evidence-based squash; requirement
+    # পেন্ডিং থাকলে শুধু তখনই --auto fallback (native auto-merge-এর নীরব স্টল প্রমাণিত: PR #3155, ৯+ ঘণ্টা)।
+    assert len(merges) == 2
+    direct, fallback = merges
+    assert "--squash" in direct and "--delete-branch" in direct and "--auto" not in direct
+    assert "--auto" in fallback and "--squash" in fallback and "--delete-branch" in fallback
+    assert "--admin" not in direct and "--admin" not in fallback
     ci_pr = yaml.safe_load(ci_pr_text)
     merge_job = ci_pr["jobs"]["auto-merge"]
     merge_actions = " ".join(str(merge_job["if"]).split())

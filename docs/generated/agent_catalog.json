@@ -2,10 +2,10 @@
   "counts": {
     "manual_missing_on_disk": 0,
     "manual_tools": 81,
-    "ops_cli": 338,
+    "ops_cli": 340,
     "tower_tools": 219
   },
-  "generatedAt": "2026-12-31T10:55:03Z",
+  "generatedAt": "2026-12-31T11:08:54Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -178,6 +178,15 @@
       "manual": null,
       "path": "ops/ci/ai_pr_review.py",
       "purpose": "Advisory AI PR review comment for admins (owner decision, 2026-12-10).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/ai_pr_review_helpers.py",
+      "purpose": "AI PR Review সহায়ক — automation-PR শনাক্তকরণ ও AI-hold ইন-ফ্লাইট CI cancel (#3166)।",
       "supports_json": false
     },
     {
@@ -2965,6 +2974,18 @@
       "manual": null,
       "path": "ops/ci/promote_decision_record.py",
       "purpose": "Stage validated AI decision records into Candidate DB and promote only after verification.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--exclude"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/promote_next_pr.py",
+      "purpose": "Wake the next eligible PR after a rank-1 merge/hold/fail (queue-advance SSOT).",
       "supports_json": false
     },
     {

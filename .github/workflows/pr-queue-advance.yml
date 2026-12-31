@@ -1,0 +1,73 @@
+# =============================================================================
+# PR Queue Advance — main-এ প্রতিটি merge-এর পর পরের eligible PR জাগানো
+# =============================================================================
+# বাংলা (fix(ci) #3166, future-work #5 — 2026-12-31): rank-1 PR মার্জ হলে পরবর্তী
+# PR-কে জাগানোর দায়িত্ব ছিল unified-pipeline-এর `wake-next-rank-1-pr` জবে — কিন্তু ওই
+# workflow-এর push path-filter (`!**/*.md`, `!config/pr_pipeline_queue.yaml`) ঠিক দুই
+# সবচেয়ে-ঘন অটোমেশন merge-কেই বাদ দেয়: docs-auto-regen (শুধু *.md) ও queue-reconcile
+# (শুধু queue yaml) — ফলে এদের মার্জে pipeline-ই চলে না, কিউ-অ্যাডভান্স ঘুমিয়ে থাকে
+# (লাইভ প্রমাণ: #3155 মার্জের পরে #3156 জাগেনি, সারাদিন queue stale)।
+# এই ক্ষুদ্র path-filter-মুক্ত ট্রিগার সেই ফাঁক বন্ধ করে; এন্জিন একটাই —
+# `ops/ci/promote_next_pr.py` (ci-pr-এর promote-next জবও একই স্ক্রিপ্ট চালায়)।
+# ৩-পাইপলাইন আইন মান্য: এটি Main-গোষ্ঠির janitor-শ্রেণির এক কাজ — ভারী deploy lane নয়,
+# আর unified-pipeline-এর একই-নামের জব (path-ম্যাচ করা push-এ consolidation-সহ) বহাল থাকে।
+# =============================================================================
+
+name: PR Queue Advance
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  # বাংলা: merge-trainে একাধিক push এলে নতুনটি পুরনোকে cancel করে না — সিরিয়াল জাগানো।
+  group: pr-queue-advance
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  wake-next-pr:
+    name: "Wake next eligible PR (queue advance)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Wake the lowest-numbered eligible open PR (shared engine)
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
+        run: python3 ops/ci/promote_next_pr.py --repo "$GITHUB_REPOSITORY"
+
+  # বাংলা: সর্বজনীন reporter-চুক্তি (test_workflow_annotation_summary) — প্রতিটি workflow-তে
+  # nonblocking read-only warning observer থাকবে (silent-failure doctrine)।
+  warning-summary:
+    name: "Summarize Workflow Warnings"
+    if: always()
+    continue-on-error: true
+    needs: [wake-next-pr]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 ops/ci/workflow_annotation_summary.py

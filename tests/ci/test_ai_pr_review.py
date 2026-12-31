@@ -360,3 +360,43 @@ def test_panel_skip_flags_pinned_off_in_code_and_rules():
 
 def test_panel_deadline_default_bounded():
     assert 0 < review.DEFAULT_POLICY["panel_deadline_s"] <= 300
+
+
+def test_automation_pr_signatures_are_detected_and_prompt_gets_context():
+    # বাংলা (fix(ci) #3166, future-work #2): নিজ-অটোমেশন PR-এর deterministic চিনাকরি +
+    # prompt-এ কনটেক্সট — gemini-র 0%/CLOSE false-positive (#3155) রুট-ফিক্স।
+    queue_pr = {"title": "chore: auto-reconcile PR queue from live open PRs [AI CLOSE 0%]",
+                "head": {"ref": "chore/pr-queue-reconcile-202612310913"}}
+    docs_pr = {"title": "chore(docs): auto-regenerate AGENTS.md and generated docs [AI MERGE 85%]",
+               "head": {"ref": "chore/docs-auto-regen-202612310913"}}
+    autofix = {"title": "chore(ci): auto-regenerate stale derived files", "head": {"ref": "agent/x"}}
+    manual = {"title": "feat: manual login flow", "head": {"ref": "feat/login"}}
+    assert review.is_automation_pr(queue_pr) and review.is_automation_pr(docs_pr)
+    assert review.is_automation_pr(autofix)
+    assert not review.is_automation_pr(manual) and not review.is_automation_pr({"title": "t", "head": {}})
+    prompt = review.build_prompt({"title": "t", "user": {"login": "u"}},
+                                 _files(("modified", "config/pr_pipeline_queue.yaml", "s")), "d", {}, POL,
+                                 automation=True)
+    assert "routine machine-generated maintenance syncs" in prompt
+    assert "NOT manual feature work" in prompt and "never 0" in prompt
+    plain = review.build_prompt({"title": "t", "user": {"login": "u"}},
+                                _files(("modified", "a.py", "s")), "d", {}, POL)
+    assert "Automation-PR context" not in plain
+
+
+def test_cancel_inflight_pr_ci_cancels_only_active_runs():
+    # বাংলা (fix(ci) #3166, future-work #4): AI hold বসলে চলমান/queued রান cancel — শেষ-হওয়া নয়।
+    payload = json.dumps({"workflow_runs": [
+        {"id": 11, "status": "in_progress"}, {"id": 22, "status": "completed"}, {"id": 33, "status": "queued"}]})
+    calls: list[list[str]] = []
+
+    def run(cmd):
+        calls.append(cmd)
+        if "ci-pr.yml/runs" in " ".join(cmd) and "-X" not in cmd:
+            return subprocess.CompletedProcess(cmd, 0, payload, "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    assert review.cancel_inflight_pr_ci("o/r", "h" * 40, run=run) == 2
+    assert [c for c in calls if "cancel" in " ".join(c)] == [
+        ["gh", "api", "-X", "POST", "repos/o/r/actions/runs/11/cancel"],
+        ["gh", "api", "-X", "POST", "repos/o/r/actions/runs/33/cancel"]]

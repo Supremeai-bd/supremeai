@@ -69,6 +69,20 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      # বাংলা (fix(ci) #3166, future-work #3): org owner-এর Approve এলে ওই রানেই hold ছাড়া —
+      # নিচের precheck তখন পরিষ্কার অবস্থায় চলে, এই run-ই full CI lane নেয় (নতুন রান নয়)।
+      # --no-wake: waker-এর update-branch এই চলমান full-CI রানটাকেই cancel করে দিত।
+      - name: Release admin/AI holds when an org owner approves
+        if: >-
+          github.event_name == 'pull_request_review' &&
+          github.event.review.state == 'approved'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEWER: ${{ github.actor }}
+        run: >-
+          python3 ops/ci/owner_approval.py approved
+          --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER" --reviewer "$REVIEWER" --no-wake
       - name: Check admin and code-budget holds from trusted base
         id: owner-precheck
         env:
@@ -1124,7 +1138,7 @@ jobs:
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
           --base-branch main
-      - name: Enable GitHub native auto-merge (squash + delete branch)
+      - name: Direct evidence-based squash merge; native auto-merge only as fallback
         if: ${{ success() && steps.final-freshness.outputs.fresh == 'true' }}
         env:
           # বাংলা: GITHUB_TOKEN দিয়ে করা auto-merge main-এ push workflow ট্রিগার করে না; তাই SELF_HEAL_PAT ব্যবহার করা হচ্ছে।
@@ -1132,11 +1146,18 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # বাংলা: auto-merge একবার চালু হলে push-এ টিকে থাকে — GitHub নিজেই অপেক্ষা করে,
-          # required checks সবুজ + branch protection মিটলে squash করে আর branch মুছে দেয়।
-          # Recheck live main in this job and pin the tested head against push races.
-          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
-            --match-head-commit "$EXPECTED_HEAD_SHA"
+          # বাংলা (fix(ci) #3166, future-work #3): সব CI সবুজ + freshness + approval মিটলে সরাসরি
+          # squash merge — GitHub native auto-merge নীরবে স্টল করতে পারে (লাইভ প্রমাণ: PR #3155 —
+          # 09:27:47Z-এ enable, সব required check সবুজ, তবুও ৯+ ঘণ্টা মার্জ হয়নি; সরাসরি REST
+          # merge সঙ্গে সঙ্গে সফল ছিল)। শর্ত মেটে না থাকলে শুধু --auto fallback।
+          if gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch \
+              --match-head-commit "$EXPECTED_HEAD_SHA"; then
+            echo "::notice::Direct evidence-based squash merge complete (native auto-merge stall removed)."
+          else
+            echo "::notice::Direct merge not accepted (requirement still pending) — enabling native auto-merge."
+            gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
+              --match-head-commit "$EXPECTED_HEAD_SHA"
+          fi
 
   # ── ⑤ Promote Next Rank-1: inside the same run after auto-merge OR Rank-1 failure ──
   promote-next-rank-1:
@@ -1154,6 +1175,11 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # বাংলা (#3166): shared-engine ধাপ রিপো-ফাইল চালায় — আগের inline-শেল যুগে checkout ছিল না।
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
       - name: Auto-delete older PR CI runs for this PR (keep only latest)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1167,13 +1193,21 @@ jobs:
           for rid in $OLD_IDS; do
             gh run delete "$rid" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
           done
-      - name: Check for next eligible open PR, update branch & rerun PR CI
+      - name: Wake the next eligible queued PR (shared engine on main; inline fallback until it lands)
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
           CURRENT_PR: ${{ github.event.pull_request.number }}
         run: |
           if [ "${{ needs.auto-merge.result }}" = "success" ]; then
             sleep 8
+          fi
+          # বাংলা (fix(ci) #3166, future-work #5): ইঞ্জিন হুবহু লজিক ops/ci/promote_next_pr.py-এ উঠেছে।
+          # checkout করা হয়েছে trusted main (PR-code/PAT সংস্পর্শ নয়) — ইঞ্জিন ফাইল main-এ এই PR-ই
+          # প্রথম আনছে, তাই ল্যান্ড-পর্যন্ত পুরনো inline-শেল চুক্তি চলে; ল্যান্ডের পর fallback
+          # নিজে থেকেই অবসরে যায় (self-retiring)।
+          if [ -f ops/ci/promote_next_pr.py ]; then
+            python3 ops/ci/promote_next_pr.py --repo "$GITHUB_REPOSITORY" --exclude "$CURRENT_PR"
+            exit 0
           fi
           NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
             --json number,isDraft,headRefName,headRefOid,labels,mergeable,statusCheckRollup \

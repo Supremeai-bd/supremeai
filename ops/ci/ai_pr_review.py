@@ -247,7 +247,8 @@ def diff_fingerprint(diff: str, files: list[dict]) -> str:
     return hashlib.sha256(basis.encode("utf-8", "replace")).hexdigest()[:16]
 
 
-def build_prompt(meta: dict, files: list[dict], diff: str, signals: dict, pol: dict, ci: dict | None = None) -> str:
+def build_prompt(meta: dict, files: list[dict], diff: str, signals: dict, pol: dict, ci: dict | None = None,
+                 *, automation: bool = False) -> str:
     listed = files[: int(pol["max_files_listed"])]
     file_lines = "\n".join(f"- {f.get('status')} {f.get('filename')} (+{f.get('additions')}/-{f.get('deletions')})"
                            for f in listed)
@@ -284,7 +285,9 @@ def build_prompt(meta: dict, files: list[dict], diff: str, signals: dict, pol: d
         "infrastructure reasons (only gate jobs red, cancelled or stale runs).\n"
         f"{EVIDENCE_RULES}\n"
         f"Deterministic signals (trustworthy, computed by CI): {json.dumps(signals)}\n"
-        f"CI result for this head (trustworthy): state={ci.get('state')}, kind={ci.get('kind') or 'n/a'}, "
+        # বাংলা (fix(ci) #3166, future-work #2): automation-PR হলে নিজ-অটোমেশনের কনটেক্সট দেওয়া।
+        + (AUTOMATION_PROMPT_CONTEXT if automation else "")
+        + f"CI result for this head (trustworthy): state={ci.get('state')}, kind={ci.get('kind') or 'n/a'}, "
         f"failed jobs={json.dumps(ci.get('failed_jobs'))}\n"
         f"Project impact map (trustworthy, computed from repo SSOT config):\n{impact}\n"
         "Use the impact map to name concrete blast radius in summary_bn/risks: which services redeploy, "
@@ -329,6 +332,14 @@ def provider_prompt(prompt: str, provider: dict[str, str], pol: dict) -> str:
 
 MIRROR_BRANCH_PREFIX = "mirror/"
 
+from ops.ci.ai_pr_review_helpers import (  # noqa: E402
+    AUTOMATION_BRANCH_PREFIXES,
+    AUTOMATION_PROMPT_CONTEXT,
+    AUTOMATION_TITLE_PREFIXES,
+    cancel_inflight_pr_ci as _cancel_inflight_pr_ci,
+    is_automation_pr,
+)
+
 
 def is_mirror_pr(meta: dict) -> bool:
     """বাংলা: public→core mirror sync PR — একই diff public-এ review হয়েছে; core-এ
@@ -340,6 +351,10 @@ def is_mirror_pr(meta: dict) -> bool:
     return (head_ref.startswith(MIRROR_BRANCH_PREFIX)
             or "[skip-mirror-sync]" in title
             or title.lower().startswith("chore(mirror)"))
+
+
+def cancel_inflight_pr_ci(repo: str, head_sha: str, run: Runner = verifier.run_cmd) -> int:
+    return _cancel_inflight_pr_ci(repo, head_sha, run=run)
 
 
 def panel_diag(report: dict[str, Any]) -> str:
@@ -574,6 +589,8 @@ def brain_panel_skip_ok(pol: dict, brain_pred: dict | None, secret_hits: list[st
 
 def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
     meta, files = fetch_pr(repo, pr)
+    # বাংলা (fix(ci) #3166): নিজ-অটোমেশন PR — prompt-এ deterministic কনটেক্সট যাবে।
+    automation = is_automation_pr(meta)
     names = [str(f.get("filename")) for f in files] + [str(f["previous_filename"]) for f in files
                                                          if f.get("previous_filename")]
     diff = verifier.get_diff_text(names, pr_number=str(pr))
@@ -612,7 +629,7 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
         brain_skipped = True
         print(f"AI PR Review: #{pr} brain triage clear — LLM panel skipped (gated flip).")
     else:
-        review, model, llm_diag = ask_llm(build_prompt(meta, files, diff, signals, pol, ci), pol, seed=pr)
+        review, model, llm_diag = ask_llm(build_prompt(meta, files, diff, signals, pol, ci, automation=automation), pol, seed=pr)
     final = combine(review, signals, secret_hits, set(names), ci, llm_diag=llm_diag)
     if brain_skipped and brain_pred:
         # বাংলা: combine-এর deterministic floor আগেই প্রয়োগ হয়েছে (secret/revert/CI);
@@ -649,6 +666,13 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
         print(f"title: {titled(str(meta.get('title') or ''), final, review)}")
         return "dry-run"
     outcome = upsert_comment(repo, pr, body, mine)
+    # বাংলা (fix(ci) #3166, future-work #4): AI hold বসানোর মুহূর্তেই চলমান ভারী ci-pr রান cancel —
+    # admin Approve/Close-এর অপেক্ষায় runner-minute আর পোড়ে না; Approve এলে নতুন রানই পূর্ণ CI চালায়।
+    if hold and not dry_run:
+        stopped = cancel_inflight_pr_ci(repo, head_sha)
+        if stopped:
+            print(f"::notice::AI low-value hold: {stopped} in-flight PR-CI run(s) cancelled for #{pr} "
+                  f"(full CI Approve-এর পরেই আবার চলবে)।")
     failure_loop.capture_from_review(pr, files, ci, impact_ctx.build_impact(files), head_sha)
     if pol.get("title_confidence", True):
         update_title(repo, pr, meta, final, review)  # বাংলা: কমেন্টের পরে — title ব্যর্থ হলেও review থাকে
