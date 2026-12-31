@@ -288,6 +288,38 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python ops/ci/resolve_execution_tier.py
 
+  # বাংলা মন্তব্য: Private-Core / Free-Compute প্ল্যান — PR CI-এর মতোই Nightly Ops-এর শুরুতে
+  # supremeai-public-এ `core-nightly-ops` dispatch পাঠানো হয় (shadow-by-default; PUBLIC_DISPATCH_TOKEN
+  # না থাকলে honest-skip)। ভবিষ্যতে CORE_NIGHTLY_OFFLOAD_MODE=offload হলে ভারী nightly compute
+  # (CodeQL, OSV, guard-roster, silent-error) public free runner-এ চলবে।
+  dispatch-nightly-to-public:
+    name: "Dispatch Nightly Ops to public runner"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Dispatch core-nightly-ops to Supremeai-bd/supremeai-public
+        env:
+          PUBLIC_DISPATCH_TOKEN: ${{ secrets.PUBLIC_DISPATCH_TOKEN }}
+          DISPATCH_SHA: ${{ github.sha }}
+          DISPATCH_EVENT: ${{ github.event_name }}
+          DISPATCH_RUN_ALL: ${{ inputs.run_all == true }}
+          DISPATCH_ARMS: ${{ inputs.arms || '' }}
+        run: |
+          if [ -z "${PUBLIC_DISPATCH_TOKEN:-}" ]; then
+            echo "PUBLIC_DISPATCH_TOKEN not set — skipping optional public-runner nightly dispatch"
+            exit 0
+          fi
+          payload=$(python3 -c 'import json, os; print(json.dumps({"event_type": "core-nightly-ops", "client_payload": {"sha": os.environ["DISPATCH_SHA"], "event_name": os.environ["DISPATCH_EVENT"], "run_all": os.environ["DISPATCH_RUN_ALL"] == "true", "arms": os.environ["DISPATCH_ARMS"], "head_repo": "Supremeai-bd/supremeai"}}))')
+          curl -fsSL -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${PUBLIC_DISPATCH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/Supremeai-bd/supremeai-public/dispatches" \
+            -d "$payload"
+          echo "Dispatched core-nightly-ops to Supremeai-bd/supremeai-public @ ${DISPATCH_SHA}" >> "$GITHUB_STEP_SUMMARY"
+
   # =========================================================================
   # বাংলা: প্রতিটি nightly আর্ম-গোষ্ঠী এখন নিজের ছোট reusable ফাইলে (`_nightly-*.yml`, on: workflow_call)।
   # এই umbrella-ই একমাত্র trigger (schedule + dispatch) — তাই সব job আগের মতোই এই একই
@@ -665,9 +697,10 @@ jobs:
   # ── Folded from ci-metrics-report.yml ─────────────────────────────────────
   ci-metrics-report:
     name: "Dispatch · CI Metrics Report (#2278)"
+    # বাংলা মন্তব্য: manual full sweep (run_all=true) অথবা explicit ci-metrics-report arm-এ চলবে।
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      contains(format(',{0},', inputs.arms), ',ci-metrics-report,')
+      (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',ci-metrics-report,'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

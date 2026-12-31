@@ -525,7 +525,8 @@ jobs:
     # hard cap, so this arm has NO dispatch toggle — Tier-1 daily schedule only
     # (lightweight API probe, 5-min timeout).
     name: 🧪 Infisical RAW Vault Synthetic Check (#72)
-    if: github.event_name == 'schedule' # #67 Tier 1 daily
+    # বাংলা মন্তব্য: schedule ছাড়াও manual workflow_dispatch-এ run_all=true দিলে এই চেকটি চলবে।
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_all == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
