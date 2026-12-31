@@ -39,6 +39,7 @@ flowchart TD
         @__github/workflows/ci-pr__yml["@.github/workflows/ci-pr.yml"]
         @__github/workflows/cross-repo-issue-sync__yml["@.github/workflows/cross-repo-issue-sync.yml"]
         @__github/workflows/ops-maintenance__yml["@.github/workflows/ops-maintenance.yml"]
+        @__github/workflows/pr-ai-review-dispatch__yml["@.github/workflows/pr-ai-review-dispatch.yml"]
         @__github/workflows/pr-ai-review__yml["@.github/workflows/pr-ai-review.yml"]
         @__github/workflows/pr-queue-advance__yml["@.github/workflows/pr-queue-advance.yml"]
         @__github/workflows/unified-pipeline__yml["@.github/workflows/unified-pipeline.yml"]
@@ -149,6 +150,7 @@ flowchart TD
     @__github/workflows/ci-pr__yml --> @__github/workflows/ci-pr
     @__github/workflows/cross-repo-issue-sync__yml --> @__github/workflows/cross-repo-issue-sync
     @__github/workflows/ops-maintenance__yml --> @__github/workflows/ops-maintenance
+    @__github/workflows/pr-ai-review-dispatch__yml --> @__github/workflows/pr-ai-review-dispatch
     @__github/workflows/pr-ai-review__yml --> @__github/workflows/pr-ai-review
     @__github/workflows/pr-queue-advance__yml --> @__github/workflows/pr-queue-advance
     @__github/workflows/unified-pipeline__yml --> @__github/workflows/unified-pipeline
@@ -217,6 +219,7 @@ flowchart TD
     class @__github/workflows/ci-pr__yml live;
     class @__github/workflows/cross-repo-issue-sync__yml live;
     class @__github/workflows/ops-maintenance__yml live;
+    class @__github/workflows/pr-ai-review-dispatch__yml live;
     class @__github/workflows/pr-ai-review__yml live;
     class @__github/workflows/pr-queue-advance__yml live;
     class @__github/workflows/unified-pipeline__yml live;
