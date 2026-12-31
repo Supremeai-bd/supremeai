@@ -86,6 +86,37 @@ def test_max_auto_rechecks_is_never_exceeded():
     assert out == {"woke": None, "reason": "max_auto_rechecks", "pr": 3156}
 
 
+def test_rank2_skipped_pr_gets_extra_bounded_wake_when_promoted():
+    # বাংলা: PR #3195 রিগ্রেশন — Rank-2 অবস্থায় PR Checks skipped থাকলে attempt=2-এও Rank-1 হয়ে জাগতে পারবে।
+    pr_rank2_skipped = [{
+        **NEXT[0],
+        "number": 3195,
+        "statusCheckRollup": [{"name": "PR Checks (Tier 1: syntax + guards + fast suite + readiness)", "conclusion": "SKIPPED"}],
+    }]
+    reruns: list[list[str]] = []
+
+    def gh(cmd):
+        s = " ".join(cmd)
+        if cmd[:2] == ["pr", "list"]:
+            return _cp(json.dumps(pr_rank2_skipped))
+        if "update-branch" in s:
+            return _cp("", 1)
+        if cmd[:2] == ["run", "list"]:
+            return _cp(json.dumps([{"databaseId": 99, "headSha": "b" * 40}]))
+        if s.endswith("actions/runs/99"):
+            return _cp(json.dumps({"run_attempt": 2}))
+        if "ci-pr.yml/runs" in s:
+            return _cp(json.dumps({"total_count": 1}))
+        if cmd[:2] == ["run", "rerun"]:
+            reruns.append(cmd)
+            return _cp("", 0)
+        return _cp("{}", 0)
+
+    assert pnp.wake_next_pr(REPO, exclude=3194, gh=gh) == {
+        "woke": 3195, "branch": "chore/x", "action": "rerun_ci"}
+    assert reruns and "99" in " ".join(reruns[0])
+
+
 def test_main_stays_zero_and_prints_a_json_report(capsys):
     # বাংলা: জাগানো advisory — কোনো ব্যর্থতায় exit-লাল নয়।
     def gh(cmd):
