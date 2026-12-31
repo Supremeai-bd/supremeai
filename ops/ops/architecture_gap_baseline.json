@@ -82,7 +82,7 @@
   "_count_note": "Fell from 1349 to 565 on 2026-11-20 because the graph previously ignored two real caller classes: script paths listed as data (the run_all_guards roster, 64 edges) and non-Python dispatchers (.github/workflows/*.yml + Makefile, 179 edges). Those modules were always live; the graph could not see them.",
   "known_cycles": {
     "count": 14,
-    "modules": 109,
+    "modules": 108,
     "components": [
       {
         "size": 18,
@@ -191,11 +191,10 @@
         ]
       },
       {
-        "size": 7,
+        "size": 6,
         "members": [
           "ops.ci.ai_auto_approver",
           "ops.ci.ai_pr_evaluator",
-          "ops.ci.merge_gate",
           "ops.ci.owner_approval",
           "ops.ci.owner_approval_reconcile",
           "ops.ci.pr_queue_consolidation",
@@ -388,14 +387,13 @@
       "members": [
         "ops.ci.ai_auto_approver",
         "ops.ci.ai_pr_evaluator",
-        "ops.ci.merge_gate",
         "ops.ci.owner_approval",
         "ops.ci.owner_approval_reconcile",
         "ops.ci.pr_queue_consolidation",
         "ops.ci.tiny_brain_pr_guard"
       ],
       "owner": "ci-guards",
-      "size": 7,
+      "size": 6,
       "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members; re-measured 2026-12-21 on main c8a91db3 during cycle-ratchet restoration (#2567): 5→7 members (grew; pre-existing debt, now visible)"
     },
     {

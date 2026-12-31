@@ -128,21 +128,23 @@ def wake_pr_ci(repo: str, number: int, head_sha: str, *, api: Api, dry: bool = F
     return "rerun_full" if done is not None else "rerun_refused"
 
 
-VERIFY_JOB = "PR Verification"
+FULL_LANE_JOB = "PR Battery Coverage Gate (combined)"
 
 
 def green_pr_ci(repo: str, number: int, head_sha: str, *, api: Api) -> bool:
     """বাংলা (২০২৬-১২-১২, owner: "fix না হওয়া PR আবার auto rank-এ আসে"): `hold:ci-failed` ছাড়ার একমাত্র প্রমাণ —
-    **এই head-এর** সর্বশেষ PR CI run সম্পূর্ণ, সবুজ, আর তার `PR Verification` job success।
-
-    আগে hold-এর স্মৃতি ছিল শুধু বর্তমান head-এর rollup: bot update-branch (merge main) নতুন head বানালে সেখানে কোনো
-    লাল check নেই (queue-event check-গুলো সবুজ) → fix ছাড়াই PR "সুস্থ" → rank → full CI → আবার লাল। CI-ই না চলা,
-    light-lane/AI-review-only run (Verification skipped) বা পড়া-ব্যর্থতা = প্রমাণ নেই (False)।"""
+    **এই head-এর** সর্বশেষ PR CI run সম্পূর্ণ, সবুজ, আর তার ভারী-লেন কভারেজ-গেট job success।
+    বাংলা (fix(ci) #3169 Phase-1): আগে মৃত `PR Verification` জব-নাম খুঁজত (অবসরপ্রাপ্ত lane-এর — কখনোই মিলত
+    না) → green কখনো সত্য হতো না → `hold:ci-failed` অটো-হোল্ড আটো-রিলিজ হতো না (লাইভ প্রমাণ: #3159, #3168)।
+    এখন `PR Battery Coverage Gate (combined)` success = ভারী লেন-সহ পূর্ণ সবুজ CI-র প্রমাণ। আগে hold-এর স্মৃতি ছিল
+    শুধু বর্তমান head-এর rollup: bot update-branch (merge main) নতুন head বানালে সেখানে কোনো লাল check নেই → fix
+    ছাড়াই PR "সুস্থ" → rank → full CI → আবার লাল। CI-ই না চলা, light-lane/AI-review-only run (কভারেজ-গেট skipped)
+    বা পড়া-ব্যর্থতা = প্রমাণ নেই (False)।"""
     run = latest_pr_run(repo, head_sha, api=api, number=number)
     if not run or run.get("status") != "completed" or run.get("conclusion") != "success":
         return False
     jobs = (api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100") or {}).get("jobs") or []
-    return any(isinstance(j, dict) and j.get("name") == VERIFY_JOB and j.get("conclusion") == "success" for j in jobs)
+    return any(isinstance(j, dict) and j.get("name") == FULL_LANE_JOB and j.get("conclusion") == "success" for j in jobs)
 
 
 def dispatch_after_update(repo: str, number: int, old_head: str, *, api: Api, sleep: Callable[[float], None],
