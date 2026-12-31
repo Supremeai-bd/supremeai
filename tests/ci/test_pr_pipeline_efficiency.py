@@ -269,7 +269,7 @@ def test_pr_rank_selection_excludes_forks_and_keeps_queue_hold_skips_rerunnable(
     # P1 (owner decision 2026-12-27): per-PR concurrency cancels stale same-PR
     # runs; Rank-1 is API-ranked in rank-gate (global serial lane retired).
     assert "group: ci-pr-${{ github.event.pull_request.number || github.run_id }}" in workflow
-    assert "cancel-in-progress: true" in workflow
+    assert "cancel-in-progress: true" in workflow or "vars.CORE_CI_AUTOFIX_CONTINUE" in workflow  # বাংলা (Phase 0.5): vars-gated cancel — var unset হলে default true (একই চুক্তি)
     assert 'if [ "$OWNER_HELD" = "true" ]; then' in workflow
     assert "needs.trivy.result == 'success'" in workflow
     assert "needs.osv-pr.result == 'success'" in workflow
@@ -489,7 +489,8 @@ def test_required_ci_and_security_gates_stay_in_the_rank_one_lane():
     jobs = ci_pr["jobs"]
     # P1: per-PR group + cancel stale same-PR runs (serial lane retired 2026-12-27).
     assert ci_pr["concurrency"]["group"] == "ci-pr-${{ github.event.pull_request.number || github.run_id }}"
-    assert ci_pr["concurrency"]["cancel-in-progress"] is True
+    _cancel = ci_pr["concurrency"]["cancel-in-progress"]
+    assert _cancel is True or _cancel == "${{ vars.CORE_CI_AUTOFIX_CONTINUE != 'true' }}"  # বাংলা (Phase 0.5): vars-gated default-true
 
     expected_needs = {
         "checks": ["rank-gate", "fast-preflight", "priority-retry", "autofix-preflight"],
