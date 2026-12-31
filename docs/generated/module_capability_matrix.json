@@ -1,9 +1,9 @@
 {
-  "functional_module_count": 2236,
+  "functional_module_count": 2235,
   "functional_module_inventory": "docs/generated/architecture_gap_map.json",
   "functional_status_counts": {
-    "edges": 5947,
-    "reachable": 2228,
+    "edges": 5946,
+    "reachable": 2227,
     "reachable_pct": 99.6,
     "unreachable": 8
   },
@@ -493,6 +493,7 @@
       "capability_signals": [
         "browser",
         "health",
+        "mcp",
         "memory"
       ],
       "classification": "test",
@@ -28751,6 +28752,13 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
+      "path": "ops/ci/ai_pr_review_helpers.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
       "path": "ops/ci/ai_review_panel.py"
     },
     {
@@ -29282,6 +29290,7 @@
     },
     {
       "capability_signals": [
+        "browser",
         "health"
       ],
       "classification": "human_review",
@@ -30324,15 +30333,6 @@
         "main"
       ],
       "kind": "py",
-      "path": "ops/ci/mark_branch_state.py"
-    },
-    {
-      "capability_signals": [],
-      "classification": "human_review",
-      "entrypoints": [
-        "main"
-      ],
-      "kind": "py",
       "path": "ops/ci/master_secret_shield.py"
     },
     {
@@ -30442,18 +30442,6 @@
       ],
       "kind": "py",
       "path": "ops/ci/memory_consolidation_guard.py"
-    },
-    {
-      "capability_signals": [
-        "execute",
-        "health"
-      ],
-      "classification": "human_review",
-      "entrypoints": [
-        "main"
-      ],
-      "kind": "py",
-      "path": "ops/ci/merge_gate.py"
     },
     {
       "capability_signals": [],
@@ -30919,6 +30907,15 @@
         "main"
       ],
       "kind": "py",
+      "path": "ops/ci/promote_next_pr.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
       "path": "ops/ci/provider_key_growth_guard.py"
     },
     {
@@ -31022,17 +31019,6 @@
       "entrypoints": [],
       "kind": "py",
       "path": "ops/ci/pytest_progress_beacon.py"
-    },
-    {
-      "capability_signals": [
-        "dispatch"
-      ],
-      "classification": "human_review",
-      "entrypoints": [
-        "main"
-      ],
-      "kind": "py",
-      "path": "ops/ci/queue_landing_hold.py"
     },
     {
       "capability_signals": [
@@ -33129,5 +33115,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3634
+  "source_file_count": 3633
 }
