@@ -68,6 +68,14 @@ ARM_DEPENDENTS = {
     "db-backup": {"db-backup", "db-restore-verify"},
 }
 
+def _iso_values(**overrides):
+    # বাংলা (#3192/#3198 sync): workflow-এর boolean toggle-এর default এখন true
+    # (#3198) — arm-isolation মাপার সময় সেগুলো সব বন্ধ করে শুধু arm-এর প্রভাব দেখা হয়।
+    vals = {k: False for k, spec in INPUTS.items() if isinstance(spec, dict) and spec.get("type") == "boolean"}
+    vals["run_all"] = False
+    vals.update(overrides)
+    return vals
+
 
 def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, values=None, schedule=DAILY_SCHEDULE):
     # বাংলা: শুধু এই expression grammar ব্যাখ্যা করি; eval/shell/network চালাই না।
@@ -148,7 +156,9 @@ def selected(**kwargs):
     assert observer["steps"][-1]["run"] == "python3 ops/ci/workflow_annotation_summary.py"  # #2578: scripts/ → ops/
     # বাংলা: নাইটলি umbrella-র `warning-summary` (`if: always()`) কোনো dispatch arm নয় —
     # সে প্রতিবার (needs fail হলেও) চলে; তাই selected() থেকে বাদ, নইলে প্রতিটি dispatch-এ ঢুকে যায়।
-    return {job for job in JOBS if job != "warning-summary" and enabled(job, **kwargs)}
+    # বাংলা (#3192 sync): `dispatch-nightly-to-public` (if: নেই — প্রতিটি dispatch/schedule-এ
+    # honest-skip সহ চলে) warning-summary-এর মতোই bridge infrastructure, কোনো arm নয়।
+    return {job for job in JOBS if job not in {"warning-summary", "dispatch-nightly-to-public"} and enabled(job, **kwargs)}
 
 
 def test_default_dispatch_runs_the_full_maintenance_sweep():
@@ -160,23 +170,25 @@ def test_default_dispatch_runs_the_full_maintenance_sweep():
     assert "production-passive-baseline" not in jobs
 
 
+# বাংলা (#3198 sync): toggle default true হওয়ায় Tier-1-only opt-out এখন
+# run_all=false + সব toggle বন্ধের সমন্বয় (_iso_values)।
 def test_explicit_run_all_false_opt_out_keeps_tier1_only():
-    assert selected(values={"run_all": False}) == {RESOLVE}
+    assert selected(values=_iso_values()) == {RESOLVE}
 
 
 def test_schema_audit_alone_cannot_trigger_mutating_arms():
-    assert selected(arms="db-schema-contract", values={"run_all": False}) == {RESOLVE, "db-schema-contract"}
+    assert selected(arms="db-schema-contract", values=_iso_values()) == {RESOLVE, "db-schema-contract"}
 
 
 @pytest.mark.parametrize("arm", sorted(MUTATING))
 def test_mutating_arm_requires_exact_explicit_selection(arm):
-    assert selected(arms=arm, values={"run_all": False}) == {RESOLVE, arm}
+    assert selected(arms=arm, values=_iso_values()) == {RESOLVE, arm}
     for other in ("", "db-schema-contract", "x-" + arm, arm + "-extra", "db-schema-contract, " + arm):
-        assert not enabled(arm, arms=other, values={"run_all": False})
+        assert not enabled(arm, arms=other, values=_iso_values())
 
 
 def test_multiple_explicit_arms_without_substring_aliasing():
-    assert selected(arms="db-schema-contract,rate-limit-inventory", values={"run_all": False}) == {
+    assert selected(arms="db-schema-contract,rate-limit-inventory", values=_iso_values()) == {
         RESOLVE, "db-schema-contract", "rate-limit-inventory",
     }
 
@@ -184,14 +196,14 @@ def test_multiple_explicit_arms_without_substring_aliasing():
 @pytest.mark.parametrize("legacy,job", LEGACY.items())
 def test_existing_live_boolean_inputs_stay_compatible_without_blast_radius(legacy, job):
     assert legacy in INPUTS
-    assert selected(values={legacy: True, "run_all": False}) == {RESOLVE, job}
+    assert selected(values=_iso_values(**{legacy: True})) == {RESOLVE, job}
 
 
 @pytest.mark.parametrize("online", [True, False])
 def test_deep_audit_uses_only_the_correct_runner_tier(online):
     chosen = "deep-audit-local" if online else "deep-audit"
-    assert selected(arms="deep-audit", online=online, values={"run_all": False}) == {RESOLVE, chosen}
-    assert selected(values={"run_deep_audit": True, "run_all": False}, online=online) == {RESOLVE, chosen}
+    assert selected(arms="deep-audit", online=online, values=_iso_values()) == {RESOLVE, chosen}
+    assert selected(values=_iso_values(run_deep_audit=True), online=online) == {RESOLVE, chosen}
 
 
 @pytest.mark.parametrize("online", [True, False])
@@ -226,7 +238,7 @@ def test_golden_eval_arm_still_dispatches_harness_and_gate():
 @pytest.mark.parametrize("online", [True, False])
 def test_deep_audit_weekly_jobs_remain_available_by_explicit_dispatch(online):
     chosen = "deep-audit-local" if online else "deep-audit"
-    assert selected(arms="deep-audit", online=online, values={"run_all": False}) == {RESOLVE, chosen}
+    assert selected(arms="deep-audit", online=online, values=_iso_values()) == {RESOLVE, chosen}
 
 
 def test_daily_and_sunday_crons_are_disjoint_at_shared_local_time():
@@ -289,22 +301,22 @@ ARMS = sorted(set(re.findall(r"contains\(format\(',\{0\},', inputs.arms\), ',([^
 @pytest.mark.parametrize("arm", ARMS)
 def test_every_dispatch_selector_is_isolated(arm):
     if arm == "production-passive-baseline":
-        assert selected(arms=arm, main=False, values={"run_all": False}) == {arm}
+        assert selected(arms=arm, main=False, values=_iso_values()) == {arm}
     else:
         job = "deep-audit-local" if arm == "deep-audit" else arm
-        assert selected(arms=arm, values={"run_all": False}) == {RESOLVE, *ARM_DEPENDENTS.get(arm, {job})}
+        assert selected(arms=arm, values=_iso_values()) == {RESOLVE, *ARM_DEPENDENTS.get(arm, {job})}
 
 
 @pytest.mark.parametrize("arms", ["all", "run_all", "*", "unknown-arm", "db-schema-contract-extra"])
 def test_unknown_or_wildcard_arms_do_not_broaden_dispatch(arms):
     # বাংলা (#3165): broadening না-হওয়ার বৈচিত্র্য এখন run_all=false opt-out-এর নিচে।
-    assert selected(arms=arms, values={"run_all": False}) == {RESOLVE}
+    assert selected(arms=arms, values=_iso_values()) == {RESOLVE}
 
 
 def test_access_control_probes_are_explicit_staging_only():
     # বাংলা: লাইভ HTTP probe — schedule/run_all কখনো চালাবে না; শুধু exact arm।
     job = "access-control-probes"
-    assert selected(arms=job, values={"run_all": False}) == {RESOLVE, job}
+    assert selected(arms=job, values=_iso_values()) == {RESOLVE, job}
     assert job not in selected(event="schedule")
     assert job not in selected(values={"run_all": True})
     assert not enabled(job, arms=job, values={"run_all": True})
