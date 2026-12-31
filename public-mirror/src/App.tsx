@@ -48,23 +48,15 @@ import {
   buildDashboardActionConfirmation,
   planLiveVoiceTurn,
 } from './components/app/liveVoiceTurnPlan';
-import { AppSystemBanners } from './components/app/AppSystemBannersAndLock';
+import { AppMaintenanceOverlay, AppSystemBanners } from './components/app/AppSystemBannersAndLock';
 import { AppChatWorkspace } from './components/app/AppChatWorkspace';
 import { AppGlobalModals } from './components/app/AppGlobalModals';
 import { prepareGroundedProjectPrompt } from './services/projectService';
 import { safeStorage } from './utils/safeStorage';
 
-// বাংলা মন্তব্য (#3101): ভারী সাব-ভিউ গাছ (অ্যাডমিন ভিউ, ModelMatrix, ArchitectureTopology সহ) এখন নিজস্ব চাঙ্কে
-// React.lazy-তে লোড হয় — ল্যান্ডিং বান্ডেল হালকা থাকে, frontend_performance_guard চুক্তি পূরণ হয়।
-const AppSubviewRouter = lazy(() =>
-  import('./components/app/AppSubviewRouter').then((m) => ({ default: m.AppSubviewRouter }))
-);
-const AdminSidebarSlot = lazy(() =>
-  import('./components/admin/AdminSidebarSlot').then((m) => ({ default: m.AdminSidebarSlot }))
-);
-const AppMaintenanceOverlay = lazy(() =>
-  import('./components/app/AppSystemBannersAndLock').then((m) => ({ default: m.AppMaintenanceOverlay }))
-);
+// বাংলা মন্তব্য (#3101): ভারী সাব-ভিউ গাছ React.lazy চাঙ্কে — ল্যান্ডিং বান্ডেল হালকা (frontend_performance_guard চুক্তি)।
+const AppSubviewRouter = lazy(() => import('./components/app/AppSubviewRouter').then((m) => ({ default: m.AppSubviewRouter })));
+const AdminSidebarSlot = lazy(() => import('./components/admin/AdminSidebarSlot').then((m) => ({ default: m.AdminSidebarSlot })));
 
 // বাংলা মন্তব্য: SupremeAI Studio রুট অ্যাপ্লিকেশন শেল — লাইভ সিঙ্ক, JARVIS/Voice ব্রিজ, চ্যাট ওয়ার্কস্পেস ও সাব-ভিউ রাউটার সমন্বয় করে।
 export default function App() {
@@ -759,10 +751,10 @@ export default function App() {
         />
 
         <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden relative z-10">
+          <Suspense fallback={null}>
           {isMaintenanceBlocked && (
-            <Suspense fallback={null}>
-              <AppMaintenanceOverlay
-                maintenanceMessage={platformConfig.maintenanceMessage}
+            <AppMaintenanceOverlay
+              maintenanceMessage={platformConfig.maintenanceMessage}
               canReturnToAdmin={Boolean(isAuthorizedAdmin || impersonatedCustomer)}
               isGuest={isGuest}
               onReturnToAdmin={() => {
@@ -774,19 +766,16 @@ export default function App() {
                 }
               }}
               onAuthOrSignOut={() => (isGuest ? openAuthModal('Account Access') : handleSignOut())}
-              />
-            </Suspense>
+            />
           )}
 
           {isAdminScope ? (
-            <Suspense fallback={null}>
-              <AdminSidebarSlot
-                isOpen={sidebarOpen}
-                onToggleOpen={() => setSidebarOpen(!sidebarOpen)}
-                activeTab={activeTab}
-                onSelectTab={handleSelectTab}
-              />
-            </Suspense>
+            <AdminSidebarSlot
+              isOpen={sidebarOpen}
+              onToggleOpen={() => setSidebarOpen(!sidebarOpen)}
+              activeTab={activeTab}
+              onSelectTab={handleSelectTab}
+            />
           ) : (
             <Sidebar
               sessions={sessions}
@@ -859,9 +848,8 @@ export default function App() {
               liveVoice={liveVoice}
             />
           ) : (
-            <Suspense fallback={null}>
-              <AppSubviewRouter
-                activeTab={activeTab}
+            <AppSubviewRouter
+              activeTab={activeTab}
               onSetActiveTab={(tab) => setActiveTab(tab)}
               onSelectTab={handleSelectTab}
               sidebarOpen={sidebarOpen}
@@ -879,9 +867,9 @@ export default function App() {
                 handleToggleJarvis(true);
               }}
               onPreviewVoice={(sampleText) => liveVoice.speakFallbackText(sampleText || '')}
-              />
-            </Suspense>
+            />
           )}
+          </Suspense>
         </div>
 
         <AppGlobalModals
