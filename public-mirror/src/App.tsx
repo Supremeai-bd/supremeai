@@ -3,6 +3,7 @@ import { clearSavedMemoriesCache, userMemoryService } from './services/userMemor
 import { decodeArtifactSharePayload } from './utils/previewShare';
 import { Sidebar } from './components/Sidebar';
 import { useLiveVoiceSession } from './hooks/useLiveVoiceSession';
+import { useJarvisToggleController } from './hooks/useJarvisToggleController';
 import { useCloseOnMobileBreakpoint } from './hooks/useCloseOnMobileBreakpoint';
 import { jarvisService, isJarvisModeEnabled, subscribeJarvisMode } from './services/jarvisService';
 import { shouldRouteToAutonomousAgent } from './shared/agentTypes';
@@ -183,42 +184,15 @@ export default function App() {
     },
   });
 
-  const handleToggleJarvis = (forceNext?: boolean) => {
-    const transition =
-      typeof forceNext === 'boolean'
-        ? {
-            nextJarvisEnabled: forceNext,
-            nextLiveVoiceOpen: forceNext,
-            action: (forceNext ? 'enable' : 'disable') as 'enable' | 'disable',
-          }
-        : computeJarvisToggleState(isJarvisModeEnabled() || jarvisEnabled, isLiveVoiceOpen);
-
-    if (transition.action === 'disable') {
-      jarvisService.setEnabled(false, { announce: false });
-      liveVoice.disconnect();
-      setIsLiveVoiceOpen(false);
-      setJarvisEnabled(false);
-      return;
-    }
-
-    jarvisService.setEnabled(true, { announce: false });
-    setJarvisEnabled(true);
-    setIsLiveVoiceOpen(true);
-  };
-
-  const toggleJarvisRef = useRef<() => void>(() => {});
-  toggleJarvisRef.current = () => handleToggleJarvis();
-
-  useEffect(() => {
-    const onJarvisShortcut = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.altKey && (e.key === 'j' || e.key === 'J')) {
-        e.preventDefault();
-        toggleJarvisRef.current();
-      }
-    };
-    window.addEventListener('keydown', onJarvisShortcut);
-    return () => window.removeEventListener('keydown', onJarvisShortcut);
-  }, []);
+  // বাংলা (Phase 0 — App.tsx বাজেট headroom): Jarvis toggle + Ctrl+Alt+J shortcut
+  // useJarvisToggleController hook-এ (hooks/useJarvisToggleController.ts) — আচরণ হুবহু একই।
+  const handleToggleJarvis = useJarvisToggleController({
+    jarvisEnabled,
+    isLiveVoiceOpen,
+    liveVoice,
+    setJarvisEnabled,
+    setIsLiveVoiceOpen,
+  });
 
   useEffect(() => {
     if (isLiveVoiceOpen) void liveVoice.connect();
