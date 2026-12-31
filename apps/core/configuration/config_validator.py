@@ -598,7 +598,12 @@ PLATFORM_APEX_HOSTS: frozenset[str] = frozenset(
 class SettingsValidationMixin:
     FORMAT_PATTERNS = {
         "supabase_url": r"^https?://.*\.supabase\.(co|com)$",
-        "redis_url": r"^redis://[^:]+:\d+$|^rediss://.*$",
+        # বাংলা মন্তব্য (#3160-শ্রেণির ফিক্স, 2026-12-31): স্ট্যান্ডার্ড Redis URL-এ
+        # ঐচ্ছিক ডাটাবেস-সাফিক্স (redis://host:port/N) বৈধ — লোকাল/CI Redis-এর সর্বজনীন
+        # রূপ (redis://127.0.0.1:6379/0), রিপোর নিজের টেস্টগুলোও এই রূপই ব্যবহার করে।
+        # আগের প্যাটার্ন `/N` ছাড়া রূপ প্রত্যাখ্যান করত — ফলে nightly full-suite-এর
+        # লোকাল-Redis চালানো রানে Settings বুট-ই ব্যর্থ হয়ে সব কালেকশন ভেঙে যেত।
+        "redis_url": r"^redis://[^:]+:\d+(/\d+)?$|^rediss://.*$",
         "database_url": r"^postgresql(ql)?://[^:]+:[^@]+@[^:/]+:\d+/[^/]+$",
     }
 

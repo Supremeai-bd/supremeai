@@ -404,9 +404,9 @@
   },
   "graph": {
     "modules": 2236,
-    "edges": 5947,
+    "edges": 5948,
     "edge_kinds": {
-      "dispatch": 397,
+      "dispatch": 398,
       "dynamic": 61,
       "import": 4565,
       "shell": 18,
@@ -74049,6 +74049,7 @@
         "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
+        "@.github/constitution/rules.yml",
         "@.github/workflows/_nightly-registries.yml",
         "ops.ci.run_all_guards"
       ],
