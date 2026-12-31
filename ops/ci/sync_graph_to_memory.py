@@ -234,12 +234,28 @@ def build_stdlib_fallback_graph(
     # বাংলা মন্তব্য: repeated imports ও scan-order যেন graph evidence বদলাতে না পারে।
     links.extend({"source": f"file:{source}", "target": f"file:{target}", "relation": "imports"}
                  for source, target in sorted(import_edges))
+    # বাংলা মন্তব্য (#3118 রুট-কজ #৪ — Rule 16 schema-unification): fallback এখন
+    # canonical স্কিমায় লেখে — metadata + nodes + edges (graphify/repo_map-এর সাথে
+    # এক), তাই graph_refresh.py --check-এর validate_graph fallback-লেখা root
+    # graph.json-কে আর অবৈতনিক ডিক্লেয়ার করে না। কনজিউমার-চুক্তি যাচাইকৃত:
+    # Tower (intelligence.tools.ts) links||edges পড়ে ও fallback-নোডে label/
+    # source_file আছে; sync-এর trace/_build_file_adjacency links||edges টলারেট
+    # করে। top-level "provenance" blast-radius/audit আউটপুটের graph_provenance
+    # ফিল্ডে ব্যবহৃত — তাই metadata-র কপির পাশাপাশি রাখা হয়েছে; "directed" কেউ
+    # পড়ে না — Rule 12 Hard-Cut-এ বাদ।
     return {
-        "directed": True,
+        "metadata": {
+            "indexed": bool(nodes),
+            "nodesCount": len(nodes),
+            "edgesCount": len(links),
+            "fileCount": len(discovered),
+            "generatedBy": "supremeai-sync-graph-stdlib-ast",
+            "provenance": "stdlib-ast-fallback",
+        },
         "provenance": "stdlib-ast-fallback",
         "import_diagnostics": diagnostics,
         "nodes": nodes,
-        "links": links,
+        "edges": links,
     }
 
 
