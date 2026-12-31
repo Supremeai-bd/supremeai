@@ -370,6 +370,9 @@ jobs:
 
   nightly-tests:
     name: "Nightly · Test batteries"
+    # বাংলা মন্তব্য: CORE_NIGHTLY_OFFLOAD_MODE=offload হলে chaos/browser-e2e/full-suite
+    # supremeai-public-এর core-nightly-runner.yml-এ চলে, তাই core-এ skip।
+    if: ${{ vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' }}
     needs: [resolve-execution-tier]
     uses: ./.github/workflows/_nightly-tests.yml
     permissions:
@@ -605,6 +608,10 @@ jobs:
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
           RESTORE_VERIFY_DSN: postgresql://restore:restore-local-only@127.0.0.1:5432/restore_verify
           RESTORE_VERIFY_CONFIRM_EPHEMERAL: "1"
+          # বাংলা মন্তব্য (#3217): restore_verify.py `ops.backup.*` আর অ্যালার্ট-পথ `core.*`
+          # import করে — রিপো-রুট + apps ছাড়া ইনভোকেশন কখনো ছিল না (nightly #298:
+          # ModuleNotFoundError: No module named 'ops')।
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/apps:${{ github.workspace }}/apps/core
         run: |
           set -euo pipefail
           DUMP=$(find db-backup -name '*.enc' | head -n 1)
@@ -625,18 +632,23 @@ jobs:
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/apps:${{ github.workspace }}/apps/core
         run: >-
           python ops/runtime/infisical_bootstrap.py python ops/ops/send_alert.py
           --severity critical --source db-restore-verify --title "Nightly DB restore-verify failed"
           --body "$RUN_URL" --dedupe db-restore-verify-failed
 
   # ── Folded from codeql-weekly.yml ─────────────────────────────────────────
+  # বাংলা মন্তব্য (#3217): CORE_NIGHTLY_OFFLOAD_MODE=offload হলে public runner
+  # (core-nightly-runner → nightly-codeql) একই CodeQL ম্যাট্রিক্স চালায় — ডাবল
+  # কম্পিউট বন্ধ, PR-CI-র CORE_CI_OFFLOAD_MODE-এর হুবহু প্যাটার্ন।
   codeql-weekly:
     name: "Weekly · CodeQL (${{ matrix.language }})"
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') ||
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' &&
+      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') ||
       (github.event_name == 'workflow_dispatch' &&
-       (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',codeql-weekly,')))
+       (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',codeql-weekly,'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -661,12 +673,15 @@ jobs:
           category: /language:${{ matrix.language }}
 
   # ── Folded from security-scan.yml (schedule arm) ──────────────────────────
+  # বাংলা মন্তব্য (#3217): offload-মোডে public runner-এর nightly-osv-ই একমাত্র
+  # OSV full-scan (একই fail-closed চুক্তি) — লোকাল ডাবল-রান স্কিপ।
   osv-full:
     name: "Weekly · OSV-Scanner (full)"
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') ||
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' &&
+      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') ||
       (github.event_name == 'workflow_dispatch' &&
-       (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',osv-full,')))
+       (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',osv-full,'))))
     permissions:
       actions: read
       contents: read

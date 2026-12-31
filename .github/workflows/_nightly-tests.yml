@@ -262,8 +262,11 @@ jobs:
 
   chaos-suite:
     # #67 Tier 2: weekly Sun off-peak (was daily)
+    # বাংলা মন্তব্য (#3217): CORE_NIGHTLY_OFFLOAD_MODE=offload হলে public runner-এর
+    # nightly-chaos arm একই স্কোপড স্যুট চালায় — লোকাল ডাবল-রান স্কিপ।
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_chaos_suite == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,'))))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' &&
+      ((github.event_name == 'workflow_dispatch' && (inputs.run_chaos_suite == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,')))))
     concurrency:
       group: nightly-ops-chaos-suite
       cancel-in-progress: false
@@ -306,8 +309,11 @@ jobs:
   full-suite-ratchet:
     # বাংলা মন্তব্য: ৬০ মিনিটের coverage ratchet প্রতিদিন না চালিয়ে সাপ্তাহিক Tier 2
     # (শনিবার 21:00 UTC = রোববার ভোর 3:00 BDT) অথবা workflow_dispatch-এ সীমাবদ্ধ।
+    # বাংলা মন্তব্য (#3217): offload-মোডে public runner-এর nightly-full-suite arm-ই
+    # পুরো স্যুট + কভারেজ চালায় (public #3 প্রমাণ: 5717 passed) — লোকাল ডাবল-রান স্কিপ।
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',full-suite-ratchet,')))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' &&
+      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',full-suite-ratchet,'))))
     concurrency:
       group: nightly-ops-full-suite-ratchet
       cancel-in-progress: false
@@ -545,8 +551,11 @@ jobs:
 
   browser-e2e:
     # #67 Tier 2: weekly Sun off-peak (was daily)
+    # বাংলা মন্তব্য (#3217): offload-মোডে public runner-এর nightly-browser-e2e arm
+    # একই e2e-মার্কড স্যুট চালায় — লোকাল ডাবল-রান স্কিপ।
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_browser_e2e == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,'))))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' &&
+      ((github.event_name == 'workflow_dispatch' && (inputs.run_browser_e2e == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,')))))
     concurrency:
       group: nightly-ops-browser-e2e
       cancel-in-progress: false

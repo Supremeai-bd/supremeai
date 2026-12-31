@@ -29,9 +29,10 @@ assert.doesNotMatch(csp!, /unsafe-inline/);
 assert.doesNotMatch(csp!, /unsafe-eval/);
 assert.doesNotMatch(csp!, /\*/);
 
+assert.equal(res.headers.get("X-Frame-Options"), "DENY");
 assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
 assert.equal(res.headers.get("Referrer-Policy"), "no-referrer");
-assert.equal(Object.keys(SECURITY_HEADERS).length, 4);
+assert.equal(Object.keys(SECURITY_HEADERS).length, 5);
 
 // Idempotent: a second application (e.g. stacked middleware) overwrites with
 // the same values instead of duplicating or drifting.

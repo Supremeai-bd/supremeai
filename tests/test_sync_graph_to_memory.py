@@ -25,7 +25,7 @@ class TestSyncGraphToMemory(unittest.TestCase):
                 {"id": "service_login", "label": "login", "source_file": "services/auth.ts", "source_location": "L10"},
                 {"id": "comp_btn", "label": "LoginButton", "source_file": "components/LoginButton.tsx", "source_location": "L5"},
             ],
-            "links": [
+            "edges": [
                 {"source": "comp_btn", "target": "service_login", "relation": "calls"},
             ],
         }
@@ -51,7 +51,7 @@ def _fixture_graph(tmp_path, files, scan_dirs=("core", "gateway", "scripts", "op
 
 
 def _imports(graph, source):
-    return {edge["target"].removeprefix("file:") for edge in graph["links"]
+    return {edge["target"].removeprefix("file:") for edge in graph["edges"]
             if edge["relation"] == "imports" and edge["source"] == f"file:{source}"}
 
 
@@ -135,8 +135,33 @@ def test_repeated_imports_produce_only_one_file_edge(tmp_path):
         "core/use.py": "import core.config\nfrom core.config import a, b\nimport core.config",
         "core/config.py": "a = b = 1",
     })
-    edges = [edge for edge in graph["links"] if edge["relation"] == "imports"]
+    edges = [edge for edge in graph["edges"] if edge["relation"] == "imports"]
     assert edges == [{"source": "file:core/use.py", "target": "file:core/config.py", "relation": "imports"}]
+
+
+def test_fallback_graph_matches_canonical_schema(tmp_path):
+    # বাংলা মন্তব্য (#3118 রুট-কজ #৪): fallback এখন canonical {metadata, nodes,
+    # edges} স্কিমায় লেখে — অর্থাৎ graph_refresh.py-র validate_graph fallback-লেখা
+    # root graph.json-কে বৈধ গণ্য করে (Rule 16: এক artifact, এক রায়)।
+    from ops.ci.graph_refresh import validate_graph
+
+    graph = _fixture_graph(tmp_path, {
+        "core/use.py": "import core.config",
+        "core/config.py": "value = 1",
+    })
+    assert graph["edges"]  # canonical key উপস্থিত
+    assert "links" not in graph  # পুরোনো স্কিমা key সম্পূর্ণ বাদ (Rule 12)
+    meta = graph["metadata"]
+    assert meta["indexed"] is True
+    assert meta["nodesCount"] == len(graph["nodes"])
+    assert meta["edgesCount"] == len(graph["edges"])
+    assert meta["fileCount"] == len({n["source_file"] for n in graph["nodes"]})
+    assert meta["generatedBy"] == "supremeai-sync-graph-stdlib-ast"
+    assert graph["provenance"] == "stdlib-ast-fallback"  # blast/audit consumer চুক্তি
+    (tmp_path / "graph.json").write_text(json.dumps(graph, ensure_ascii=False), encoding="utf-8")
+    # graph_refresh.py-র রায়: fallback-লেখা গ্রাফ এখন বৈধ (schema-unification প্রমাণ)
+    assert validate_graph(tmp_path / "graph.json") == []
+    assert validate_graph(tmp_path / "graph.json") == []
 
 
 def test_scan_order_does_not_change_graph_or_ambiguity(tmp_path):

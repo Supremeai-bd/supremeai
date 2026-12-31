@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T16:24:02Z",
+  "generatedAt": "2026-12-31T21:48:58Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -514,6 +514,11 @@
     {
       "file": "cross-repo-issue-sync.yml",
       "name": "Cross-Repo Issue & Comment Event Relay (supremeai → supremeai-public)",
+      "schedules": []
+    },
+    {
+      "file": "ghcr-image-dispatch.yml",
+      "name": "GHCR Image Build Dispatch (Always-GHCR Phase 3)",
       "schedules": []
     },
     {

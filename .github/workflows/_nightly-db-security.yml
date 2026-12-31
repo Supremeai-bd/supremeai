@@ -211,7 +211,10 @@ jobs:
       # বাংলা মন্তব্য (#3160): pydantic যোগ — brain_benchmark-এর আসল evaluator
       # (apps/core/services/brain/golden_eval → brain_*_planner মডিউলগুলো) pydantic
       # টানে; না থাকলে "ModuleNotFoundError: No module named 'pydantic'"-এ গার্ড লাল।
-      run: pip install --quiet pyyaml pytest pyjwt requests bandit==1.9.4 'import-linter==2.15' 'pydantic>=2.7,<3'
+      # বাংলা মন্তব্য (#3220): fastapi যোগ — evaluator-এর outcome_eval পাথ golden_outcomes-এর
+      # ভাসমানে সার্ভিস-স্ট্যাক (fastapi) টানে (golden_eval.py-র নিজ-ডকুমেন্টেশন এটাই বলে);
+      # ১২-৩০ থেকে নাইটলি রোস্টার লাল ছিল ঠিক এই অনুপস্থিতিতে।
+      run: pip install --quiet pyyaml pytest pyjwt requests bandit==1.9.4 'import-linter==2.15' 'pydantic>=2.7,<3' 'fastapi'
     - name: Record guard environment (failure triage)
       # বাংলা: nightly রোস্টার ২০+ বার পরপর লাল হয়েছে, অথচ লোকালে (একই ৪টি ডিপ,
       # এমনকি shallow clone-এ) ১০৮/১০৮ পাস করে। কারণ নির্ণয়ের জন্য দরকার

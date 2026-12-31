@@ -68,11 +68,12 @@ def eligible_next_prs(repo: str, exclude: int, gh: Gh = _gh) -> list[dict[str, A
 
 
 def _has_in_progress_checks(pr: dict[str, Any]) -> bool:
-    """বাংলা মন্তব্য: PR-টির কোনো চেক ইতিমধ্যে IN_PROGRESS/QUEUED/PENDING থাকলে
-    মাঝপথে update-branch চালিয়ে চলমান CI cancel করা যাবে না।"""
+    """বাংলা মন্তব্য: PR-টির কোনো check-run (status) বা commit-status (state)
+    IN_PROGRESS/QUEUED/PENDING থাকলে মাঝপথে update-branch চালিয়ে CI cancel করা যাবে না।"""
     for check in pr.get("statusCheckRollup") or []:
         status = str(check.get("status") or "").upper()
-        if status in ("IN_PROGRESS", "QUEUED", "PENDING"):
+        state = str(check.get("state") or "").upper()
+        if status in ("IN_PROGRESS", "QUEUED", "PENDING") or state == "PENDING":
             return True
     return False
 

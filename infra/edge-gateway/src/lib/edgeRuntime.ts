@@ -22,7 +22,8 @@ export interface PagesContext {
  */
 
 export const DEFAULT_UPSTREAM_ORIGIN = 'https://supremeai-api-ulw0.onrender.com';
-export const FALLBACK_UPSTREAM_ORIGIN = 'https://supremeai-primary-node-5xso.onrender.com';
+// বাংলা মন্তব্য: ৯ম Render অ্যাকাউন্টে (RENDER_API_KEY_9) নতুন supremeai-api-green।
+export const FALLBACK_UPSTREAM_ORIGIN = 'https://supremeai-api-green.onrender.com';
 
 const DEFAULT_ALLOWED_EDGE_ORIGINS: readonly string[] = networkPolicy.cors.allowedOrigins;
 

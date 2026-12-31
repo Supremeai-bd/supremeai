@@ -1,0 +1,110 @@
+name: "GHCR Image Build Dispatch (Always-GHCR Phase 3)"
+
+# বাংলা মন্তব্য: Always-GHCR Zero-Build-Minutes প্ল্যান Phase 3 —
+# main-এ কোনো backend সার্ভিসের কোড push হলেই (~১০ সেকেন্ডে) শুধু changed
+# সার্ভিসগুলোর (api, worker, mcp, brain, browser) জন্য supremeai-public-এর
+# core-image-builder.yml-এ `core-image-build` ডিসপ্যাচ পাঠায়।
+# RENDER_IMAGE_DEPLOY=true চালু থাকলে সক্রিয়; না থাকলে honest-skip।
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/gateway/**"
+      - "apps/core/**"
+      - "apps/browser/**"
+      - "infra/mcp-control-plane/**"
+
+permissions: {}
+
+concurrency:
+  group: ghcr-image-dispatch-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch-image-build:
+    name: "Dispatch changed backend services to public GHCR builder"
+    if: ${{ vars.RENDER_IMAGE_DEPLOY == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Detect changed backend services & dispatch core-image-build
+        env:
+          PUBLIC_DISPATCH_TOKEN: ${{ secrets.PUBLIC_DISPATCH_TOKEN }}
+          DISPATCH_SHA: ${{ github.sha }}
+        run: |
+          if [ -z "${PUBLIC_DISPATCH_TOKEN:-}" ]; then
+            echo "PUBLIC_DISPATCH_TOKEN not set — skipping GHCR image dispatch"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, os, subprocess, urllib.request
+          r = subprocess.run(["git", "diff", "--name-only", "HEAD~1..HEAD"], capture_output=True, text=True)
+          changed = [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
+          svcs = set()
+          for f in changed:
+              if f.startswith("apps/gateway/"):
+                  svcs.add("api")
+              elif f.startswith("apps/core/services/brain/"):
+                  svcs.add("brain")
+              elif f.startswith("apps/core/"):
+                  svcs.add("worker")
+              elif f.startswith("apps/browser/"):
+                  svcs.add("browser")
+              elif f.startswith("infra/mcp-control-plane/"):
+                  svcs.add("mcp")
+          if not svcs:
+              print("No backend Docker services changed — skipping dispatch.")
+              raise SystemExit(0)
+          payload = json.dumps({
+              "event_type": "core-image-build",
+              "client_payload": {
+                  "sha": os.environ["DISPATCH_SHA"],
+                  "services": sorted(svcs),
+                  "head_repo": "Supremeai-bd/supremeai",
+              },
+          }).encode()
+          req = urllib.request.Request(
+              "https://api.github.com/repos/Supremeai-bd/supremeai-public/dispatches",
+              data=payload,
+              method="POST",
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {os.environ['PUBLIC_DISPATCH_TOKEN']}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print(f"Dispatched core-image-build for {sorted(svcs)} @ {os.environ['DISPATCH_SHA'][:8]}: HTTP {resp.status}")
+          PY
+
+  warning-summary:
+    name: "Summarize Workflow Warnings"
+    if: always()
+    continue-on-error: true
+    needs: [dispatch-image-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 ops/ci/workflow_annotation_summary.py
