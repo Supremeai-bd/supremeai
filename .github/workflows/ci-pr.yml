@@ -107,7 +107,7 @@ jobs:
     if: >-
       !cancelled() &&
       needs.owner-precheck.result == 'success' &&
-      needs.owner-precheck.outputs.held != 'true' &&
+      (needs.owner-precheck.outputs.held != 'true' || vars.CORE_CI_OFFLOAD_MODE == 'offload') &&
       (needs.autofix-preflight.result == 'success' || needs.autofix-preflight.result == 'skipped') &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || (github.event_name == 'pull_request_review' && github.event.review.state == 'approved')) &&
@@ -945,7 +945,7 @@ jobs:
     if: >-
       !cancelled() &&
       needs.owner-precheck.result == 'success' &&
-      needs.owner-precheck.outputs.held != 'true' &&
+      (needs.owner-precheck.outputs.held != 'true' || vars.CORE_CI_OFFLOAD_MODE == 'offload') &&
       (vars.CORE_CI_OFFLOAD_MODE == 'offload' || (needs.rank-gate.outputs.is_rank_1 == 'true' && needs.rank-gate.outputs.fresh == 'true')) &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
@@ -1439,7 +1439,7 @@ jobs:
     if: >-
       !cancelled() &&
       needs.owner-precheck.result == 'success' &&
-      needs.owner-precheck.outputs.held != 'true' &&
+      (needs.owner-precheck.outputs.held != 'true' || vars.CORE_CI_OFFLOAD_MODE == 'offload') &&
       needs.fast-preflight.result == 'success' &&
       (vars.CORE_CI_OFFLOAD_MODE == 'offload' || (needs.rank-gate.outputs.is_rank_1 == 'true' && needs.rank-gate.outputs.fresh == 'true')) &&
       vars.CORE_CI_OFFLOAD_MODE != 'local' &&

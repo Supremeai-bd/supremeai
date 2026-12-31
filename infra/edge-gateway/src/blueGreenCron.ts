@@ -214,3 +214,39 @@ export async function runBlueGreenCron(
 
   return { switched, waiting };
 }
+
+/**
+ * বাংলা মন্তব্য (Active-Slot-Only Keep-Alive): শুধু KV-তে থাকা ACTIVE স্লটগুলোকেই
+ * হালকা health-ping করা হয়, standby স্লট ঘুমিয়ে থাকে — ফলে প্রতি Render workspace-এ
+ * মাসে ~৩৬০ ঘণ্টা সাশ্রয় হয় (৭৫০ ঘণ্টার suspension ঝুঁকি শূন্য)।
+ */
+const ACTIVE_KEEPALIVE_TARGETS: ReadonlyArray<{ kvKey: string; healthPath: string }> = [
+  { kvKey: 'ACTIVE_API_BACKEND', healthPath: '/healthz' },
+  { kvKey: 'ACTIVE_WORKER_BACKEND', healthPath: '/health' },
+  { kvKey: 'ACTIVE_MCP_BACKEND', healthPath: '/health' },
+];
+
+export async function pingActiveBlueGreenSlots(
+  env: BlueGreenCronEnv,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string[]> {
+  const kv = env.SUPREMEAI_KV;
+  if (!kv) return [];
+  const pinged: string[] = [];
+  for (const { kvKey, healthPath } of ACTIVE_KEEPALIVE_TARGETS) {
+    const activeUrl = normalizeBackendUrl(await kv.get(kvKey));
+    if (!activeUrl) continue;
+    try {
+      await fetchImpl(`${activeUrl}${healthPath}`, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: { 'User-Agent': 'supremeai-active-keepalive' },
+        signal: AbortSignal.timeout(8_000),
+      });
+      pinged.push(`${kvKey}:${activeUrl}`);
+    } catch {
+      // বাংলা: keep-alive advisory; ব্যর্থ হলেও cron crash করবে না।
+    }
+  }
+  return pinged;
+}

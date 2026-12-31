@@ -370,6 +370,9 @@ jobs:
 
   nightly-tests:
     name: "Nightly · Test batteries"
+    # বাংলা মন্তব্য: CORE_NIGHTLY_OFFLOAD_MODE=offload হলে chaos/browser-e2e/full-suite
+    # supremeai-public-এর core-nightly-runner.yml-এ চলে, তাই core-এ skip।
+    if: ${{ vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' }}
     needs: [resolve-execution-tier]
     uses: ./.github/workflows/_nightly-tests.yml
     permissions:

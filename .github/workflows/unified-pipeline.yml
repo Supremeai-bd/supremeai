@@ -336,7 +336,7 @@ jobs:
     # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
     if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     continue-on-error: true
-    needs: [resolve-execution-tier, fatal-gate, cd-deploy, cd-rollback, sle-receipt, mirror-sync, wake-next-rank-1-pr, active-slot-status, auto-prune-caches, deploy-window]
+    needs: [resolve-execution-tier, fatal-gate, cd-deploy, cd-rollback, sle-receipt, mirror-sync, wake-next-rank-1-pr, active-slot-status, auto-prune-caches]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -362,74 +362,20 @@ jobs:
   # Constitutional Invariant: Deployments are 100% Cloud-Native API triggers
   # (Render, Cloudflare, Vercel) and DO NOT follow the 3-Tier runner hierarchy.
   # =========================================================================
-  # বাংলা (owner idea 2026-12-27): deploy-coalescing — PR CI lane ব্যস্ত থাকলে
-  # বাংলা (owner decision 2026-12-29): কোনো অ্যাক্টিভ PR CI রান অথবা ওপেন নন-ড্রাফট PR
-  # কিউতে থাকলে ১২ মিনিট sleep না করে সাথে সাথে cd-deploy স্কিপ (`should_deploy=false`)।
-  # শেষ PR মার্জ হলে যখন কোনো ওপেন PR/রান থাকবে না, তখন একবারে পূর্ণ Render deploy mesh চলবে।
-  # workflow_dispatch + force_deploy=true হলে সর্বদা deploy চলবে।
-  deploy-window:
-    name: "Deploy Window (PR-aware instant coalesce)"
-    needs: [resolve-execution-tier, fatal-gate]
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && inputs.rollback_service == 'none'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-      pull-requests: read
-    outputs:
-      should_deploy: ${{ steps.window.outputs.should_deploy }}
-    steps:
-      - name: Check active PR CI runs and open ready PRs
-        id: window
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-          FORCE_DEPLOY: ${{ inputs.force_deploy == true && 'true' || 'false' }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$FORCE_DEPLOY" == "true" ]]; then
-            echo "Manual force_deploy=true — deploying now."
-            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          LATEST_SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha' 2>/dev/null || echo "")
-          if [[ -n "$LATEST_SHA" && "$LATEST_SHA" != "$TARGET_SHA" ]]; then
-            echo "Main advanced to $LATEST_SHA — this run is superseded; skipping cd-deploy."
-            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          ACTIVE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?status=in_progress&per_page=100" --jq '[.workflow_runs[] | select(.head_branch != "main")] | length' 2>/dev/null || echo "0")
-          ACTIVE_Q=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?status=queued&per_page=100" --jq '[.workflow_runs[] | select(.head_branch != "main")] | length' 2>/dev/null || echo "0")
-          OPEN_READY=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=50" --jq '[.[] | select(.draft == false)] | length' 2>/dev/null || echo "0")
-          if ! [[ "$ACTIVE" =~ ^[0-9]+$ ]]; then ACTIVE=0; fi
-          if ! [[ "$ACTIVE_Q" =~ ^[0-9]+$ ]]; then ACTIVE_Q=0; fi
-          if ! [[ "$OPEN_READY" =~ ^[0-9]+$ ]]; then OPEN_READY=0; fi
-          TOTAL=$((ACTIVE + ACTIVE_Q + OPEN_READY))
-          if [[ "$TOTAL" -gt 0 ]]; then
-            echo "Skipping cd-deploy immediately: active_pr_ci=$((ACTIVE + ACTIVE_Q)), open_ready_prs=$OPEN_READY (will deploy once PR queue drains)."
-            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "PR queue is empty (0 active runs, 0 open ready PRs) — deploying now."
-          echo "should_deploy=true" >> "$GITHUB_OUTPUT"
-
   cd-deploy:
     name: "CD Deploy Mesh"
     # বাংলা (fail-closed): প্রতিটি main push-এ পূর্ণ verification; deployed SHA resolver-এর একই github.sha।
     # required gate-গুলোর প্রত্যেকটি অবশ্যই success—missing/skipped/unknown/partial result deploy আটকায়।
     # pre-deploy ব্যর্থতায় কোনো rollback নয়; কারণ নতুন deploy হয়নি।
-    needs: [resolve-execution-tier, fatal-gate, deploy-window]
+    needs: [resolve-execution-tier, fatal-gate]
+    # বাংলা মন্তব্য (Always-GHCR): RENDER_IMAGE_DEPLOY=true হলে পুরনো Render source-build
+    # CD Deploy Mesh স্কিপ হয় — পরিবর্তে ghcr-image-dispatch.yml + core-pr-ci-callback.yml চালায়।
     if: >-
       always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      vars.RENDER_IMAGE_DEPLOY != 'true' &&
       needs.resolve-execution-tier.result == 'success' &&
       needs.resolve-execution-tier.outputs.tested_sha == github.sha &&
       needs.fatal-gate.result == 'success' &&
-      needs.deploy-window.outputs.should_deploy == 'true' &&
       (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true))

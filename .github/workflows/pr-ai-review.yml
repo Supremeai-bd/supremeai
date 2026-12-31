@@ -23,7 +23,10 @@ concurrency:
 jobs:
   ai-review:
     name: "🤖 AI PR Review (collective verdict)"
+    # বাংলা মন্তব্য (Phase 0.7 cutover): CORE_REVIEW_SHADOW=false হলে public
+    # core-ai-review.yml authoritative, তাই core-এর local AI review skip।
     if: >-
+      vars.CORE_REVIEW_SHADOW != 'false' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft
     runs-on: ubuntu-24.04
