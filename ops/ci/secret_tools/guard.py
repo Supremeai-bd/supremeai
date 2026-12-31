@@ -88,28 +88,15 @@ def self_test():
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--check", action="store_true")
-    ap.add_argument("--strict", action="store_true")
-    ap.add_argument("--self-test", action="store_true")
-    # বাংলা মন্তব্য (#1092 ফেজ ১-অনুসারে sibling চুক্তি): nightly-offload (supremeai-public)
-    # `secret_naming_guard.py --check --json > out.json` আকারে ডাকে — mirror_drift/
-    # secret_hygiene/secret_graph_regen-এর মতোই মানুষের রিপোর্ট stderr-এ, JSON stdout-এ।
-    ap.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
-    args = ap.parse_args()
-    dest = sys.stderr if args.json else sys.stdout
-    if args.self_test:
-        ctx = contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext()
-        with ctx:
-            rc = self_test()
-        if args.json:
-            print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
-        return rc
-    if not args.check:
-        ap.print_help(file=dest)
-        if args.json:
-            print(json.dumps({"mode": "help", "hint": "run with --check for the report"}, ensure_ascii=False))
-        return 0
+    try:
+        from ops.ci.secret_tools._common import parse_guard_cli
+    except ImportError:
+        from _common import parse_guard_cli
+
+    # বাংলা মন্তব্য (#1092/#3158): শেয়ার্ড CLI প্রিঅ্যাম্বল — secret_hygiene_guard-এর সাথে DRY
+    args, dest, early_rc = parse_guard_cli(self_test)
+    if early_rc is not None:
+        return early_rc
 
     reg = load_registry()
     amap = build_alias_map(reg)
