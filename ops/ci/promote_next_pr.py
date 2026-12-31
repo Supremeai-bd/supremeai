@@ -26,6 +26,19 @@ Gh = Callable[[list[str]], subprocess.CompletedProcess]
 IGNORED_CHECKS = {"Dynamic Rank-1 Gate"}
 #: বাংলা: এই conclusion-গুলো থাকলে eligible নয় (promote-next-এর আগের চুক্তি হুবহু)।
 RED_CONCLUSIONS = ("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE")
+#: বাংলা: সাধারণ rerun সীমা ২; তবে Rank-2 অবস্থায় ভারী চেক (PR Checks) skipped থাকলে
+#: প্রথমবার Rank-1 হয়ে জাগার জন্য সীমা ৪ পর্যন্ত বাড়ানো হয় (অন্ধ লুপ নয়, bounded)।
+MAX_AUTO_RECHECKS = 2
+MAX_AUTO_RECHECKS_WHEN_RANK2_SKIPPED = 4
+
+
+def _heavy_lane_was_skipped(pr: dict[str, Any]) -> bool:
+    """বাংলা: PR-টির ভারী Tier-1 চেক Rank-2 হিসেবে skipped ছিল কি না।"""
+    for check in pr.get("statusCheckRollup") or []:
+        name = str(check.get("name") or "")
+        if name.startswith("PR Checks (Tier 1") and str(check.get("conclusion") or "").upper() == "SKIPPED":
+            return True
+    return False
 
 LIST_JQ = (
     "[.[] | select(.number != {exclude}) | select(.isDraft == false) | "
@@ -87,8 +100,13 @@ def wake_next_pr(repo: str, exclude: int | None = None, gh: Gh = _gh) -> dict[st
                 count = int(json.loads(wfl.stdout or "{}").get("total_count") or 1)
             except (ValueError, TypeError):
                 pass
-            if attempt >= 2 or count >= 2:
-                print(f"::notice::PR #{number} reached max auto-rechecks (attempt={attempt}, runs={count}); "
+            max_rechecks = (
+                MAX_AUTO_RECHECKS_WHEN_RANK2_SKIPPED
+                if _heavy_lane_was_skipped(nxt)
+                else MAX_AUTO_RECHECKS
+            )
+            if attempt >= max_rechecks or count >= max_rechecks:
+                print(f"::notice::PR #{number} reached max auto-rechecks (attempt={attempt}, runs={count}, limit={max_rechecks}); "
                       "manual rerun or new commit required.")
                 return {"woke": None, "reason": "max_auto_rechecks", "pr": number}
             rr = gh(["run", "rerun", str(run_id), "--repo", repo])
