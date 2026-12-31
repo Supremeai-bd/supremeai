@@ -180,11 +180,14 @@ def _compute_overall(results: list[HealthResult]) -> HealthStatus:
 
 
 @router.get("")
+@router.head("")
 @router.get("/full")
+@router.head("/full")
 # বাংলা মন্তব্য: /health/aggregated ছিল পিন করা app-contract (test_app_contract.py)
 # কিন্তু রাউট ছিল না → 404। /health/full-ই aggregated ভিউ (সব registered check
 # চালিয়ে overall) — এখানে সৎ alias; নতুন semantics আবিষ্কার নয়।
 @router.get("/aggregated")
+@router.head("/aggregated")
 async def get_full_health(response: Response) -> dict[str, Any]:
     """Full health check — runs ALL registered checks.
 
@@ -258,6 +261,7 @@ async def get_full_health(response: Response) -> dict[str, Any]:
 
 
 @router.get("/ready")
+@router.head("/ready")
 async def readiness_probe(response: Response) -> dict[str, Any]:
     """Readiness probe — is the service ready to accept traffic?
 
@@ -359,6 +363,7 @@ async def liveness_probe(response: Response) -> dict[str, Any]:
 
 
 @router.get("/release")
+@router.head("/release")
 async def release_info() -> dict[str, Any]:
     """Safe deployment identity endpoint.
 

@@ -391,12 +391,14 @@ async def root() -> dict[str, Any]:
 
 
 @app.get("/health")
+@app.head("/health")
 async def health() -> dict[str, str]:
     """Process-level health — the HTTP wrapper is up (Render free-tier keepalive)."""
     return {"status": "ok", "service": "supremeai-worker"}
 
 
 @app.get("/release")
+@app.head("/release")
 async def release() -> dict[str, Any]:
     """Safe unauthenticated release identity endpoint for deploy attestation."""
     from core.deployment.release_identity import build_release_payload
@@ -410,7 +412,9 @@ async def release() -> dict[str, Any]:
 
 
 @app.get("/health/live")
+@app.head("/health/live")
 @app.get("/api/v1/health/live")
+@app.head("/api/v1/health/live")
 async def liveness() -> JSONResponse:
     """Liveness reflects the critical queue dependency (Issue #508 / BE-02).
 
@@ -435,6 +439,7 @@ async def liveness() -> JSONResponse:
 
 
 @app.get("/health/ready", response_model=WorkerHealthPayload)
+@app.head("/health/ready")
 async def readiness() -> JSONResponse:
     queue_ok, detail = await _queue_available()
     build = _build_freshness()
@@ -455,6 +460,7 @@ async def readiness() -> JSONResponse:
 
 
 @app.get("/health/degraded", response_model=WorkerHealthPayload)
+@app.head("/health/degraded")
 async def degraded_health() -> WorkerHealthPayload:
     queue_ok, detail = await _queue_available()
     build = _build_freshness()

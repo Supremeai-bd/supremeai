@@ -963,10 +963,15 @@ async def public_root():
 
 
 @app.get("/health")
+@app.head("/health")
 @app.get("/healthz")
+@app.head("/healthz")
 @app.get("/api/health")
+@app.head("/api/health")
 @app.get("/api/v1/health")
+@app.head("/api/v1/health")
 @app.get("/v1/health")
+@app.head("/v1/health")
 async def health_check():
     """Unauthenticated liveness probe. Always 200 OK when service is running.
 
@@ -988,6 +993,7 @@ async def health_check():
 
 
 @app.get("/release")
+@app.head("/release")
 async def release_info():
     """Safe deployment identity endpoint (run 41918034520).
 
@@ -1085,6 +1091,7 @@ async def webhook_scout_status(
 
 
 @app.get("/readyz")
+@app.head("/readyz")
 async def readiness_check():
     """Configuration-based capability signal; no private provider details or inference."""
     timestamp = datetime.now(timezone.utc).isoformat()
