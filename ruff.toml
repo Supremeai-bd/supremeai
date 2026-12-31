@@ -2,14 +2,17 @@
 extend-select = ["S102"]
 
 [lint.per-file-ignores]
-"browser/**" = ["BLE001", "S110", "TRY004", "DTZ001", "DTZ006", "F401", "F841", "PIE810", "PYI034", "RUF012", "SIM117", "UP031", "F811", "UP035", "UP006", "UP045"]
+# বাংলা মন্তব্য (Finding 4-উপাংশ, #2708): apps/-লেআউট মাইগ্রেশনে নিচের পাথ-প্রিফিক্সগুলো ভেঙে এন্ট্রিগুলো মৃত হয়ে বসে ছিল।
+# প্রত্যাবাস (ruff 0.17.8-এ মাপা, main 07de868c): apps/gateway UP-পরিবার দমন ফিরেছে; chat_completion 102→0।
+# ডিলিট হয়েছে: (ক) browser/** — মৃত ×২ (ভাঙা পাথ + apps/browser/pyproject.toml-এর নিকটতম-config অগ্রাধিকার; স্যাটেলাইট
+# নিজে narrow-select নীতি নথিভুক্ত করেছে, তাই root-দমন পুনরুজ্জীবন নীতি-দ্বন্দ্ব) ; (খ) examples/** — কোথাও examples/ নেই।
 "ops/**" = ["BLE001", "S110", "TRY004", "DTZ001", "F811", "UP035", "UP006", "UP045"]
-"examples/**" = ["BLE001", "S110", "TRY004", "UP031", "UP035", "UP006", "UP045"]
 "tests/**" = ["DTZ001", "SIM117", "UP035", "UP006", "UP045"]
-"gateway/**" = ["UP031", "UP035", "UP006", "UP045"]
+"apps/gateway/**" = ["UP031", "UP035", "UP006", "UP045"]
 # E1 split (#2081): gateway/service/chat_completion.py became a package. These
 # are verbatim the violations the pre-split file already carried (CI's ruff is
 # changed-files-scoped, so it never saw them); the function bodies are
 # byte-identical by acceptance and cannot be edited to fix them. F401 covers
 # the facade's intentional re-export surface (seam + app import paths).
-"gateway/service/chat_completion/**" = ["BLE001", "UP041", "SIM102", "S112", "F401", "RUF100"]
+# apps/ prefix প্রত্যাবাস (মাইগ্রেশন-ভাঙা পাথ মেরামত — এই ব্লকটিও আজ অব্যবহৃত ছিল)
+"apps/gateway/service/chat_completion/**" = ["BLE001", "UP041", "SIM102", "S112", "F401", "RUF100"]
