@@ -18,7 +18,7 @@ on:
       run_stage2_compare:
         description: "Run Stage-2 model compare trial (defaults to Colab T4 GPU, CPU fallback)"
         required: false
-        default: false
+        default: true
         type: boolean
       compare_target:
         description: "Where to run Stage-2 compare: colab-t4 (fast GPU default) or github-cpu"
@@ -31,7 +31,7 @@ on:
       run_colab_gpu:
         description: "Run Google Colab Hosted MCP job (T4 GPU / TPU / CPU with guaranteed cleanup)"
         required: false
-        default: false
+        default: true
         type: boolean
       colab_spec:
         description: "Colab runtime spec (used when run_colab_gpu=true)"
@@ -91,6 +91,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # বাংলা মন্তব্য: Private-Core / Free-Compute প্ল্যান — Tiny Brain Pipeline-এর শুরুতে
+  # supremeai-public-এর brain-pipeline.yml-এ workflow_dispatch পাঠানো হয় (PUBLIC_DISPATCH_TOKEN
+  # না থাকলে honest-skip)।
+  dispatch-tiny-brain-to-public:
+    name: "Dispatch Tiny Brain to public runner"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Dispatch brain-pipeline.yml on Supremeai-bd/supremeai-public
+        env:
+          PUBLIC_DISPATCH_TOKEN: ${{ secrets.PUBLIC_DISPATCH_TOKEN }}
+          RUN_DATASET: ${{ inputs.run_dataset_refresh }}
+          RUN_COMPARE: ${{ inputs.run_stage2_compare }}
+          RUN_COLAB: ${{ inputs.run_colab_gpu }}
+        run: |
+          if [ -z "${PUBLIC_DISPATCH_TOKEN:-}" ]; then
+            echo "PUBLIC_DISPATCH_TOKEN not set — skipping optional public-runner tiny-brain dispatch"
+            exit 0
+          fi
+          payload=$(python3 -c 'import json, os; print(json.dumps({"ref": "main", "inputs": {"run_dataset_refresh": os.environ["RUN_DATASET"] == "true", "run_stage2_compare": os.environ["RUN_COMPARE"] == "true", "run_colab_gpu": os.environ["RUN_COLAB"] == "true"}}))')
+          curl -fsSL -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${PUBLIC_DISPATCH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/Supremeai-bd/supremeai-public/actions/workflows/brain-pipeline.yml/dispatches" \
+            -d "$payload"
+          echo "Dispatched brain-pipeline.yml on Supremeai-bd/supremeai-public" >> "$GITHUB_STEP_SUMMARY"
+
   resolve-tier:
     name: Resolve execution tier (Local PC vs GitHub)
     if: ${{ github.event_name == 'schedule' || inputs.run_dataset_refresh }}
@@ -372,7 +402,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always()
     continue-on-error: true
-    needs: [resolve-tier, refresh, compare, colab-run]
+    needs: [dispatch-tiny-brain-to-public, resolve-tier, refresh, compare, colab-run]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

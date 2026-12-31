@@ -96,52 +96,52 @@ on:
       run_garak_redteam:
         description: 'Run weekly LLM red-team garak sweep arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_daily_health_report:
         description: 'Run full fleet health and 5-point production release gate report'
         required: false
-        default: false
+        default: true
         type: boolean
       run_deep_audit:
         description: 'Run deep-audit (heavy analysis) arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_ai_safety:
         description: 'Run AI safety & system integrity audit arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_passk:
         description: 'Run mission pass^k reliability gate arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_live_smoke:
         description: 'Run live production smoke arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_db_retention:
         description: 'Run DB retention prune arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_stale_mutex:
         description: 'Run stale mutex cleanup arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_platform_sweep:
         description: 'Run platform agent sweep arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_platform_deep_audit:
         description: 'Run platform deep-audit (vault-driven discovery + auto-issue) arm'
         required: false
-        default: false
+        default: true
         type: boolean
       # NOTE (2026-11-24): graph-health-sweep has NO dispatch toggle — this file is
       # already at the GitHub 25-input hard cap (test_workflow_validity_guard).
@@ -150,42 +150,42 @@ on:
       run_docs_garbage_sweep:
         description: 'Run docs garbage tree-sweep arm (#4176 — main-tree Zero-Garbage monitoring)'
         required: false
-        default: false
+        default: true
         type: boolean
       run_rate_limit_trend:
         description: 'Run rate-limit trend snapshot arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_branch_retention:
         description: 'Run branch retention cleanup arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_dast:
         description: 'Run DAST ZAP gate arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_constitution:
         description: 'Run constitution governance validation arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_self_audit:
         description: 'Run weekly self-audit scan arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_silent_error:
         description: 'Run silent error scan arm'
         required: false
-        default: false
+        default: true
         type: boolean
       run_workflow_runs_retention:
         description: 'Run workflow runs retention & stale log purge arm'
         required: false
-        default: false
+        default: true
         type: boolean
       # ── ৩-স্তর টেস্টিং প্ল্যান (Phase 4): নতুন টেস্টিং আর্মগুলোর ডিসপ্যাচ ইনপুট ──
       # বাংলা মন্তব্য (#1496): load-locust আগেই disabled; তার no-op input slot পুনঃব্যবহার।
@@ -198,27 +198,27 @@ on:
       run_chaos_suite:
         description: 'Run chaos resilience suite arm (Tier-2, -m chaos)'
         required: false
-        default: false
+        default: true
         type: boolean
       run_browser_e2e:
         description: 'Run real-browser E2E arm (Tier-3, apps/browser/tests -m e2e)'
         required: false
-        default: false
+        default: true
         type: boolean
       run_db_pool_health:
         description: 'Run DB arms: live read-only schema contract + pool health probe'
         required: false
-        default: false
+        default: true
         type: boolean
       run_opportunistic_audit:
         description: 'Run 24h+ opportunistic deep audit & wiring atlas check'
         required: false
-        default: false
+        default: true
         type: boolean
       run_test_local_runner:
         description: 'Verify and smoke-test Local Self-Hosted Runner on Windows PC'
         required: false
-        default: false
+        default: true
         type: boolean
 
 # Least privilege: workflow-wide read-only; jobs carry their own overrides
