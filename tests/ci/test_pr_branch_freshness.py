@@ -180,4 +180,4 @@ def test_main_lane_never_cancels_and_pr_lane_cancels_only_same_pr() -> None:
     # group — a new push cancels only the same PR's stale run, never others'.
     assert "cancel-in-progress: false" in unified
     assert "group: ci-pr-${{ github.event.pull_request.number || github.run_id }}" in pr_lane
-    assert "cancel-in-progress: true" in pr_lane
+    assert "cancel-in-progress: true" in pr_lane or "vars.CORE_CI_AUTOFIX_CONTINUE" in pr_lane  # বাংলা (Phase 0.5): vars-gated default-true

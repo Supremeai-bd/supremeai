@@ -615,3 +615,36 @@ def test_plan_skips_folding_prs_touching_same_monolith_file():
     # PR #3 shares big_a.py with Host #2 -> skipped; PR #4 folds into #2 (adding big_b.py to host);
     # PR #5 transitively overlaps big_b.py -> also skipped.
     assert pqc.plan_consolidation(entries, "supremeai", meta) == [(2, 4)]
+
+
+def test_plan_defers_overlapping_follower_and_folds_later_disjoint():
+    # বাংলা (Phase 0.6 S2): host-এর সাথে file overlap থাকলে follower এই tick-এ defer;
+    # পরে queue-তে থাকা disjoint follower আগে fold হয়। deferred PR skip নয় — পরের tick-এ পুনর্বিবেচনা।
+    entries = [{"repo": "supremeai", "pr": n, "status": "open"} for n in (1, 2, 3, 4, 5)]
+    base_meta = {"state": "OPEN", "base": "main", "mergeable": "MERGEABLE", "size": 100, "ci": "ok"}
+    meta = {
+        2: {**base_meta, "files": ["apps/core/x.py"]},
+        3: {**base_meta, "files": ["apps/core/x.py"]},
+        4: {**base_meta, "files": ["apps/core/y.py"]},
+        5: {**base_meta, "files": ["apps/core/z.py"]},
+    }
+    skipped: dict[int, str] = {}
+    assert pqc.plan_consolidation(entries, "supremeai", meta, skipped=skipped) == [(2, 4), (2, 5)]
+    assert skipped == {3: "overlap_deferred_as_#2"}
+
+
+def test_plan_skips_ci_path_prs_unless_env_allows(monkeypatch):
+    # বাংলা (Phase 0.6 S3): CI machinery ছোঁয়া PR ডিফল্টে bundle নয়; env opt-in এলে fold হয়।
+    entries = [{"repo": "supremeai", "pr": n, "status": "open"} for n in (1, 2, 3)]
+    base_meta = {"state": "OPEN", "base": "main", "mergeable": "MERGEABLE", "size": 100, "ci": "ok"}
+    meta = {
+        2: {**base_meta, "files": ["apps/core/main.py"]},
+        3: {**base_meta, "files": [".github/workflows/ci-pr.yml"]},
+    }
+    skipped: dict[int, str] = {}
+    assert pqc.plan_consolidation(entries, "supremeai", meta, skipped=skipped) == []
+    assert skipped == {3: "ci_path_sensitive"}
+    monkeypatch.setenv("PR_CONSOLIDATION_ALLOW_CI_PATHS", "1")
+    skipped2: dict[int, str] = {}
+    assert pqc.plan_consolidation(entries, "supremeai", meta, skipped=skipped2) == [(2, 3)]
+    assert skipped2 == {}

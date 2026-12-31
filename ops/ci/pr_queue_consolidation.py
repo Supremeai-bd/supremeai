@@ -35,6 +35,10 @@ ORG = "Supremeai-bd"
 DIFF_LIMIT = int(os.environ.get("PR_CONSOLIDATION_DIFF_LIMIT", "100000"))
 DIFF_BUDGET = DIFF_LIMIT - 1
 MAX_FOLDS_PER_RUN = 5
+# বাংলা (Phase 0.6 S3 risk-tier): CI machinery নিজে বদলায় এমন PR ডিফল্টে bundle হয় না —
+# core CI-কে বদলানো PR-এর bundle public-runner parity যাচাইয়ের আগে fold করা ঝুঁকিপূর্ণ।
+# PR_CONSOLIDATION_ALLOW_CI_PATHS=1 হলে অনুমতি (ops সিদ্ধান্ত)।
+CI_PATH_PREFIXES = (".github/workflows/", "ops/ci/", "config/ci/")
 FOLD_CONFLICT_LABEL = "hold:fold-conflict"
 # বাংলা (#2049): ক্যানন নাম SSOT থেকে — retired `queue:needs-fix` নয়।
 from label_github_io import canonical_labels as _canonical_labels  # noqa: E402
@@ -137,6 +141,7 @@ def plan_consolidation(
     base: int | None = None
     total = 0
     base_monoliths: set[str] = set()
+    base_files: set[str] = set()
     for idx, entry in enumerate(entries):
         if idx == 0 or entry["repo"] != repo or entry.get("status", "open") != "open":
             continue  # Rank 1 স্বাধীন; needs-fix/blocked স্ট্যাটাস বাদ
@@ -154,17 +159,31 @@ def plan_consolidation(
             if skipped is not None:
                 skipped[pr] = f"size={size}"
             continue
+        # বাংলা (Phase 0.6 S3): CI machinery (.github/workflows, ops/ci, config/ci) ছোঁয়া PR ডিফল্টে bundle নয় — env opt-in ছাড়া host/follower কোনোটাই নয় (পরের tick-এ পুনর্বিবেচনা)।
+        if os.environ.get("PR_CONSOLIDATION_ALLOW_CI_PATHS", "") != "1" and any(
+                p.startswith(CI_PATH_PREFIXES) for p in (info.get("files") or ())):
+            if skipped is not None:
+                skipped[pr] = "ci_path_sensitive"
+            continue
         if base is None or total + size > min(budget, DIFF_BUDGET):
             base, total, base_monoliths = pr, size, set(info.get("monolith_files") or ())
+            base_files = set(info.get("files") or ())
             continue
         pr_monoliths = set(info.get("monolith_files") or ())
         if base_monoliths & pr_monoliths:
             if skipped is not None:
                 skipped[pr] = f"same_monolith_as_#{base}"
             continue  # বাংলা: একই >300L monolith ফাইল — conflict-ঝুঁকি, fold নয়
+        # বাংলা (Phase 0.6 S2): host-এর সাথে regular-file overlap থাকলে এই tick-এ defer — পরের disjoint follower আগে fold হয়; deferred PR পরের tick-এ আবার বিবেচিত (hold/close নয়)।
+        pr_files = set(info.get("files") or ())
+        if base_files & pr_files:
+            if skipped is not None:
+                skipped[pr] = f"overlap_deferred_as_#{base}"
+            continue
         folds.append((base, pr))
         total += size
         base_monoliths |= pr_monoliths
+        base_files |= pr_files
     return folds
 
 
@@ -251,6 +270,7 @@ def collect_meta(repo: str, prs: list[int], lane: Callable[[str, int, str], str]
                 p for p in re.findall(r"^\+\+\+ b/(.+\.py)$", diff, re.M)
                 if Path(p).is_file() and sum(1 for _ in Path(p).open(encoding="utf-8", errors="ignore")) > 300
             }),
+            "files": sorted({p for p in re.findall(r"^\+\+\+ b/(.+)$", diff, re.M)}),  # বাংলা (Phase 0.6 S2/S3): overlap-deferral + CI-path tier-এর জন্য পূর্ণ changed-file তালিকা (বাড়তি API নয়)
         }
         info = meta[pr]
         # বাংলা: অন্য কারণে আগেই বাদ হলে admin যাচাইয়ের API খরচ নয়।
@@ -284,6 +304,11 @@ def fold_branch(
         for ref, expected in (("base", expected_base), ("follower", expected_follower)):
             if expected is not None and git("rev-parse", f"refs/remotes/{ref}").stdout.strip() != expected:
                 return "error"  # বাংলা: live metadata থেকে head বদলেছে; নতুন tick-এ আবার যাচাই।
+        # বাংলা (Phase 0.6 S1): merge-tree প্রি-ফ্লাইট — বাস্তব merge/regen-এর আগেই conflict predict (সস্তা fail-fast)।
+        # rc==1 মানেই conflict; অন্য nonzero (git পুরোনো/option অনুপস্থিত) হলে নিচের বাস্তব merge-ই authoritative (fallthrough)।
+        preflight = git("merge-tree", "--write-tree", "refs/remotes/base", "refs/remotes/follower")
+        if preflight.returncode == 1:
+            return "conflict"
         refresh = _refresh_with_main(url, base_head, git)
         if refresh == "error":
             return "error"  # বাংলা: main conflict follower-এর দোষ নয়; কোনো hold/close নয়।
