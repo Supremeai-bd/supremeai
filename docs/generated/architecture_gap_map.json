@@ -403,12 +403,12 @@
     ]
   },
   "graph": {
-    "modules": 2236,
-    "edges": 5949,
+    "modules": 2238,
+    "edges": 5952,
     "edge_kinds": {
-      "dispatch": 398,
+      "dispatch": 400,
       "dynamic": 61,
-      "import": 4566,
+      "import": 4567,
       "shell": 18,
       "string": 902,
       "type_checking": 4
@@ -449,6 +449,7 @@
       "@.github/workflows/cross-repo-issue-sync.yml",
       "@.github/workflows/ops-maintenance.yml",
       "@.github/workflows/pr-ai-review.yml",
+      "@.github/workflows/pr-queue-advance.yml",
       "@.github/workflows/unified-pipeline.yml",
       "@.pre-commit-config.yaml",
       "@Makefile",
@@ -475,7 +476,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2228,
+    "reachable": 2230,
     "unreachable": 8,
     "reachable_pct": 99.6
   },
@@ -789,11 +790,11 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2228,
+    "reachable_total": 2230,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1904,
+      "import": 1906,
       "opaque_subtree": 319
     },
     "by_entrypoint_deployment": {
@@ -805,12 +806,12 @@
     },
     "by_entrypoint_dispatcher": {
       "@docs/runbooks/manual_tools.yml": 2113,
-      "@.github/constitution/rules.yml": 2059,
-      "@.github/workflows/ci-pr.yml": 2053,
+      "@.github/constitution/rules.yml": 2060,
+      "@.github/workflows/ci-pr.yml": 2055,
       "@.github/workflows/_nightly-audits.yml": 2051,
       "@.github/actions/deep-audit/action.yml": 2042,
       "@.github/workflows/_nightly-registries.yml": 2042,
-      "@.github/workflows/pr-ai-review.yml": 2038,
+      "@.github/workflows/pr-ai-review.yml": 2039,
       "@.github/workflows/unified-pipeline.yml": 2035,
       "@.github/workflows/_nightly-tests.yml": 2034,
       "@.github/actions/sync-pr-queue/action.yml": 2033,
@@ -831,6 +832,7 @@
       "@.pre-commit-config.yaml": 4,
       "@.github/actions/live-smoke/action.yml": 2,
       "@.github/actions/select-gh-token/action.yml": 2,
+      "@.github/workflows/pr-queue-advance.yml": 2,
       "@skills/ai-knowledge-acquisition/SKILL.md": 2
     }
   },
@@ -67876,6 +67878,7 @@
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/ops-maintenance.yml",
         "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/pr-queue-advance.yml",
         "@.github/workflows/unified-pipeline.yml",
         "@.pre-commit-config.yaml",
         "@Makefile",
@@ -67943,6 +67946,7 @@
         "ops.ci.ai_merge_risk_verdict",
         "ops.ci.ai_pr_evaluator",
         "ops.ci.ai_pr_review",
+        "ops.ci.ai_pr_review_helpers",
         "ops.ci.ai_review_panel",
         "ops.ci.ai_semantic_pr_verifier",
         "ops.ci.ai_value_hold",
@@ -68155,6 +68159,7 @@
         "ops.ci.priority_retry_stage",
         "ops.ci.production_release_gate",
         "ops.ci.promote_decision_record",
+        "ops.ci.promote_next_pr",
         "ops.ci.provider_key_growth_guard",
         "ops.ci.provider_key_health",
         "ops.ci.provider_key_inventory",
@@ -69270,6 +69275,17 @@
         "@.github/constitution/rules.yml",
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/pr-ai-review.yml"
+      ],
+      "kind": "import"
+    },
+    "ops.ci.ai_pr_review_helpers": {
+      "entrypoints": [
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/pr-ai-review.yml"
+      ],
+      "via": [
+        "ops.ci.ai_pr_review"
       ],
       "kind": "import"
     },
@@ -73287,6 +73303,17 @@
         "@.github/constitution/rules.yml",
         "@Makefile",
         "ops.ci.ai_memory_write_guard"
+      ],
+      "kind": "import"
+    },
+    "ops.ci.promote_next_pr": {
+      "entrypoints": [
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/pr-queue-advance.yml"
+      ],
+      "via": [
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/pr-queue-advance.yml"
       ],
       "kind": "import"
     },

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T04:23:46Z",
+  "generatedAt": "2026-12-31T11:08:54Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -42,6 +42,7 @@
     "ai_merge_risk_verdict.py",
     "ai_pr_evaluator.py",
     "ai_pr_review.py",
+    "ai_pr_review_helpers.py",
     "ai_review_panel.py",
     "ai_semantic_pr_verifier.py",
     "ai_value_hold.py",
@@ -254,6 +255,7 @@
     "priority_retry_stage.py",
     "production_release_gate.py",
     "promote_decision_record.py",
+    "promote_next_pr.py",
     "provider_key_growth_guard.py",
     "provider_key_health.py",
     "provider_key_inventory.py",
@@ -524,6 +526,11 @@
     {
       "file": "pr-ai-review.yml",
       "name": "PR AI Review",
+      "schedules": []
+    },
+    {
+      "file": "pr-queue-advance.yml",
+      "name": "PR Queue Advance",
       "schedules": []
     },
     {
