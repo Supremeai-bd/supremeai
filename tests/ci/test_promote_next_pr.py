@@ -132,6 +132,14 @@ def test_in_progress_pr_is_not_interrupted_by_update_branch():
 
     assert pnp.wake_next_pr(REPO, exclude=3206, gh=gh) == {
         "woke": None, "reason": "already_in_progress", "pr": 3207}
+    # Commit-status (StatusContext) uses `state: "PENDING"` instead of `status`
+    pr_pending_status = [{
+        **NEXT[0],
+        "number": 3230,
+        "statusCheckRollup": [{"context": "core-pr-ci/all-gates", "state": "PENDING"}],
+    }]
+    assert pnp.wake_next_pr(REPO, exclude=3226, gh=lambda cmd: _cp(json.dumps(pr_pending_status))) == {
+        "woke": None, "reason": "already_in_progress", "pr": 3230}
 
 
 def test_main_stays_zero_and_prints_a_json_report(capsys):
