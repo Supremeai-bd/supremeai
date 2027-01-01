@@ -3,27 +3,23 @@
   "_verification": "2026-12-22: #2596 E3 anti-monoculture rotation — groq (GROQ_API_KEY pool) joins the chains; gemini keeps the Bangla-quality-first seats it earned (chat/vision/reasoning), cheap lanes start at groq.",
   "complexity_rules": {
     "easy": [
-      "groq/llama-3.1-8b-instant",
-      "gemini/gemini-flash-lite-latest",
+      "kilo/nvidia/nemotron-3.5-lightning:free",
       "openrouter/nvidia/nemotron-3.5-lightning:free",
-      "kilo/nvidia/nemotron-3.5-lightning:free"
+      "gemini/gemini-flash-lite-latest"
     ],
     "medium": [
       "gemini/gemini-flash-lite-latest",
-      "groq/llama-3.1-8b-instant",
       "kilo/nvidia/nemotron-3.5-lightning:free",
       "openrouter/nvidia/nemotron-3.5-lightning:free"
     ],
     "hard": [
       "gemini/gemini-flash-lite-latest",
       "openrouter/nvidia/nemotron-3.5-lightning:free",
-      "kilo/nvidia/nemotron-3.5-lightning:free",
-      "groq/llama-3.1-8b-instant"
+      "kilo/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "task_overrides": {
     "coding": [
-      "groq/llama-3.1-8b-instant",
       "openrouter/nvidia/nemotron-3.5-lightning:free",
       "gemini/gemini-flash-lite-latest",
       "kilo/nvidia/nemotron-3.5-lightning:free"
@@ -40,32 +36,30 @@
     ],
     "chat": [
       "gemini/gemini-flash-lite-latest",
-      "groq/llama-3.1-8b-instant",
       "kilo/nvidia/nemotron-3.5-lightning:free",
       "openrouter/nvidia/nemotron-3.5-lightning:free"
     ],
     "general": [
-      "groq/llama-3.1-8b-instant",
-      "gemini/gemini-flash-lite-latest",
+      "kilo/nvidia/nemotron-3.5-lightning:free",
       "openrouter/nvidia/nemotron-3.5-lightning:free",
-      "kilo/nvidia/nemotron-3.5-lightning:free"
+      "gemini/gemini-flash-lite-latest"
     ]
   },
   "fallback_chain": [
     "gemini/gemini-flash-lite-latest",
-    "groq/llama-3.1-8b-instant",
     "kilo/nvidia/nemotron-3.5-lightning:free",
     "openrouter/nvidia/nemotron-3.5-lightning:free"
   ],
   "_notes": {
     "strategy": "cheapest-first with task-based routing and provider rotation (#2596 E3): every band spreads load across gemini/groq/kilo/openrouter so one provider's quota outage no longer stalls the whole lane; gateway circuit breaker handles unavailable models automatically.",
-    "updated": "2026-12-22",
+    "updated": "2027-01-02",
     "providers": {
       "gemini": "Google AI Studio key (GEMINI_API_KEY) — Bangla-quality seats: chat/vision/reasoning first",
-      "groq": "Groq instant tier (GROQ_API_KEY) — cheap/fast seats: easy/coding/general first",
+      "groq": "Groq — free/developer tier-এ কোনো chat মডেল নেই (8b-instant বন্ধ 2026-08-16; gpt-oss বিকল্প Developer-tier paid) — chain-এর বাইরে (#3292)।",
       "kilo": "Kilo AI gateway (KILO_API_KEY) — proven-:free fallback",
       "openrouter": "OpenRouter free tier (OPENROUTER_API_KEY) — proven-:free fallback"
     },
-    "rotation_note": "সব chain-এ প্রথম provider আর gemini নয় — কোথাও groq, কোথাও gemini; 429-cooldown (provider_chain FAILOVER_STATUS) আগের মতোই পরের provider-এ নেয়।"
+    "rotation_note": "সব chain-এ প্রথম provider আর gemini নয় — কোথাও kilo, কোথাও openrouter, কোথাও gemini; 429-cooldown আগের মতোই পরের provider-এ নেয়।",
+    "_verification": " 2027-01-02 (#3292): Groq-এর 8b-instant মডেল সব chain থেকে বাদ — Groq free/developer tier-এ বন্ধ (2026-08-16), বিকল্প gpt-oss মডেল paid; cheap seat-এ kilo/openrouter।"
   }
 }

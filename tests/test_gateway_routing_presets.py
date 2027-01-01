@@ -60,7 +60,11 @@ def test_eco_preset_is_free_first():
     chain = _chain(_load(ECO_FILE))
     providers = [ep["provider"] for ep in chain]
     assert providers[0] == "web"  # relay first: always available, zero cost
-    assert providers.index("groq") < providers.index("openrouter")
+    # বাংলা (#3292): Groq-এ free-tier chat মডেল নেই (llama-3.1-8b-instant বন্ধ 2026-08-16) — ECO তাই
+    # gemini → openrouter ক্রমে, আর OpenRouter ধাপ শুধু :free মডেল (account-এ credit নেই)।
+    assert "groq" not in providers
+    assert providers.index("gemini") < providers.index("openrouter")
+    assert all(ep["model"].endswith(":free") for ep in chain if ep["provider"] == "openrouter")
     assert "anthropic" not in providers  # premium stays out of the eco lane
 
 
@@ -92,7 +96,7 @@ def test_empty_env_filtering_per_preset():
     # Only the always-credentialed web relay survives; the rest is recorded.
     assert eco.chain_for("auto") == (Endpoint(provider="web", model="gemini"),)
     skipped = {ep.provider for ep in eco.skipped_endpoints}
-    assert {"groq", "gemini", "deepseek", "openrouter"} <= skipped
+    assert {"gemini", "deepseek", "openrouter"} <= skipped
 
     max_cfg = parse_routing_policy(_load(MAX_FILE), env={})
     # Web tail keeps the max chain partially credentialed, not "uncredentialed".
@@ -105,10 +109,10 @@ def test_empty_env_filtering_per_preset():
 
 
 def test_credentialed_provider_survives_in_eco():
-    cfg = parse_routing_policy(_load(ECO_FILE), env={"GROQ_API_KEY": "gsk-valid-enough-key"})
+    cfg = parse_routing_policy(_load(ECO_FILE), env={"OPENROUTER_API_KEY": "sk-or-v1-valid-enough-key"})
     chain = cfg.chain_for("auto")
     assert chain[0] == Endpoint(provider="web", model="gemini")
-    assert chain[1] == Endpoint(provider="groq", model="llama-3.1-8b-instant")
+    assert chain[1] == Endpoint(provider="openrouter", model="nvidia/nemotron-3.5-lightning:free")
 
 
 # --------------------------------------------------------------- key examples

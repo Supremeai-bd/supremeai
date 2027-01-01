@@ -15,7 +15,7 @@ Reference routing_policy.json format (documented, deterministic)::
     {
       "schema_version": "gateway-routing/1",
       "chains": {
-        "auto":   [{"provider": "groq", "model": "llama-3.1-8b-instant"}, ...],
+        "auto":   [{"provider": "openrouter", "model": "nvidia/nemotron-3.5-lightning:free"}, ...],
         "custom": [...]
       },
       "default_chain": "auto",
@@ -509,7 +509,7 @@ def canonical_fixture() -> dict:
         "schema_version": CONFIG_SCHEMA_VERSION,
         "chains": {
             "auto": [
-                {"provider": "groq", "model": "llama-3.1-8b-instant"},
+                {"provider": "groq", "model": "openai/gpt-oss-20b"},
                 {"provider": "openai", "model": "gpt-4o-mini"},
                 {"provider": "anthropic", "model": "claude-sonnet-4-5"},
             ],
