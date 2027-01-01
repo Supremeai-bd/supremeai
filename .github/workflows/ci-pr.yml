@@ -158,6 +158,11 @@ jobs:
       # বাড়ানো হবে; এই কমেন্টই সেই follow-up-এর ট্র্যাকিং নোট।
       - name: Fast fatal error & syntax lint
         run: ruff check apps/core/ apps/gateway/ ops/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
+      # বাংলা (issue #3249): গার্ডটি লেখা ছিল কিন্তু কোনো workflow-এ wired ছিল না —
+      # CI কখনো চালাত না। একক-মানচিত্র চুক্তি (short-name sibling import map) এখন
+      # প্রতি-PR fatal-gate-এ যাচাই হবে; baseline মিল না থাকলে লাল।
+      - name: Import namespace guard (single-source import map)
+        run: python ops/ci/import_namespace_guard.py --check
       - name: Validate GitHub workflow semantics
         run: python ops/ci/workflow_validity_guard.py --check
       - name: New-code budget (bloat stopped at the door)
