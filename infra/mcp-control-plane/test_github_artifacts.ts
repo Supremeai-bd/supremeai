@@ -111,9 +111,17 @@ globalThis.fetch = async (input, init) => {
   if (url.includes("/actions/runs/99999999999/jobs")) return Response.json({ message: "Not Found" }, { status: 404 });
   if (url.endsWith("/actions/jobs/2/logs")) return new Response(jobLog);
   if (url.includes("/actions/artifacts?per_page=100&page=")) {
-    return Response.json({ total_count: 1, artifacts: [
-      { id: 777, name: `core-pr-3273-ci-logs-${PURGED}`, size_in_bytes: 536286, expired: false, expires_at: "2027-01-31T00:00:00Z", workflow_run: { id: 53174714125 } },
-    ] });
+    // #3287: pagination-aware — page 1 has the archived artifact, later pages are empty.
+    const page = Number(new URL(url).searchParams.get("page"));
+    return Response.json(page >= 2
+      ? { total_count: 1, artifacts: [] }
+      : { total_count: 1, artifacts: [
+          { id: 777, name: `core-pr-3273-ci-logs-${PURGED}`, size_in_bytes: 536286, expired: false, expires_at: "2027-01-31T00:00:00Z", workflow_run: { id: 53174714125 } },
+        ] });
+  }
+  // #3287: offload lifecycle DELETEs the run → run-scoped artifact listing 404s (any run except the live callback run)
+  if (url.includes("/actions/runs/") && url.endsWith("/artifacts?per_page=50") && !url.includes("/runs/53174714125/")) {
+    return Response.json({ message: "Not Found" }, { status: 404 });
   }
   if (url.endsWith("/actions/runs/53174714125/artifacts?per_page=50")) {
     return Response.json({ total_count: 1, artifacts: [{ id: 777, name: "core-pr-3273-ci-logs-x", size_in_bytes: 10, expired: false, created_at: "c", expires_at: "e", workflow_run: { id: 53174714125 } }] });
@@ -151,6 +159,16 @@ try {
   const unknown: any = await listRunJobs("supremeai", "99999999999");
   assert.equal(unknown.error, "RUN_NOT_FOUND");
   assert.equal(unknown.archived, null);
+  // #3287: purged run-scoped listing falls back to a repo-wide name-suffix scan
+  const purgedList: any = await listArtifacts("supremeai", { runId: PURGED });
+  assert.equal(purgedList.error, undefined);
+  assert.equal(purgedList.artifacts[0].id, "777");
+  assert.equal(purgedList.artifacts[0].name, `core-pr-3273-ci-logs-${PURGED}`);
+  assert.match(String(purgedList.note), /deleted/);
+  const noMatch: any = await listArtifacts("supremeai", { runId: "99988877766" });
+  assert.equal(noMatch.error, "ARTIFACTS_UNAVAILABLE");
+  assert.match(String(noMatch.note), /no archived artifact name ends with/);
+  assert.ok(String(noMatch.hint).includes("github-primary"));
   // compact workflow runs
   const runs: any = await getWorkflowRuns("supremeai", 3, undefined, true);
   assert.equal(runs.returned, 2);

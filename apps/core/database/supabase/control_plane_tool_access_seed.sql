@@ -32,7 +32,11 @@ INSERT INTO public.tool_access_policy (scope_type, scope_value, tool_name, effec
   ('role','agent','supabase_query','allow',100),
   ('role','agent','task_create','allow',100),
   ('role','agent','task_update','allow',100),
-  ('role','agent','web_fetch','allow',100)
+  ('role','agent','web_fetch','allow',100),
+  -- 2027-01-02 (#3275 follow-up): offloaded-run archived log tools — already granted in prod;
+  -- seed rows keep fresh environments in parity (read-only tools).
+  ('role','agent','github_list_artifacts','allow',100),
+  ('role','agent','github_read_artifact','allow',100)
 ON CONFLICT (scope_type, scope_value, tool_name)
   DO UPDATE SET effect=EXCLUDED.effect, priority=EXCLUDED.priority, updated_at=now();
 
