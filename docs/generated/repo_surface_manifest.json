@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T18:03:38Z",
+  "generatedAt": "2027-01-01T22:18:25Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -372,7 +372,6 @@
     ".agents",
     ".githooks",
     ".github",
-    ".kilo",
     ".patches",
     ".semgrep",
     "apps",
@@ -393,6 +392,7 @@
       "ai.tools.ts",
       "architecture.tools.ts",
       "autonomy.tools.ts",
+      "browser.tools.ts",
       "client.tools.ts",
       "cloudflare.tools.ts",
       "colab.tools.ts",
@@ -438,7 +438,7 @@
       "tower.catalog.ts",
       "unified.status.tools.ts"
     ],
-    "registrations": 226
+    "registrations": 229
   },
   "workflows": [
     {
