@@ -56,6 +56,11 @@ const renderLogFiltersSchema = {
   cursor: z.string().optional().describe("Pagination cursor returned by a previous call"),
 };
 
+// বাংলা মন্তব্য (#tower-account-hint): agent-রা raw owner id (tea-…) বা ভুল alias দিলে আগে
+// অস্পষ্ট "account not found" / ভুল account-এর misleading "service not found" আসত।
+const RENDER_ACCOUNT_HINT = "Configured Render account alias (render-primary, render-worker, render-scraper, render-mcp, render-api, render-brain, render-mcp-green, render-browser). Optional when serviceId is given: the account owning that service is used automatically.";
+const RENDER_ACCOUNT_REQUIRED = "Configured Render account alias (render-primary, render-worker, render-scraper, render-mcp, render-api, render-brain, render-mcp-green, render-browser). Required.";
+
 export async function registerRenderTools(server: McpServer): Promise<void> {
   // ── Unified Consolidated Render Tool ──
   server.tool(
@@ -63,7 +68,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     "Unified Render diagnostic and management operations (list_services, service_health, get_logs).",
     {
       action: z.enum(["list_services", "service_health", "get_logs"]).describe("Render operation to perform"),
-      accountId: z.string().describe("The account ID (e.g. render-primary)"),
+      accountId: z.string().optional().describe(RENDER_ACCOUNT_HINT),
       serviceId: z.string().optional().describe("Render service ID (required for service_health and get_logs)"),
       ...renderLogFiltersSchema,
     },
@@ -71,17 +76,21 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     async ({ accountId, serviceId, action, startTime, endTime, level, type, text, limit, cursor }) => {
       const denial = assertRenderAccess("render.manage", "agent");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
+      const account = (accountId || "").trim();
 
       try {
         if (action === "list_services") {
-          const services = await listServices(accountId);
+          if (!account) {
+            return { isError: true, content: [{ type: "text", text: "Error: 'accountId' is required for list_services" }] };
+          }
+          const services = await listServices(account);
           return { content: [{ type: "text", text: JSON.stringify(services, null, 2) }] };
         }
         if (action === "service_health") {
           if (!serviceId) {
             return { isError: true, content: [{ type: "text", text: "Error: 'serviceId' is required for service_health" }] };
           }
-          const health = await getServiceHealth(accountId, serviceId);
+          const health = await getServiceHealth(account, serviceId);
           return { content: [{ type: "text", text: JSON.stringify(health, null, 2) }] };
         }
         if (action === "get_logs") {
@@ -89,7 +98,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
             return { isError: true, content: [{ type: "text", text: "Error: 'serviceId' is required for get_logs" }] };
           }
           const filters: RenderLogFilters = { startTime, endTime, level, type, text, limit, cursor };
-          const result = await listLogs(accountId, serviceId, filters);
+          const result = await listLogs(account, serviceId, filters);
           return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
         }
         return { isError: true, content: [{ type: "text", text: `Unknown action: ${action}` }] };
@@ -104,7 +113,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     "render.list_services",
     "List all services in a specific Render account.",
     {
-      accountId: z.string().describe("The account ID (e.g. render-primary)"),
+      accountId: z.string().describe(RENDER_ACCOUNT_REQUIRED),
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ accountId }) => {
@@ -129,7 +138,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     "render.service_health",
     "Get detailed health and deploy status for a specific Render service.",
     {
-      accountId: z.string().describe("The account ID (e.g. render-primary)"),
+      accountId: z.string().optional().describe(RENDER_ACCOUNT_HINT),
       serviceId: z.string().describe("The Render service ID (e.g. srv-abc12345)"),
     },
     { readOnlyHint: true, idempotentHint: true },
@@ -137,7 +146,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
       const denial = assertRenderAccess("render.service_health", "agent");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
       try {
-        const health = await getServiceHealth(accountId, serviceId);
+        const health = await getServiceHealth((accountId || "").trim(), serviceId);
         return {
           content: [{ type: "text", text: JSON.stringify(health, null, 2) }],
         };
@@ -155,7 +164,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     "render.get_logs",
     "Query REAL Render application/build logs for a service (GET /v1/logs — not deploy metadata). Supports time window, severity, log type and text search; output is secret-sanitized and read-only.",
     {
-      accountId: z.string().optional().describe("The account ID (defaults to 'render-primary'; or pass account_id)"),
+      accountId: z.string().optional().describe(RENDER_ACCOUNT_HINT),
       account_id: z.string().optional().describe("Snake_case alias for accountId"),
       serviceId: z.string().optional().describe("The Render service ID (e.g. srv-abc12345; or pass service_id)"),
       service_id: z.string().optional().describe("Snake_case alias for serviceId"),
@@ -165,7 +174,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     async ({ accountId, account_id, serviceId, service_id, startTime, endTime, level, type, text, limit, cursor }) => {
       const denial = assertRenderAccess("render.get_logs", "agent");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
-      const resolvedAccount = (accountId || account_id || "render-primary").trim();
+      const resolvedAccount = (accountId || account_id || "").trim();
       const resolvedService = (serviceId || service_id || "").trim();
       if (!resolvedService) {
         return {
@@ -193,7 +202,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     "render.get_env_vars",
     "List environment variable NAMES for a Render service, each with `hasValue` (Read-Only). Values are NEVER returned (owner policy: Tower does not expose env/vault values).",
     {
-      accountId: z.string().describe("The account ID (e.g. render-primary)"),
+      accountId: z.string().describe(RENDER_ACCOUNT_REQUIRED),
       serviceId: z.string().describe("The Render service ID (e.g. srv-abc12345)"),
       keysOnly: z.boolean().optional().describe("When true, return a plain list of KEY names instead of {key, hasValue} objects"),
     },
@@ -222,7 +231,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     "render.get_env_var_keys",
     "List only the environment variable KEY names set on a Render service (values hidden) — Read-Only.",
     {
-      accountId: z.string().describe("The account ID (e.g. render-primary)"),
+      accountId: z.string().describe(RENDER_ACCOUNT_REQUIRED),
       serviceId: z.string().describe("The Render service ID (e.g. srv-abc12345)"),
     },
     { readOnlyHint: true, idempotentHint: true },
@@ -251,7 +260,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     "render.list_deploys",
     "List recent deploys for a Render service (newest first; read-only). Use to find a deployId before render.rollback.",
     {
-      accountId: z.string().optional().describe("The account ID (defaults to 'render-primary')"),
+      accountId: z.string().optional().describe(RENDER_ACCOUNT_HINT),
       serviceId: z.string().describe("The Render service ID (e.g. srv-abc12345)"),
       limit: z.number().int().min(1).max(100).optional().describe("Max deploys to return (default 10)"),
     },
@@ -260,7 +269,7 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
       const denial = assertRenderAccess("render.list_deploys", "agent");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
       try {
-        const deploys = await listServiceDeploys(accountId?.trim() || "render-primary", serviceId, limit ?? 10);
+        const deploys = await listServiceDeploys(accountId?.trim() || "", serviceId, limit ?? 10);
         return { content: [{ type: "text", text: JSON.stringify(deploys, null, 2) }] };
       } catch (err) {
         return {
