@@ -107,8 +107,29 @@ class TestResponseGuard:
         assert is_stub_content("health=200") is True
         assert is_stub_content("Authenticated via proxy") is True
         assert is_stub_content("") is True
-        assert is_stub_content("ok") is True
+        assert is_stub_content("...") is True
+        assert is_stub_content("???") is True
+        assert is_stub_content("N/A") is True
+        # বাংলা মন্তব্য (#3248): বর্ণসংখ্যামূলক ছোট উত্তর বৈধ — স্টাব নয়।
+        assert is_stub_content("ok") is False
+        assert is_stub_content("OK") is False
+        assert is_stub_content("Yes") is False
+        assert is_stub_content("না") is False
+        assert is_stub_content("৪২") is False
         assert is_stub_content("Hello! This is a genuine and detailed response from the architect.") is False
+
+    def test_validate_and_sanitize_allows_short_valid_answers(self):
+        # বাংলা মন্তব্য (#3248): লাইভ গেটওয়ে "Say OK"-এ 500 দিত — বৈধ ছোট উত্তর
+        # এখন sanitize-এ টিকে যায় এবং মূল বাইট অক্ষত থাকে।
+        for answer in ("OK", "Yes", "No", "না", "৪২"):
+            assert validate_and_sanitize(answer) == answer
+            payload = {"choices": [{"message": {"role": "assistant", "content": answer}}]}
+            assert validate_and_sanitize(payload)["choices"][0]["message"]["content"] == answer
+
+    def test_validate_and_sanitize_still_rejects_punctuation_stubs(self):
+        for stub in ("...", "???", "N/A"):
+            with pytest.raises(ValueError, match="stub or broken content rejected"):
+                validate_and_sanitize(stub)
 
     def test_repair_markdown_unclosed_fence(self):
         broken = "Here is the code:\n```python\nprint('hello world')"

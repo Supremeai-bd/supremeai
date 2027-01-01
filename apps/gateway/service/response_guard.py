@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from collections import Counter
 from typing import Any
 
@@ -75,12 +76,20 @@ def is_stub_content(text: Any) -> bool:
     if not stripped:
         return True
     low = stripped.lower()
-    if low in {"ok", "hello", "hi", "test", "...", "n/a", "none"}:
-        return True
     for marker in STUB_MARKERS:
         if marker.lower() in low:
             return True
-    return len(stripped) < 4
+    # বাংলা মন্তব্য (#3248): পুরনো চুক্তি ছিল len<4 → "OK"/"Yes"/"না"/"৪২"-এর মতো
+    # বৈধ এক-শব্দ উত্তরও স্টাব গণ্য হয়ে লাইভ গেটওয়েতে 500 দিত। স্টাব এখন =
+    # ছোট এবং অন্তত একটি অ-শব্দ অক্ষর-বিশিষ্ট ("...", "???", "N/A"-এর "/",
+    # বিরামচিহ্ন)। str.isalnum()/re-\w বাংলা ভাউেল-সাইন (ক্যাটাগরি Mc/Mn) বাদ
+    # দেয় বলে সেগুলো এখানে সরাসরি ব্যবহার করা যায় না — তাই unicodedata
+    # ক্যাটাগরি L(etter)/N(umber)/M(ark) + whitespace শব্দ-অক্ষর ধরা হয়েছে।
+    # infra-স্টাব (Web Session Active, health=…) ধরা থাকে STUB_MARKERS-এ।
+    return len(stripped) < 4 and any(
+        not (ch.isspace() or unicodedata.category(ch)[0] in ("L", "N", "M"))
+        for ch in stripped
+    )
 
 
 def is_degenerate_repetition(text: Any, *, tail_chars: int | None = None) -> bool:
