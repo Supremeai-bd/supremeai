@@ -184,14 +184,9 @@ TOOLS = [
         "Bengali language processing and translation",
         0.003,
     ),
-    (
-        "bangla_voice",
-        "Bengali Voice",
-        "core/tools/localization/bangla_voice.py",
-        "voice",
-        "Bengali speech recognition and synthesis",
-        0.005,
-    ),
+    # "bangla_voice" entry removed (plan 0.5): the module was deleted as
+    # dead code (zero callers); Bengali STT/TTS live in voice_stream +
+    # MultilingualTTS.
     (
         "telegram_bot",
         "Telegram Bot",

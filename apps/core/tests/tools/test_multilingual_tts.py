@@ -295,6 +295,44 @@ class TestMultilingualTTS:
         assert b"".join(chunks) == b"edge"
 
     @pytest.mark.asyncio
+    async def test_synthesize_legacy_generate_kwargs(self, monkeypatch):
+        """Plan 0.5: the legacy /generate alias call-shape (provider +
+        output_format kwargs) must work against the real synthesize() lane —
+        previously it called a nonexistent generate() method and always 503'd."""
+        monkeypatch.setattr("tools.media.multilingual_tts.os.path.exists", lambda p: False)
+        mock_communicate = AsyncMock()
+        mock_communicate.save = AsyncMock()
+        mock_edge = MagicMock()
+        mock_edge.Communicate.return_value = mock_communicate
+
+        with patch.dict("sys.modules", {"edge_tts": mock_edge}):
+            result = await self.tts.synthesize(
+                "Hello", language="en", provider="auto", output_format="mp3"
+            )
+        assert result["status"] == "success"
+        assert result["provider"] == "edge-tts"
+        assert "audio_url" in result
+
+    @pytest.mark.asyncio
+    async def test_generate_endpoint_delegates_to_synthesize(self, monkeypatch):
+        """Plan 0.5: POST /generate (deprecated alias) delegates to
+        synthesize() and returns its result instead of 503 AttributeError."""
+        from core.tools.media.multilingual_tts import TTSRequest, api_generate_tts
+
+        monkeypatch.setattr("tools.media.multilingual_tts.os.path.exists", lambda p: False)
+        mock_communicate = AsyncMock()
+        mock_communicate.save = AsyncMock()
+        mock_edge = MagicMock()
+        mock_edge.Communicate.return_value = mock_communicate
+
+        with patch.dict("sys.modules", {"edge_tts": mock_edge}):
+            result = await api_generate_tts(
+                TTSRequest(text="Hello", language="en", provider="auto", output_format="mp3")
+            )
+        assert result["status"] == "success"
+        assert result["provider"] == "edge-tts"
+
+    @pytest.mark.asyncio
     async def test_get_voices_no_key(self):
         result = await self.tts.get_voices()
         assert result["status"] == "error"

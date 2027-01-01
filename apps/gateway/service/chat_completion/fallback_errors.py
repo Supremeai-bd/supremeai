@@ -55,6 +55,151 @@ def format_nonstream_fallback_detail(
     return detail
 
 
+def extract_image_fallback_text(body: dict, attachment_batch: object | None = None) -> str:
+    """সব vision provider ব্যর্থ হলে text-mode fallback-এর ইনপুট (plan 0.3)।
+
+    ছবি থেকে টেক্সট পাওয়ার পথ, ক্রম অনুসারে:
+    1. ক্লায়েন্ট পাঠানো OCR/`extractedText` (message-level attachment ফিল্ড
+       অথবা টেক্সট-পার্টের `[OCR: ...]` ব্লক) — client-extracted, সীমিত আকারে।
+    2. ছবির data URL-এর বিহাইন্ডে থাকা বাইট থেকে server-side doc extraction
+       (PDF টেক্সট-লেয়ার হলে; ছবিতে OCR নেই বলে honest empty)।
+
+    কোনো পথেই ছবি বানিয়ে-বলা হয় না: টেক্সট না পেলে খালি স্ট্রিং — caller
+    আগের মতোই সৎ 502 দেয়।
+    """
+    texts: list[str] = []
+
+    def _push(value: object) -> None:
+        if isinstance(value, str) and value.strip():
+            texts.append(value.strip()[:12000])
+
+    # 1a. message-level attachment extractedText (frontend OCR ফিল্ড)।
+    messages = body.get("messages") if isinstance(body, dict) else None
+    if isinstance(messages, list):
+        for message in messages:
+            if not isinstance(message, dict):
+                continue
+            for key in ("attachments", "attachment"):
+                raw = message.get(key)
+                items = raw if isinstance(raw, list) else [raw] if isinstance(raw, dict) else []
+                for item in items:
+                    if isinstance(item, dict):
+                        _push(item.get("extractedText") or item.get("ocrText") or item.get("ocr"))
+            # 1b. ইনলাইন [OCR: ...] / [Extracted text: ...] ব্লক (text parts-এ)।
+            content = message.get("content")
+            if isinstance(content, list):
+                for part in content:
+                    if isinstance(part, dict) and isinstance(part.get("text"), str):
+                        _push_image_text_block(part["text"], texts)
+
+    if texts:
+        return "\n\n".join(dict.fromkeys(texts))[:24000]
+
+    # 2. সার্ভার-সাইড: image_url data-URL বাইট → doc_extract (PDF/টেক্সট-লেয়ার)।
+    try:
+        from ..doc_extract import decode_attachment_data, extract_text
+    except ImportError:  # pragma: no cover — flat deploy layout
+        try:
+            from service.doc_extract import decode_attachment_data, extract_text  # type: ignore[no-redef]
+        except Exception:
+            return ""
+    urls: list[str] = []
+    if isinstance(messages, list):
+        for message in messages:
+            if not isinstance(message, dict):
+                continue
+            content = message.get("content")
+            if isinstance(content, list):
+                for part in content:
+                    if isinstance(part, dict) and part.get("type") == "image_url":
+                        url = (part.get("image_url") or {}).get("url")
+                        if isinstance(url, str) and url.startswith("data:"):
+                            urls.append(url)
+    for url in urls[:4]:
+        header, _, payload = url.partition(",")
+        mime = header[5:].split(";")[0].strip().lower()
+        raw, err = decode_attachment_data(payload)
+        if err is not None or raw is None:
+            continue
+        result = extract_text(raw, mime, "")
+        if result.ok and result.text.strip():
+            _push(result.text)
+    return "\n\n".join(dict.fromkeys(texts))[:24000]
+
+
+def _push_image_text_block(text: str, out: list[str]) -> None:
+    """`[OCR: ...]` / `[Extracted text: ...]` ইনলাইন ব্লক বের করে যোগ কর।"""
+    lowered = text.lower()
+    for marker in ("[ocr:", "[extracted text:"):
+        start = lowered.find(marker)
+        if start == -1:
+            continue
+        end = text.find("]", start + len(marker))
+        if end == -1:
+            continue
+        block = text[start + len(marker) : end].strip()
+        if block:
+            out.append(block[:12000])
+        return
+
+
+def build_vision_text_fallback_body(body: dict, image_text: str) -> dict:
+    """Vision ব্যর্থতার পর text-mode-এর জন্য বডি: ছবি-পার্ট সরিয়ে টেক্সট বসাও।
+
+    ছবি-পার্টগুলো বাদ দিয়ে প্রতিটি মেসেজের টেক্সট অংশই থাকে; শেষ user
+    মেসেজে image_text untrusted প্রসঙ্গ হিসেবে যোগ হয় যাতে মডেল প্রশ্নের
+    উত্তর দিতে পারে। মূল বডি অপরিবর্তিত (deep-ish copy)।
+    """
+    import copy
+
+    new_body = copy.deepcopy(body)
+    messages = new_body.get("messages")
+    if not isinstance(messages, list):
+        return new_body
+    last_user_index = -1
+    for i, message in enumerate(messages):
+        if not isinstance(message, dict):
+            continue
+        content = message.get("content")
+        if isinstance(content, list):
+            parts = [
+                part
+                for part in content
+                if not (
+                    isinstance(part, dict)
+                    and "image" in str(part.get("type", "")).lower()
+                )
+            ]
+            if parts:
+                message["content"] = parts
+            else:
+                text_parts = [
+                    p.get("text", "")
+                    for p in content
+                    if isinstance(p, dict) and isinstance(p.get("text"), str)
+                ]
+                message["content"] = "\n".join(text_parts)
+        if message.get("role") == "user":
+            last_user_index = i
+    note = (
+        "[Image text (extracted by client/server OCR — the image itself is "
+        f"unavailable in text mode):\n{image_text}\n]"
+    )
+    if last_user_index >= 0:
+        message = messages[last_user_index]
+        content = message.get("content")
+        if isinstance(content, list):
+            content.append({"type": "text", "text": note})
+            message["content"] = content
+        elif isinstance(content, str):
+            message["content"] = f"{content}\n\n{note}" if content.strip() else note
+        else:
+            message["content"] = note
+    else:
+        messages.append({"role": "user", "content": note})
+    return new_body
+
+
 def extract_choice_text(response_data: dict) -> str:
     choices = response_data.get("choices") or []
     if not choices or not isinstance(choices[0], dict):

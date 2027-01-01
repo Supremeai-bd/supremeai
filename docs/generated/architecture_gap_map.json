@@ -365,7 +365,6 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
-      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -405,14 +404,14 @@
     ]
   },
   "graph": {
-    "modules": 2241,
-    "edges": 5972,
+    "modules": 2239,
+    "edges": 5968,
     "edge_kinds": {
       "dispatch": 407,
       "dynamic": 61,
-      "import": 4581,
+      "import": 4579,
       "shell": 18,
-      "string": 901,
+      "string": 899,
       "type_checking": 4
     }
   },
@@ -481,7 +480,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2233,
+    "reachable": 2231,
     "unreachable": 8,
     "reachable_pct": 99.6
   },
@@ -741,14 +740,8 @@
       "apps.core.tools.code.pre_commit_ai -> isort",
       "apps.core.tools.knowledge.pdf_to_sdk -> fitz",
       "apps.core.tools.knowledge.pdf_to_sdk -> pdfplumber",
-      "apps.core.tools.localization.bangla_voice -> TTS.api",
-      "apps.core.tools.localization.bangla_voice -> whisper",
       "apps.core.tools.localization.local_ocr_extractor -> easyocr",
       "apps.core.tools.media.multilingual_tts -> gtts",
-      "apps.core.tools.media.voice -> TTS.api",
-      "apps.core.tools.media.voice -> gtts",
-      "apps.core.tools.media.voice -> torch",
-      "apps.core.tools.media.voice -> whisper",
       "apps.core.tools.security_tools.multi_account_rotator -> playwright.async_api",
       "apps.core.tools.sso_integrator -> jwt",
       "apps.core.web_ai_session_bridge -> curl_cffi.requests",
@@ -769,7 +762,7 @@
       "ops.eval.vector_store_spike -> sqlite_vec",
       "ops.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 95,
+    "unverified_count": 89,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "apps.core.brain.visual_gen.director -> core.brain.visual_gen.director.direct",
@@ -793,43 +786,43 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2233,
+    "reachable_total": 2231,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1907,
-      "opaque_subtree": 321
+      "import": 1906,
+      "opaque_subtree": 320
     },
     "by_entrypoint_deployment": {
-      "apps.gateway.service.app": 1755,
-      "apps.browser.main": 1688,
-      "apps.core.services.brain.main": 1688,
-      "apps.core.worker": 1688,
+      "apps.gateway.service.app": 1753,
+      "apps.browser.main": 1686,
+      "apps.core.services.brain.main": 1686,
+      "apps.core.worker": 1686,
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2118,
-      "@.github/constitution/rules.yml": 2062,
-      "@.github/workflows/ci-pr.yml": 2059,
-      "@.github/workflows/_nightly-audits.yml": 2055,
-      "@.github/actions/deep-audit/action.yml": 2046,
-      "@.github/workflows/_nightly-registries.yml": 2045,
-      "@.github/workflows/pr-ai-review.yml": 2043,
-      "@.github/workflows/_nightly-tests.yml": 2038,
-      "@.github/workflows/unified-pipeline.yml": 2038,
-      "@.github/actions/sync-pr-queue/action.yml": 2036,
-      "@Makefile": 2010,
-      "@.githooks/pre-push": 2008,
-      "@.github/workflows/_nightly-db-security.yml": 2008,
-      "@.github/workflows/_ci-ops-sync.yml": 1783,
-      "@.github/workflows/_nightly-monitors.yml": 1775,
-      "@.github/workflows/pr-ai-review-dispatch.yml": 1775,
-      "@.github/workflows/_nightly-governance.yml": 1773,
-      "@.github/workflows/_nightly-hygiene.yml": 1766,
-      "@.github/workflows/ops-maintenance.yml": 1765,
-      "@.github/workflows/_cd-deploy.yml": 1704,
-      "@.github/workflows/brain-dataset-refresh.yml": 1701,
-      "@.github/workflows/_ci-mirror-sync.yml": 1697,
+      "@docs/runbooks/manual_tools.yml": 2116,
+      "@.github/constitution/rules.yml": 2060,
+      "@.github/workflows/ci-pr.yml": 2057,
+      "@.github/workflows/_nightly-audits.yml": 2053,
+      "@.github/actions/deep-audit/action.yml": 2044,
+      "@.github/workflows/_nightly-registries.yml": 2043,
+      "@.github/workflows/pr-ai-review.yml": 2041,
+      "@.github/workflows/_nightly-tests.yml": 2036,
+      "@.github/workflows/unified-pipeline.yml": 2036,
+      "@.github/actions/sync-pr-queue/action.yml": 2034,
+      "@Makefile": 2008,
+      "@.githooks/pre-push": 2006,
+      "@.github/workflows/_nightly-db-security.yml": 2006,
+      "@.github/workflows/_ci-ops-sync.yml": 1781,
+      "@.github/workflows/_nightly-monitors.yml": 1773,
+      "@.github/workflows/pr-ai-review-dispatch.yml": 1773,
+      "@.github/workflows/_nightly-governance.yml": 1771,
+      "@.github/workflows/_nightly-hygiene.yml": 1764,
+      "@.github/workflows/ops-maintenance.yml": 1763,
+      "@.github/workflows/_cd-deploy.yml": 1702,
+      "@.github/workflows/brain-dataset-refresh.yml": 1699,
+      "@.github/workflows/_ci-mirror-sync.yml": 1695,
       "@.github/workflows/_cd-rollback.yml": 7,
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
@@ -2448,7 +2441,6 @@
         "apps.core.tools.learning.style_learner",
         "apps.core.tools.localization",
         "apps.core.tools.localization.bangla_nlp",
-        "apps.core.tools.localization.bangla_voice",
         "apps.core.tools.localization.bengali_ocr_converter",
         "apps.core.tools.localization.local_ocr_extractor",
         "apps.core.tools.master_orchestrator",
@@ -2468,7 +2460,6 @@
         "apps.core.tools.media.music_generator",
         "apps.core.tools.media.threed_model_generator",
         "apps.core.tools.media.video_generator",
-        "apps.core.tools.media.voice",
         "apps.core.tools.meta_architect",
         "apps.core.tools.multi_model_knowledge_distiller",
         "apps.core.tools.offline_mode",
@@ -5860,7 +5851,6 @@
         "apps.core.tools.learning.style_learner",
         "apps.core.tools.localization",
         "apps.core.tools.localization.bangla_nlp",
-        "apps.core.tools.localization.bangla_voice",
         "apps.core.tools.localization.bengali_ocr_converter",
         "apps.core.tools.localization.local_ocr_extractor",
         "apps.core.tools.master_orchestrator",
@@ -5880,7 +5870,6 @@
         "apps.core.tools.media.music_generator",
         "apps.core.tools.media.threed_model_generator",
         "apps.core.tools.media.video_generator",
-        "apps.core.tools.media.voice",
         "apps.core.tools.meta_architect",
         "apps.core.tools.multi_model_knowledge_distiller",
         "apps.core.tools.offline_mode",
@@ -23976,7 +23965,6 @@
         "apps.core.tools.media.music_generator",
         "apps.core.tools.media.threed_model_generator",
         "apps.core.tools.media.video_generator",
-        "apps.core.tools.media.voice",
         "apps.core.tools.multi_model_knowledge_distiller",
         "apps.core.tools.offline_mode",
         "apps.core.tools.resource_catalog",
@@ -39086,7 +39074,6 @@
         "apps.core.tools.learning.rlhf_pipeline",
         "apps.core.tools.learning.skill_recommender",
         "apps.core.tools.learning.style_learner",
-        "apps.core.tools.localization.bangla_voice",
         "apps.core.tools.localization.bengali_ocr_converter",
         "apps.core.tools.localization.local_ocr_extractor",
         "apps.core.tools.mcp.mcp_cloud_deploy",
@@ -39100,7 +39087,6 @@
         "apps.core.tools.media.music_generator",
         "apps.core.tools.media.threed_model_generator",
         "apps.core.tools.media.video_generator",
-        "apps.core.tools.media.voice",
         "apps.core.tools.meta_architect",
         "apps.core.tools.offline_mode",
         "apps.core.tools.plan_sorter",
@@ -51108,9 +51094,10 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.core"
+        "apps.core",
+        "apps.core.tools.code.voice_coder"
       ],
-      "kind": "opaque_subtree"
+      "kind": "import"
     },
     "apps.core.services.config_cache_subscriber": {
       "entrypoints": [
@@ -57137,7 +57124,6 @@
         "apps.core.tools.learning.style_learner",
         "apps.core.tools.localization",
         "apps.core.tools.localization.bangla_nlp",
-        "apps.core.tools.localization.bangla_voice",
         "apps.core.tools.localization.bengali_ocr_converter",
         "apps.core.tools.localization.local_ocr_extractor",
         "apps.core.tools.master_orchestrator",
@@ -57157,7 +57143,6 @@
         "apps.core.tools.media.music_generator",
         "apps.core.tools.media.threed_model_generator",
         "apps.core.tools.media.video_generator",
-        "apps.core.tools.media.voice",
         "apps.core.tools.meta_architect",
         "apps.core.tools.multi_model_knowledge_distiller",
         "apps.core.tools.offline_mode",
@@ -61819,49 +61804,12 @@
         "apps.core",
         "apps.core.tools",
         "apps.core.tools.localization.bangla_nlp",
-        "apps.core.tools.localization.bangla_voice",
         "apps.core.tools.localization.bengali_ocr_converter",
         "apps.core.tools.localization.local_ocr_extractor"
       ],
       "kind": "import"
     },
     "apps.core.tools.localization.bangla_nlp": {
-      "entrypoints": [
-        "@.githooks/pre-push",
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_ci-mirror-sync.yml",
-        "@.github/workflows/_ci-ops-sync.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-db-security.yml",
-        "@.github/workflows/_nightly-governance.yml",
-        "@.github/workflows/_nightly-hygiene.yml",
-        "@.github/workflows/_nightly-monitors.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/brain-dataset-refresh.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/pr-ai-review-dispatch.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@Makefile",
-        "@docs/runbooks/manual_tools.yml",
-        "apps.browser.main",
-        "apps.core.services.brain.main",
-        "apps.core.worker",
-        "apps.gateway.service.app"
-      ],
-      "via": [
-        "apps.core",
-        "apps.core.scripts.seed_tools_registry",
-        "apps.core.tools"
-      ],
-      "kind": "import"
-    },
-    "apps.core.tools.localization.bangla_voice": {
       "entrypoints": [
         "@.githooks/pre-push",
         "@.github/actions/deep-audit/action.yml",
@@ -62403,8 +62351,7 @@
         "apps.core.tools.media.multilingual_tts",
         "apps.core.tools.media.music_generator",
         "apps.core.tools.media.threed_model_generator",
-        "apps.core.tools.media.video_generator",
-        "apps.core.tools.media.voice"
+        "apps.core.tools.media.video_generator"
       ],
       "kind": "import"
     },
@@ -62480,7 +62427,7 @@
         "apps.core.api.routes.voice",
         "apps.core.scripts.seed_tools_registry",
         "apps.core.tools",
-        "apps.core.tools.media.voice"
+        "apps.core.tools.code.voice_coder"
       ],
       "kind": "import"
     },
@@ -62587,42 +62534,6 @@
         "apps.core",
         "apps.core.scripts.seed_tools_registry",
         "apps.core.tools"
-      ],
-      "kind": "import"
-    },
-    "apps.core.tools.media.voice": {
-      "entrypoints": [
-        "@.githooks/pre-push",
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_ci-mirror-sync.yml",
-        "@.github/workflows/_ci-ops-sync.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-db-security.yml",
-        "@.github/workflows/_nightly-governance.yml",
-        "@.github/workflows/_nightly-hygiene.yml",
-        "@.github/workflows/_nightly-monitors.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/brain-dataset-refresh.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/pr-ai-review-dispatch.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@Makefile",
-        "@docs/runbooks/manual_tools.yml",
-        "apps.browser.main",
-        "apps.core.services.brain.main",
-        "apps.core.worker",
-        "apps.gateway.service.app"
-      ],
-      "via": [
-        "apps.core",
-        "apps.core.tools",
-        "apps.core.tools.code.voice_coder"
       ],
       "kind": "import"
     },
@@ -67671,7 +67582,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
-        "apps.gateway.service.attachments"
+        "apps.gateway.service.attachments",
+        "apps.gateway.service.chat_completion.fallback_errors"
       ],
       "kind": "import"
     },

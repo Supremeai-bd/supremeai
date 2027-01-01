@@ -87,7 +87,9 @@ _SUBMODULE_MAP = {
     "mcp_github_cicd": "tools.mcp.mcp_github_cicd",
     "mcp_supabase": "tools.mcp.mcp_supabase",
     "mcp_workspace": "tools.mcp.mcp_workspace",
-    "bangla_voice": "tools.localization.bangla_voice",
+    # "bangla_voice" removed (plan 0.5): tools/localization/bangla_voice.py
+    # had zero callers (localization routes use VoiceDidi/BhashaBot) and its
+    # STT/TTS lanes duplicated MultilingualTTS + voice_stream. Deleted.
     "model_trainer": "tools.learning.model_trainer",
     "pr_reviewer": "tools.code.pr_reviewer",
     "skill_recommender": "tools.learning.skill_recommender",

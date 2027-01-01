@@ -14,7 +14,9 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import _seam, trivial_reply
 from .fallback_errors import (
+    build_vision_text_fallback_body,
     extract_choice_text,
+    extract_image_fallback_text,
     format_nonstream_fallback_detail,
     format_stream_failure_error,
     persist_assistant_reply,
@@ -405,8 +407,21 @@ async def _execute_chat_completion(
     if router_mode == "hard" and preferred_provider:
         candidates = [c for c in candidates if c[0] == preferred_provider] or candidates
     if not candidates and not use_priority_1:
-        reason = "Vision analysis is temporarily unavailable" if has_image else "No approved free API route available"
-        raise HTTPException(status_code=503, detail=reason)
+        # বাংলা (plan 0.3): vision candidate শূন্য (vision key নেই) কিন্তু
+        # OCR টেক্সট থাকলে text-mode fallback-এর জন্য টেক্সট candidate নাও —
+        # নইলে আগের সৎ 503। _vision_fallback_body নিচে (lane ঘোষণার পর)
+        # তৈরি হয়; এখানে শুধু টেক্সটের উপস্থিতি চেয়ে candidate ভরো।
+        if has_image and _seam('squad'):
+            try:
+                _early_image_text = extract_image_fallback_text(body, attachment_batch)
+            except Exception:
+                logger.debug("Vision fallback early text extraction failed", exc_info=True)
+                _early_image_text = ""
+            if _early_image_text:
+                candidates = _seam('squad').get_candidate_slots("auto", vision=False)
+        if not candidates:
+            reason = "Vision analysis is temporarily unavailable" if has_image else "No approved free API route available"
+            raise HTTPException(status_code=503, detail=reason)
 
     # Lane is known here; record it before any upstream call so a timeout still
     # tells us WHICH lane timed out.
@@ -422,6 +437,21 @@ async def _execute_chat_completion(
     # চূড়ান্ত fallback detail-এ সৎভাবে যায় (সব ব্যর্থ হলেই)।
     _ns_tried_providers: list = []
     _ns_saw_429 = False
+
+    # বাংলা (plan 0.3 — vision text fallback): সব vision candidate ব্যর্থ
+    # হলে সৎ 502-এর বদলে ক্লায়েন্ট-OCR/server-extracted টেক্সট দিয়ে
+    # text-mode উত্তর চেষ্টা হবে (brand-এ "degraded" লেবেলসহ)। টেক্সটই
+    # না পেলে আচরণ আগের মতোই — 502। ভুয়া OCR কখনো বানানো হয় না।
+    _vision_fallback_body: dict | None = None
+    _vision_fallback_tried = False
+    if has_image:
+        try:
+            _image_text = extract_image_fallback_text(body, attachment_batch)
+        except Exception:
+            logger.debug("Vision fallback text extraction failed", exc_info=True)
+            _image_text = ""
+        if _image_text:
+            _vision_fallback_body = build_vision_text_fallback_body(body, _image_text)
 
     if use_priority_1:
         w_status, w_response = None, None
@@ -954,6 +984,37 @@ async def _execute_chat_completion(
                                 yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, fb_text, False, last_brand))}\n\n"
                                 break
 
+                # বাংলা (plan 0.3): stream + non-stream fallback দুটোই ব্যর্থ
+                # হলে OCR টেক্সট দিয়ে text-mode non-stream চেষ্টা — সফল হলে
+                # degraded লেবেলসহ একই SSE ফ্রেমে উত্তর যায়।
+                if not completed and not started and _vision_fallback_body is not None:
+                    for provider, slot in candidates[:2]:
+                        try:
+                            status, response_data = await asyncio.wait_for(
+                                _seam('forward_chat_completion')(
+                                    provider,
+                                    slot.key,
+                                    _vision_fallback_body,
+                                    slot=slot,
+                                    deadline_s=fb_timeout,
+                                ),
+                                timeout=fb_timeout,
+                            )
+                        except Exception:
+                            continue
+                        if 200 <= status < 300 and isinstance(response_data, dict):
+                            choices = response_data.get("choices") or []
+                            msg = choices[0].get("message") if choices and isinstance(choices[0], dict) else {}
+                            fb_text = (msg.get("content") or "") if isinstance(msg, dict) else ""
+                            if fb_text.strip() and not _seam('is_degenerate_repetition')(fb_text):
+                                last_brand = _seam('build_brand')("api", provider, stream_served_model)
+                                last_brand["degraded"] = "vision-text-fallback"
+                                acc.append(fb_text)
+                                started = True
+                                completed = True
+                                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, fb_text, False, last_brand))}\n\n"
+                                break
+
                 if not completed:
                     # বাংলা মন্তব্য: রেসপন্সে শুধু allowlist-পরিষ্কৃত কারণ যায় —
                     # আসল কারণ লগে থাকে (CWE-209: upstream/exception text নয়)।
@@ -1017,6 +1078,11 @@ async def _execute_chat_completion(
         ns_deadline_s = (
             _vision_route_deadline_s() if has_image else _route_deadline_for(requested_model)
         )
+        # বাংলা (plan 0.3): vision candidate-গুলো ব্যর্থ হলে শেষ সুযোগ হিসেবে
+        # text-mode fallback (OCR টেক্সটসহ) একই candidate তালিকা দিয়ে চেষ্টা —
+        # সফল হলে brand-এ degraded লেবেল। বডি/বাজেট আলাদা লুপে, মূল লুপ
+        # অপরিবর্তিত।
+        _vision_fb_deadline_s = ns_deadline_s
         route_deadline = time.monotonic() + ns_deadline_s
         for provider, slot in candidates:
             remaining = route_deadline - time.monotonic()
@@ -1135,6 +1201,102 @@ async def _execute_chat_completion(
             _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
 
             logger.warning(f"Squad slot {slot.name} failed ({status}), failing over to next squad player...")
+
+    # বাংলা (plan 0.3): vision পথ সম্পূর্ণ ব্যর্থ — OCR টেক্সট থাকলে একবার
+    # text-mode চেষ্টা (brand-এ degraded), নইলে আগের সৎ 502।
+    if _vision_fallback_body is not None and not _vision_fallback_tried and _seam('squad'):
+        _vision_fallback_tried = True
+        fb_deadline = time.monotonic() + _vision_fb_deadline_s
+        for provider, slot in candidates:
+            remaining = fb_deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            slot.total_calls += 1
+            call_start = time.monotonic()
+            try:
+                status, response_data = await asyncio.wait_for(
+                    _seam('forward_chat_completion')(
+                        provider,
+                        slot.key,
+                        _vision_fallback_body,
+                        slot=slot,
+                        deadline_s=remaining,
+                    ),
+                    timeout=remaining,
+                )
+            except asyncio.TimeoutError:
+                status, response_data = 504, {"error": "API route deadline exceeded"}
+            except Exception as exc:
+                logger.warning("vision text-fallback upstream failed (%s)", type(exc).__name__)
+                status, response_data = 500, {"error": "upstream request failed"}
+            call_latency = (time.monotonic() - call_start) * 1000
+            if (
+                200 <= status < 300
+                and isinstance(response_data, dict)
+                and _seam('is_degenerate_repetition')
+                and _seam('is_degenerate_repetition')(extract_choice_text(response_data))
+            ):
+                logger.warning(
+                    "Squad slot %s returned a degenerate repetition loop in vision text-fallback; failing over.",
+                    slot.name,
+                )
+                status = 502
+                response_data = {"error": "Degenerate repetition loop detected (quality guard)"}
+            if 200 <= status < 300 and isinstance(response_data, dict):
+                _seam('squad').report_success(provider, slot, call_latency)
+                _seam('_adaptive_routes')["api-pool"].record(call_latency, success=True)
+                served_model = requested_model or "supremeai-api"
+                response_data["model"] = served_model
+                degraded_brand = _seam('build_brand')("api", provider, served_model)
+                degraded_brand["degraded"] = "vision-text-fallback"
+                response_data["supremeai"] = degraded_brand
+                try:
+                    response_data, chat_content = sanitize_response_payload(
+                        response_data, _seam('validate_and_sanitize'), logger
+                    )
+                except HTTPException as sanitize_exc:
+                    cause = sanitize_exc.__cause__
+                    if not (
+                        isinstance(cause, ValueError)
+                        and "stub or broken content rejected" in str(cause)
+                    ):
+                        raise
+                    logger.warning(
+                        "Squad slot %s content rejected by quality guard (vision text-fallback); failing over.",
+                        slot.name,
+                    )
+                    continue
+                # degraded লেবেল sanitizer-এর পরেও টিকে থাকুক।
+                if isinstance(response_data.get("supremeai"), dict):
+                    response_data["supremeai"]["degraded"] = "vision-text-fallback"
+                headers = {
+                    "X-SupremeAI-Provider": "supremeai-dynamic-squad",
+                    "X-SupremeAI-Slot": "adaptive-route",
+                    "X-SupremeAI-Tier": "free-tier-adaptive",
+                    "X-SupremeAI-Degraded": "vision-text-fallback",
+                }
+                await persist_assistant_reply(
+                    conv_id=conv_id,
+                    chat_content=chat_content,
+                    user_id=user_id,
+                    served_model=served_model,
+                    supremeai_meta=response_data.get("supremeai"),
+                    append_fn=_seam('append_canonical_message'),
+                    logger_obj=logger,
+                )
+                trace.mark("upstream")
+                trace.provider = provider
+                trace.lane = "vision-text-fallback"
+                trace.log()
+                headers["Server-Timing"] = trace.server_timing()
+                return JSONResponse(status_code=status, content=response_data, headers=headers)
+            pool = _seam('squad').pools.get(provider)
+            if pool:
+                pool.report_injury(slot, status, call_latency)
+            _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
+            logger.warning(
+                "Squad slot %s vision text-fallback failed (%s), failing over...", slot.name, status
+            )
 
     raise HTTPException(
         status_code=502,

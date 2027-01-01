@@ -128,7 +128,15 @@ class MultilingualTTS:
         output_path: str | None = None,
         stability: float = 0.5,
         similarity_boost: float = 0.75,
+        provider: str | None = None,
+        output_format: str | None = None,
     ) -> dict[str, Any]:
+        # Plan 0.5: `provider`/`output_format` accepted for the legacy
+        # /generate alias call-shape. `provider` narrows the lane (elevenlabs
+        # only when asked; edge/gtts keep their auto order); `output_format`
+        # is informational — the engine writes mp3 via its provider lanes.
+        if provider is not None:
+            self.provider = provider
         lang = language or self._detect_language(text)
         if lang not in SUPPORTED_LANGUAGES:
             logger.warning(f"Language '{lang}' not supported, falling back to 'en'")
@@ -448,22 +456,32 @@ async def synthesize_text(request: TTSRequest):
     return TTSResponse(**{k: v for k, v in result.items() if k in TTSResponse.__fields__})
 
 
-@router.post("/generate", response_model=dict[str, Any])
+@router.post("/generate", response_model=dict[str, Any], deprecated=True)
 async def api_generate_tts(req: TTSRequest):
-    try:
-        tool = get_tts_tool()
-        result = await tool.generate(
-            text=req.text,
-            language=req.language,
-            voice_id=req.voice_id,
-            provider=req.provider,
-            stability=req.stability,
-            similarity_boost=req.similarity_boost,
-            output_format=req.output_format,
-        )
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=str(e))
-    if result.get("status") == "error":
+    """Legacy alias for /synthesize (plan step 0.5).
+
+    This endpoint historically called ``MultilingualTTS.generate(...)``, a
+    method that never existed on the engine — every call failed. It now
+    delegates to the real ``synthesize()`` lane; callers should migrate to
+    POST /synthesize directly. Kept (deprecated) so existing clients keep
+    working instead of silently 404ing.
+    """
+    if not req.text.strip():
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+    if len(req.text) > 5000:
+        raise HTTPException(status_code=400, detail="Text too long (max 5000 chars)")
+
+    tool = get_tts_tool()
+    result = await tool.synthesize(
+        text=req.text,
+        voice_id=req.voice_id,
+        language=req.language,
+        stability=req.stability,
+        similarity_boost=req.similarity_boost,
+        provider=req.provider,
+        output_format=req.output_format,
+    )
+    if result["status"] == "error":
         raise HTTPException(status_code=503, detail=result.get("error", "TTS failed"))
     return result
 
