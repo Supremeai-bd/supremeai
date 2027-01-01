@@ -26,11 +26,13 @@ import { safeStorage } from '../utils/safeStorage';
 import { secureRandomToken } from '../utils/secureRandom';
 import {
   applyMicGain,
+  BARGE_IN_RMS_THRESHOLD,
   base64Pcm16ToFloat32,
   float32ToBase64Pcm16,
   LIVE_VOICE_OPTIONS,
   resampleFloat32,
   resolveLiveVoiceWebSocketUrl,
+  shouldBargeIn,
   type LiveServerMessage,
   type LiveSessionStatus,
   type LiveTranscriptItem,
@@ -50,6 +52,28 @@ export {
   type LiveVoiceName,
   type UseLiveVoiceSessionOptions,
 };
+
+/** Minimal Web Speech recognition surface (plan 1.2 client-side STT). */
+interface ClientSttAlternative {
+  transcript: string;
+}
+interface ClientSttResultItem extends ArrayLike<ClientSttAlternative> {
+  isFinal: boolean;
+}
+interface ClientSttEvent {
+  resultIndex: number;
+  results: ArrayLike<ClientSttResultItem>;
+}
+interface ClientSttRecognition {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: ClientSttEvent) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+type ClientSttCtor = new () => ClientSttRecognition;
 
 export function useLiveVoiceSession({
   systemInstruction,
@@ -180,6 +204,12 @@ export function useLiveVoiceSession({
   const activeBlobUrlsRef = useRef<Set<string>>(new Set());
   const levelsRef = useRef<{ input: number; output: number }>({ input: 0, output: 0 });
   const teardownGuardRef = useRef<boolean>(false);
+  // Barge-in (plan 1.3) + text-mode STT (plan 1.2) state.
+  const bargeInLastAtRef = useRef<number>(0);
+  const loudStreakRef = useRef<number>(0);
+  const textModeRef = useRef<boolean>(false);
+  const recognitionRef = useRef<ClientSttRecognition | null>(null);
+  const sendTranscriptRef = useRef<((text: string) => boolean) | null>(null);
 
   const flushPendingTurn = useCallback((meta?: { fromTeardown?: boolean }) => {
     const uText = pendingUserTextRef.current.trim();
@@ -280,6 +310,60 @@ export function useLiveVoiceSession({
     levelsRef.current.output = 0;
   }, []);
 
+  const stopClientStt = useCallback(() => {
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      try {
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.stop();
+      } catch {
+        // recognition may already be stopped — teardown must never throw
+      }
+    }
+  }, []);
+
+  /**
+   * Client-side STT for text mode (plan 1.2): when the bridge has no Gemini
+   * Live key it cannot consume mic audio, so the browser's own speech
+   * recognition produces final transcripts sent as {type:'transcript'}
+   * frames. No-op where SpeechRecognition is unavailable (honest: the
+   * typed prompt lane still works).
+   */
+  const startClientStt = useCallback(() => {
+    if (recognitionRef.current || typeof window === 'undefined') return;
+    const wb = window as unknown as {
+      SpeechRecognition?: ClientSttCtor;
+      webkitSpeechRecognition?: ClientSttCtor;
+    };
+    const Ctor = wb.SpeechRecognition || wb.webkitSpeechRecognition;
+    if (!Ctor) return;
+    const rec = new Ctor();
+    const lang = String(languageRef.current || 'en');
+    rec.lang = lang.startsWith('bn') ? 'bn-BD' : lang.startsWith('en') ? 'en-US' : lang;
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.onresult = (event: ClientSttEvent) => {
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const item = event.results[i];
+        if (item?.isFinal) {
+          const transcript = item[0]?.transcript?.trim();
+          if (transcript) sendTranscriptRef.current?.(transcript);
+        }
+      }
+    };
+    rec.onerror = () => {
+      recognitionRef.current = null;
+    };
+    recognitionRef.current = rec;
+    try {
+      rec.start();
+    } catch {
+      recognitionRef.current = null;
+    }
+  }, []);
+
   // Synchronously create/resume AudioContext inside user-gesture stack (critical for cross-origin iframes)
   const ensureUnlockedOutputContext = useCallback((): AudioContext | null => {
     if (typeof window === 'undefined') return null;
@@ -304,6 +388,9 @@ export function useLiveVoiceSession({
       teardownGuardRef.current = true;
       isLiveReadyRef.current = false;
       queuedTextPromptsRef.current = [];
+      textModeRef.current = false;
+      loudStreakRef.current = 0;
+      stopClientStt();
 
       flushPendingTurn({ fromTeardown: true });
       stopAllPlayback();
@@ -373,7 +460,7 @@ export function useLiveVoiceSession({
         setMicNotice(null);
       }
     },
-    [flushPendingTurn, stopAllPlayback]
+    [flushPendingTurn, stopAllPlayback, stopClientStt]
   );
 
   const playAudioChunk = useCallback((base64Pcm: string) => {
@@ -571,10 +658,40 @@ export function useLiveVoiceSession({
             const activeGain = clampMicInputGain(inputGainRef.current);
             levelsRef.current.input = computeScaledRms(rawInput, activeGain);
 
-            const pcm16k = resampleFloat32(rawInput, inputCtx.sampleRate, 16000);
-            const gainedPcm = applyMicGain(pcm16k, activeGain);
-            const base64Audio = float32ToBase64Pcm16(gainedPcm);
-            activeWs.send(JSON.stringify({ type: 'audio', data: base64Audio }));
+            // Barge-in (plan 1.3): model speaking + sustained loud mic input
+            // → stop local playback AND interrupt upstream generation within
+            // one audio frame (~42 ms), well inside the 300 ms budget.
+            loudStreakRef.current =
+              levelsRef.current.input >= BARGE_IN_RMS_THRESHOLD ? loudStreakRef.current + 1 : 0;
+            if (
+              shouldBargeIn({
+                inputRms: levelsRef.current.input,
+                loudFrameStreak: loudStreakRef.current,
+                isPlaying: activeSourcesRef.current.size > 0,
+                isMuted: false,
+                nowMs: performance.now(),
+                lastBargeInAtMs: bargeInLastAtRef.current,
+              })
+            ) {
+              bargeInLastAtRef.current = performance.now();
+              loudStreakRef.current = 0;
+              stopAllPlayback();
+              flushPendingTurn();
+              try {
+                activeWs.send(JSON.stringify({ type: 'interrupt' }));
+              } catch {
+                // socket raced closed — local stop already happened
+              }
+              setStatus('listening');
+            }
+
+            // Text mode (plan 1.2): bridge consumes transcripts, not audio.
+            if (!textModeRef.current) {
+              const pcm16k = resampleFloat32(rawInput, inputCtx.sampleRate, 16000);
+              const gainedPcm = applyMicGain(pcm16k, activeGain);
+              const base64Audio = float32ToBase64Pcm16(gainedPcm);
+              activeWs.send(JSON.stringify({ type: 'audio', data: base64Audio }));
+            }
           };
         }
 
@@ -601,6 +718,12 @@ export function useLiveVoiceSession({
 
           if (msg.type === 'connected' || msg.type === 'setup_complete') {
             isLiveReadyRef.current = true;
+            // Text mode (plan 1.2): no Gemini Live upstream — client-side STT
+            // produces transcript frames instead of streamed mic audio.
+            if (msg.mode === 'text') {
+              textModeRef.current = true;
+              startClientStt();
+            }
             setStatus(isMutedRef.current ? 'muted' : 'listening');
             if (queuedTextPromptsRef.current.length > 0 && ws.readyState === WebSocket.OPEN) {
               const queued = [...queuedTextPromptsRef.current];
@@ -624,6 +747,13 @@ export function useLiveVoiceSession({
           } else if (msg.type === 'turn_complete') {
             flushPendingTurn();
             if (activeSourcesRef.current.size === 0) {
+              setStatus(isMutedRef.current ? 'muted' : 'listening');
+            }
+          } else if (msg.type === 'text_error') {
+            // Text-mode completion failed upstream — surface it but keep the
+            // session (and thus the STT/text lane) alive for a retry.
+            setError(String(msg.message || 'Text completion unavailable.'));
+            if (ws.readyState === WebSocket.OPEN) {
               setStatus(isMutedRef.current ? 'muted' : 'listening');
             }
           } else if (msg.type === 'error') {
@@ -660,6 +790,7 @@ export function useLiveVoiceSession({
       flushPendingTurn,
       playAudioChunk,
       setVoiceName,
+      startClientStt,
       stopAllPlayback,
     ]
   );
@@ -707,7 +838,16 @@ export function useLiveVoiceSession({
         return false;
       }
 
+      const hadPlayback = activeSourcesRef.current.size > 0;
       stopAllPlayback();
+      // A new typed turn supersedes any in-flight generation (plan 1.3).
+      if (hadPlayback && ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.send(JSON.stringify({ type: 'interrupt' }));
+        } catch {
+          // socket raced closed — the text frame below will no-op honestly
+        }
+      }
       const now = Date.now();
       if (options?.recordUserTranscript !== false) {
         setTranscripts((prev) => [
@@ -730,6 +870,34 @@ export function useLiveVoiceSession({
     },
     [stopAllPlayback]
   );
+
+  /**
+   * Client-side STT transcript → text frame (plan 1.2). Used by the
+   * browser SpeechRecognition wiring in text mode and available to callers
+   * with their own recognizer (e.g. on-device TinyASR, plan 1.1).
+   */
+  const sendTranscript = useCallback(
+    (text: string): boolean => {
+      const trimmed = text.trim();
+      const ws = wsRef.current;
+      if (!trimmed || !ws || ws.readyState !== WebSocket.OPEN) return false;
+      stopAllPlayback();
+      const now = Date.now();
+      setTranscripts((prev) => [
+        ...prev,
+        {
+          id: `live_stt_${now}`,
+          role: 'user',
+          text: trimmed,
+          timestamp: now,
+        },
+      ]);
+      ws.send(JSON.stringify({ type: 'transcript', text: trimmed }));
+      return true;
+    },
+    [stopAllPlayback]
+  );
+  sendTranscriptRef.current = sendTranscript;
 
   const { speakFallbackText } = useTtsFallbackPlayback({
     wsRef,
@@ -755,7 +923,14 @@ export function useLiveVoiceSession({
   const interruptPlayback = useCallback(() => {
     stopAllPlayback();
     flushPendingTurn();
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
+    const ws = wsRef.current;
+    if (ws?.readyState === WebSocket.OPEN) {
+      // Plan 1.3: interrupt upstream generation, not just local playback.
+      try {
+        ws.send(JSON.stringify({ type: 'interrupt' }));
+      } catch {
+        // socket raced closed — local stop already happened
+      }
       setStatus(isMutedRef.current ? 'muted' : 'listening');
     }
   }, [flushPendingTurn, stopAllPlayback]);
@@ -833,6 +1008,7 @@ export function useLiveVoiceSession({
     connect,
     disconnect,
     sendTextPrompt,
+    sendTranscript,
     speakFallbackText,
     interruptPlayback,
     clearTranscripts,

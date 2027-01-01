@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyMicGain,
+  BARGE_IN_COOLDOWN_MS,
+  BARGE_IN_MIN_LOUD_FRAMES,
+  BARGE_IN_RMS_THRESHOLD,
   base64Pcm16ToFloat32,
   float32ToBase64Pcm16,
   resampleFloat32,
   resolveLiveVoiceWebSocketUrl,
+  shouldBargeIn,
 } from './audioGraph';
 
 describe('voiceSession/audioGraph', () => {
@@ -37,5 +41,41 @@ describe('voiceSession/audioGraph', () => {
     const wsUrl = resolveLiveVoiceWebSocketUrl({ protocol: 'https:', host: 'studio.supremeai.bd' });
     expect(wsUrl).toMatch(/^wss?:\/\//);
     expect(wsUrl).toContain('/api/live');
+  });
+});
+
+// বাংলা মন্তব্য (plan 1.3): barge-in সিদ্ধান্ত — playback চলাকালে টেকসই জোরালো
+// ইনপুটই ট্রিগার; একক ফ্রেম echo, muted, silence বা cooldown-এ নয়।
+describe('barge-in (plan 1.3)', () => {
+  const base = {
+    inputRms: BARGE_IN_RMS_THRESHOLD + 0.1,
+    loudFrameStreak: BARGE_IN_MIN_LOUD_FRAMES,
+    isPlaying: true,
+    isMuted: false,
+    nowMs: 10_000,
+    lastBargeInAtMs: 0,
+  };
+
+  it('triggers on sustained loud input while playing', () => {
+    expect(shouldBargeIn(base)).toBe(true);
+  });
+
+  it('ignores a single loud frame (echo spike guard)', () => {
+    expect(shouldBargeIn({ ...base, loudFrameStreak: 1 })).toBe(false);
+  });
+
+  it('ignores quiet input, non-playback and muted states', () => {
+    expect(shouldBargeIn({ ...base, inputRms: BARGE_IN_RMS_THRESHOLD - 0.01 })).toBe(false);
+    expect(shouldBargeIn({ ...base, isPlaying: false })).toBe(false);
+    expect(shouldBargeIn({ ...base, isMuted: true })).toBe(false);
+  });
+
+  it('respects the cooldown window', () => {
+    expect(
+      shouldBargeIn({ ...base, nowMs: 10_000, lastBargeInAtMs: 10_000 - BARGE_IN_COOLDOWN_MS + 1 })
+    ).toBe(false);
+    expect(
+      shouldBargeIn({ ...base, nowMs: 10_000, lastBargeInAtMs: 10_000 - BARGE_IN_COOLDOWN_MS })
+    ).toBe(true);
   });
 });

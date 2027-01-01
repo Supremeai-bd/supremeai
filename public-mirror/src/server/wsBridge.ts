@@ -10,6 +10,7 @@ import {
   normalizeSupportedLanguage,
   responseLanguageInstructionFor,
 } from '../utils/appLanguage';
+import { resolveBackendOrigin } from './backendOrigin';
 
 export interface WsBridgeContext {
   isProduction: boolean;
@@ -92,6 +93,98 @@ export function isAllowedWsOrigin(
     return false;
   }
   return false;
+}
+
+// বাংলা মন্তব্য (plan 1.2/1.4): Gemini Live key না থাকলে সকেট বন্ধ না করে
+// text mode-এ থাকে — ক্লায়েন্টের STT transcript → text frame হিসেবে এসে
+// gateway chat completion দিয়ে উত্তর পায়। Gemini Live premium পথই থাকে।
+export function isLiveVoiceAvailable(apiKey: string | undefined): boolean {
+  const key = (apiKey ?? '').trim();
+  return Boolean(key) && key !== 'MY_GEMINI_API_KEY';
+}
+
+/**
+ * Persona pin budget (plan 1.4): the base system instruction is pinned —
+ * never truncated. Client-supplied persona context shares the remaining
+ * budget (head+tail kept, middle trimmed with a marker) so a long
+ * conversation cannot push the persona (and with it the language/tone
+ * directives) out of the init frame.
+ */
+export const PERSONA_PIN_BUDGET_CHARS = 6000;
+
+export function buildPinnedSystemInstruction(
+  base: string,
+  personaRaw: string | undefined,
+  maxChars: number = PERSONA_PIN_BUDGET_CHARS
+): string {
+  const persona = (personaRaw ?? '').trim();
+  if (!persona) return base;
+  const suffix = '\n\nActive Persona Context:\n';
+  const budget = Math.max(0, maxChars - base.length - suffix.length);
+  if (persona.length <= budget) return `${base}${suffix}${persona}`;
+  if (budget <= 0) return base;
+  const marker = '\n[…persona trimmed to fit budget…]\n';
+  if (budget <= marker.length) return `${base}${suffix}${persona.slice(0, budget)}`;
+  const headLen = Math.floor((budget - marker.length) * 0.7);
+  const tailLen = Math.max(0, budget - marker.length - headLen);
+  const trimmed = `${persona.slice(0, headLen)}${marker}${tailLen > 0 ? persona.slice(-tailLen) : ''}`;
+  return `${base}${suffix}${trimmed}`;
+}
+
+export interface TextHistoryItem {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** Sliding history window (plan 1.4): newest messages within both budgets. */
+export const HISTORY_WINDOW_MAX_MESSAGES = 20;
+export const HISTORY_WINDOW_MAX_CHARS = 12000;
+
+export function trimHistoryWindow(
+  items: TextHistoryItem[],
+  opts: { maxMessages?: number; maxChars?: number } = {}
+): TextHistoryItem[] {
+  const maxMessages = opts.maxMessages ?? HISTORY_WINDOW_MAX_MESSAGES;
+  const maxChars = opts.maxChars ?? HISTORY_WINDOW_MAX_CHARS;
+  const out: TextHistoryItem[] = [];
+  let chars = 0;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (out.length >= maxMessages) break;
+    if (out.length > 0 && chars + item.content.length > maxChars) break;
+    out.unshift(item);
+    chars += item.content.length;
+  }
+  return out;
+}
+
+/** Shared base instruction for both the Gemini Live and text-mode lanes. */
+export function buildLiveBaseInstruction(
+  languageRaw: string | undefined,
+  pitchRaw: unknown,
+  accentRaw: unknown
+): string {
+  const preferredLang = normalizeSupportedLanguage(languageRaw);
+  const pitch = clampVoicePitch(
+    typeof pitchRaw === 'number' ? pitchRaw : Number.parseFloat(String(pitchRaw ?? '1'))
+  );
+  const accent = normalizeBanglaAccent(accentRaw);
+  const accentStyleDirective =
+    accent === 'bn-in'
+      ? 'When speaking Bengali (বাংলা), use natural standard Kolkata West Bengal Bengali pronunciation and cadence.'
+      : 'When speaking Bengali (বাংলা), use an authentic, natural Bangladeshi Standard Bengali (প্রমিত ঢাকা / বাংলাদেশি বাংলা) accent—crisp ড়/ঢ় retroflex sounds, natural nasal vowels, warm Bangladeshi sentence melody, and seamless pronunciation of inline English tech terms.';
+  const pitchDirective =
+    pitch <= 0.85
+      ? 'Keep your vocal tone noticeably deeper and warmer.'
+      : pitch >= 1.15
+        ? 'Keep your vocal tone bright and crisp.'
+        : '';
+  const langDirective = `${responseLanguageInstructionFor(preferredLang)} ${
+    isBanglaAppLanguage(preferredLang) ? accentStyleDirective : ''
+  } ${pitchDirective}`;
+  const voiceIntelligenceDirective =
+    'The user is speaking to you by voice, so input may contain filler words, half-sentences, or mixed Bengali–English (Banglish). Focus on what the user MEANS; never recite their filler words back. If a request is genuinely unclear, ask one short, friendly clarifying question instead of guessing.';
+  return `You are SupremeAI Live, a real-time conversational voice engineering partner in SupremeAI Studio. Respond naturally, concisely, and clearly in spoken dialogue without markdown formatting symbols. ${voiceIntelligenceDirective}\n\n${langDirective}${dialectVoiceInstructionFor(languageRaw)}`;
 }
 
 export function attachWebSocketBridges(server: http.Server, ctx: WsBridgeContext): void {
@@ -313,25 +406,95 @@ export function attachWebSocketBridges(server: http.Server, ctx: WsBridgeContext
     }
 
     const activeApiKey = process.env.GEMINI_API_KEY?.trim() || '';
-    if (!activeApiKey || activeApiKey === 'MY_GEMINI_API_KEY') {
-      decrementIpCounter();
-      clientWs.send(
-        JSON.stringify({
-          type: 'error',
-          message:
-            'API key is not configured. Please check the key in the Settings > Secrets panel.',
-        })
-      );
-      clientWs.close(1011, 'API key missing');
-      return;
-    }
+    // বাংলা মন্তব্য (plan 1.2): key না থাকলে সকেট বন্ধ নয় — text mode।
+    // ক্লায়েন্ট STT করে transcript পাঠায়, bridge gateway-এ completion করে।
+    const liveAvailable = isLiveVoiceAvailable(activeApiKey);
 
     let sessionPromise: Promise<Awaited<ReturnType<GoogleGenAI['live']['connect']>>> | null = null;
     let isClientClosed = false;
 
+    // Text-mode state (plan 1.2): history window + pinned instruction +
+    // abortable in-flight completion (barge-in cancels it, plan 1.3).
+    const textHistory: TextHistoryItem[] = [];
+    let textAbort: AbortController | null = null;
+    let textSystemInstruction = '';
+    let textModel = 'supreme-spark';
+
     const sendToClient = (payload: Record<string, unknown>) => {
       if (!isClientClosed && clientWs.readyState === WebSocket.OPEN) {
         clientWs.send(JSON.stringify(payload));
+      }
+    };
+
+    const handleTextTurn = async (rawText: string): Promise<void> => {
+      const text = rawText.trim().slice(0, 4000);
+      if (!text) return;
+      textHistory.push({ role: 'user', content: text });
+      sendToClient({ type: 'input_transcript', text });
+      textAbort?.abort();
+      const controller = new AbortController();
+      textAbort = controller;
+      const timer = setTimeout(() => controller.abort(), 45_000);
+      try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        const gatewayKey = (process.env.SUPREMEAI_API_KEY || '').trim();
+        if (gatewayKey) headers.Authorization = `Bearer ${gatewayKey}`;
+        const res = await fetch(`${resolveBackendOrigin()}/v1/chat/completions`, {
+          method: 'POST',
+          headers,
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: textModel,
+            stream: false,
+            messages: [
+              { role: 'system', content: textSystemInstruction },
+              ...trimHistoryWindow(textHistory).map((m) => ({ role: m.role, content: m.content })),
+            ],
+          }),
+        });
+        if (!res.ok) {
+          // 'text_error' (not 'error'): the hook keeps the socket alive so the
+          // user can retry — STT/text lane stays usable without Gemini.
+          sendToClient({
+            type: 'text_error',
+            message: `Text completion unavailable (status ${res.status}).`,
+          });
+          sendToClient({ type: 'turn_complete' });
+          return;
+        }
+        const data = (await res.json()) as {
+          choices?: Array<{ message?: { content?: unknown } }>;
+        };
+        const content = data?.choices?.[0]?.message?.content;
+        const reply =
+          typeof content === 'string'
+            ? content.trim()
+            : Array.isArray(content)
+              ? content
+                  .map((p) =>
+                    p && typeof p === 'object' && 'text' in p ? String(p.text ?? '') : ''
+                  )
+                  .join('')
+                  .trim()
+              : '';
+        if (reply) {
+          textHistory.push({ role: 'assistant', content: reply.slice(0, 12000) });
+          sendToClient({ type: 'output_transcript', text: reply });
+        }
+        sendToClient({ type: 'turn_complete' });
+      } catch (err) {
+        if (controller.signal.aborted) return; // barge-in already acked
+        sendToClient({
+          type: 'text_error',
+          message:
+            err instanceof Error
+              ? `Text completion failed: ${err.message}`
+              : 'Text completion failed.',
+        });
+        sendToClient({ type: 'turn_complete' });
+      } finally {
+        clearTimeout(timer);
+        if (textAbort === controller) textAbort = null;
       }
     };
 
@@ -345,36 +508,13 @@ export function attachWebSocketBridges(server: http.Server, ctx: WsBridgeContext
       if (sessionPromise) return;
 
       const voiceName = voiceRaw && VALID_LIVE_VOICES.has(voiceRaw) ? voiceRaw : 'Zephyr';
-      // বাংলা মন্তব্য (root-fix): 'bn-raj' জাতীয় ডায়ালেক্ট কোড আগে 'en' পড়ে যেত —
-      // অবতারের লাইভ সেশন তাই ইংরেজি নির্দেশ পেত। এখন শেয়ার্ড হেল্পার।
-      const preferredLang = normalizeSupportedLanguage(languageRaw);
-      const pitch = clampVoicePitch(
-        typeof pitchRaw === 'number' ? pitchRaw : Number.parseFloat(String(pitchRaw ?? '1'))
+      // বাংলা মন্তব্য (root-fix + plan 1.4): শেয়ার্ড বেস-নির্দেশ (ভাষা/ডায়ালেক্ট/
+      // পিচ/অ্যাক্সেন্ট) সবসময় অক্ষত পিন থাকে; ক্লায়েন্ট persona বাজেটের ভেতরে।
+      const baseInstruction = buildLiveBaseInstruction(languageRaw, pitchRaw, accentRaw);
+      const effectiveSystemInstruction = buildPinnedSystemInstruction(
+        baseInstruction,
+        systemInstructionRaw
       );
-      const accent = normalizeBanglaAccent(accentRaw);
-      const accentStyleDirective =
-        accent === 'bn-in'
-          ? 'When speaking Bengali (বাংলা), use natural standard Kolkata West Bengal Bengali pronunciation and cadence.'
-          : 'When speaking Bengali (বাংলা), use an authentic, natural Bangladeshi Standard Bengali (প্রমিত ঢাকা / বাংলাদেশি বাংলা) accent—crisp ড়/ঢ় retroflex sounds, natural nasal vowels, warm Bangladeshi sentence melody, and seamless pronunciation of inline English tech terms.';
-      const pitchDirective =
-        pitch <= 0.85
-          ? 'Keep your vocal tone noticeably deeper and warmer.'
-          : pitch >= 1.15
-            ? 'Keep your vocal tone bright and crisp.'
-            : '';
-      const langDirective = `${responseLanguageInstructionFor(preferredLang)} ${
-        isBanglaAppLanguage(preferredLang) ? accentStyleDirective : ''
-      } ${pitchDirective}`;
-      // বাংলা মন্তব্য (root-fix): ডায়ালেক্ট সিলেক্ট থাকলে ভয়েস-ডেলিভারি নির্দেশও যুক্ত —
-      // ছন্দ/গতি/উচ্চারণ রেজিস্ট্রি-চালিত (dialectProfiles.ts), কোনো হার্ডকোড নয়।
-      // ভয়েস-বুদ্ধিমত্তা: মানুষ কথা বলার সময় খণ্ড বাক্য, ফিলার ও বাংলিশ মেশায় — লাইভ মডেল
-      // এগুলোকে আক্ষরিক না নিয়ে *উদ্দেশ্য* (intent) বুঝে উত্তর দেবে; আর নিজের উত্তরও শ্রবণযোগ্য রাখবে।
-      const voiceIntelligenceDirective =
-        'The user is speaking to you by voice, so input may contain filler words, half-sentences, or mixed Bengali–English (Banglish). Focus on what the user MEANS; never recite their filler words back. If a request is genuinely unclear, ask one short, friendly clarifying question instead of guessing.';
-      const baseInstruction = `You are SupremeAI Live, a real-time conversational voice engineering partner in SupremeAI Studio. Respond naturally, concisely, and clearly in spoken dialogue without markdown formatting symbols. ${voiceIntelligenceDirective}\n\n${langDirective}${dialectVoiceInstructionFor(languageRaw)}`;
-      const effectiveSystemInstruction = systemInstructionRaw?.trim()
-        ? `${baseInstruction}\n\nActive Persona Context:\n${systemInstructionRaw.trim()}`
-        : baseInstruction;
 
       const liveAi = new GoogleGenAI({
         apiKey: activeApiKey,
@@ -483,13 +623,55 @@ export function attachWebSocketBridges(server: http.Server, ctx: WsBridgeContext
       }
 
       if (parsed?.type === 'init') {
-        startLiveSession(
-          typeof parsed.voiceName === 'string' ? parsed.voiceName : undefined,
-          typeof parsed.systemInstruction === 'string' ? parsed.systemInstruction : undefined,
-          typeof parsed.language === 'string' ? parsed.language : undefined,
-          parsed.pitch,
-          parsed.accent
-        );
+        if (liveAvailable) {
+          startLiveSession(
+            typeof parsed.voiceName === 'string' ? parsed.voiceName : undefined,
+            typeof parsed.systemInstruction === 'string' ? parsed.systemInstruction : undefined,
+            typeof parsed.language === 'string' ? parsed.language : undefined,
+            parsed.pitch,
+            parsed.accent
+          );
+        } else {
+          // বাংলা মন্তব্য (plan 1.2/1.4): text mode — pinned+budgeted instruction
+          // ধরে রাখো, সকেট খোলা থাকে; STT অংশ (transcript ফ্রেম) এখানেই চলে।
+          textSystemInstruction = buildPinnedSystemInstruction(
+            buildLiveBaseInstruction(
+              typeof parsed.language === 'string' ? parsed.language : undefined,
+              parsed.pitch,
+              parsed.accent
+            ),
+            typeof parsed.systemInstruction === 'string' ? parsed.systemInstruction : undefined
+          );
+          if (typeof parsed.model === 'string' && parsed.model.trim()) {
+            textModel = parsed.model.trim();
+          }
+          sendToClient({ type: 'connected', mode: 'text', model: textModel });
+          sendToClient({ type: 'setup_complete', mode: 'text', model: textModel });
+        }
+        return;
+      }
+
+      // Barge-in (plan 1.3): abort in-flight text generation upstream; in
+      // Gemini mode the client's new audio supersedes via VAD, and the ack
+      // lets the client flush its pending turn immediately.
+      if (parsed?.type === 'interrupt') {
+        textAbort?.abort();
+        textAbort = null;
+        sendToClient({ type: 'interrupted' });
+        return;
+      }
+
+      if (!liveAvailable) {
+        // Client-side STT lands here as a transcript frame (plan 1.2);
+        // typed prompts reuse the same lane. Raw audio has no consumer in
+        // text mode and is ignored (socket stays open, no crash).
+        if (
+          (parsed?.type === 'transcript' || parsed?.type === 'text') &&
+          typeof parsed.text === 'string' &&
+          parsed.text.trim()
+        ) {
+          void handleTextTurn(parsed.text);
+        }
         return;
       }
 
@@ -555,6 +737,8 @@ export function attachWebSocketBridges(server: http.Server, ctx: WsBridgeContext
         isClientClosed = true;
         decrementIpCounter();
       }
+      textAbort?.abort();
+      textAbort = null;
       sessionPromise
         ?.then((session) => {
           try {

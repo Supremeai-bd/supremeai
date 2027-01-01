@@ -1,7 +1,15 @@
 import http from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { attachWebSocketBridges, isAllowedWsOrigin, resolveWsClientIp } from './wsBridge';
+import {
+  attachWebSocketBridges,
+  buildPinnedSystemInstruction,
+  isAllowedWsOrigin,
+  isLiveVoiceAvailable,
+  PERSONA_PIN_BUDGET_CHARS,
+  resolveWsClientIp,
+  trimHistoryWindow,
+} from './wsBridge';
 
 const liveConnect = vi.hoisted(() =>
   vi.fn(async () => ({ close: vi.fn(), sendRealtimeInput: vi.fn() }))
@@ -250,6 +258,188 @@ describe('live vision share (vision_frame)', () => {
         }
       );
     } finally {
+      if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = previousKey;
+    }
+  });
+});
+
+// বাংলা মন্তব্য (plan 1.4): persona pin বাজেট — বেস নির্দেশ কখনো কাটা নয়,
+// persona বাজেটের ভেতরে head+tail; history sliding window নতুন দিক থেকে।
+describe('persona pin budget + history window (plan 1.4)', () => {
+  it('isLiveVoiceAvailable rejects missing and placeholder keys', () => {
+    expect(isLiveVoiceAvailable(undefined)).toBe(false);
+    expect(isLiveVoiceAvailable('')).toBe(false);
+    expect(isLiveVoiceAvailable('MY_GEMINI_API_KEY')).toBe(false);
+    expect(isLiveVoiceAvailable(' fixture-key ')).toBe(true);
+  });
+
+  it('never truncates the pinned base instruction and bounds total length', () => {
+    const base = 'B'.repeat(1000);
+    const persona = `${'P'.repeat(20000)}END-MARKER`;
+    const out = buildPinnedSystemInstruction(base, persona, PERSONA_PIN_BUDGET_CHARS);
+    expect(out.startsWith(base)).toBe(true);
+    expect(out.length).toBeLessThanOrEqual(PERSONA_PIN_BUDGET_CHARS);
+    expect(out).toContain('Active Persona Context:');
+    expect(out).toContain('END-MARKER');
+  });
+
+  it('passes a short persona through intact and empty persona returns base', () => {
+    const base = 'BASE';
+    expect(buildPinnedSystemInstruction(base, 'short persona')).toBe(
+      'BASE\n\nActive Persona Context:\nshort persona'
+    );
+    expect(buildPinnedSystemInstruction(base, undefined)).toBe(base);
+    expect(buildPinnedSystemInstruction(base, '   ')).toBe(base);
+  });
+
+  it('history window keeps the newest messages within both budgets', () => {
+    const items = Array.from({ length: 30 }, (_, i) => ({
+      role: i % 2 === 0 ? ('user' as const) : ('assistant' as const),
+      content: `msg-${i}`,
+    }));
+    const byCount = trimHistoryWindow(items, { maxMessages: 5, maxChars: 100000 });
+    expect(byCount.map((m) => m.content)).toEqual(['msg-25', 'msg-26', 'msg-27', 'msg-28', 'msg-29']);
+
+    const byChars = trimHistoryWindow(items, { maxMessages: 100, maxChars: 12 });
+    expect(byChars[byChars.length - 1].content).toBe('msg-29');
+    expect(byChars.reduce((n, m) => n + m.content.length, 0)).toBeLessThanOrEqual(12);
+  });
+});
+
+// বাংলা মন্তব্য (plan 1.2/1.3): GEMINI_API_KEY ছাড়া সকেট বন্ধ নয় — text mode-এ
+// transcript ফ্রেম → gateway completion → output_transcript; interrupt ack হয়।
+describe('live voice text mode without Gemini key (plan 1.2)', () => {
+  const ctx = {
+    isProduction: false,
+    blockedIps: [],
+    platformConfig: { maintenanceMode: false },
+    verifyBearerIdentity: async () => ({ email: 'fixture@example.test', isAdmin: false }),
+  };
+
+  it('connects in text mode, echoes transcript, completes via the text lane, acks interrupt', async () => {
+    const previousKey = process.env.GEMINI_API_KEY;
+    const previousGatewayKey = process.env.SUPREMEAI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.SUPREMEAI_API_KEY;
+    liveConnect.mockClear();
+    const fetchCalls: Array<{ url: string; body: { messages?: Array<{ role: string; content: string }> } }> =
+      [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: unknown, init?: { body?: unknown }) => {
+      fetchCalls.push({
+        url: String(input),
+        body: JSON.parse(String(init?.body ?? '{}')),
+      });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: 'মোট বিল ৳১,২৫০' } }] }),
+      };
+    }) as unknown as typeof fetch;
+    try {
+      await withWsServer(ctx, async (port) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/api/live`, {
+          headers: { Authorization: 'Bearer fixture-token' },
+        });
+        const messages: Array<Record<string, unknown>> = [];
+        ws.on('message', (raw) => messages.push(JSON.parse(raw.toString())));
+        try {
+          await new Promise<void>((resolve, reject) => {
+            ws.once('open', resolve);
+            ws.once('error', reject);
+          });
+          ws.send(
+            JSON.stringify({ type: 'init', language: 'bn', systemInstruction: 'persona-x' })
+          );
+          await vi.waitFor(() =>
+            expect(messages.some((m) => m.type === 'connected' && m.mode === 'text')).toBe(true)
+          );
+          expect(liveConnect).not.toHaveBeenCalled();
+
+          ws.send(JSON.stringify({ type: 'transcript', text: 'বিলে মোট কত?' }));
+          await vi.waitFor(() =>
+            expect(messages.some((m) => m.type === 'output_transcript')).toBe(true)
+          );
+          expect(
+            messages.some((m) => m.type === 'input_transcript' && m.text === 'বিলে মোট কত?')
+          ).toBe(true);
+          expect(String(messages.find((m) => m.type === 'output_transcript')?.text)).toContain(
+            '৳১,২৫০'
+          );
+          expect(messages.some((m) => m.type === 'turn_complete')).toBe(true);
+
+          expect(fetchCalls).toHaveLength(1);
+          expect(fetchCalls[0].url).toContain('/v1/chat/completions');
+          const sent = fetchCalls[0].body.messages ?? [];
+          expect(sent[0]?.role).toBe('system');
+          expect(sent[0]?.content).toContain('persona-x');
+          expect(sent[sent.length - 1]?.content).toContain('বিলে মোট কত');
+
+          ws.send(JSON.stringify({ type: 'interrupt' }));
+          await vi.waitFor(() =>
+            expect(messages.some((m) => m.type === 'interrupted')).toBe(true)
+          );
+        } finally {
+          ws.close();
+        }
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = previousKey;
+      if (previousGatewayKey === undefined) delete process.env.SUPREMEAI_API_KEY;
+      else process.env.SUPREMEAI_API_KEY = previousGatewayKey;
+    }
+  });
+
+  it('text-lane failure sends text_error but the socket stays usable', async () => {
+    const previousKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    const originalFetch = globalThis.fetch;
+    let fail = true;
+    globalThis.fetch = (async () =>
+      fail
+        ? { ok: false, status: 503, json: async () => ({}) }
+        : {
+            ok: true,
+            status: 200,
+            json: async () => ({ choices: [{ message: { content: 'recovered reply' } }] }),
+          }) as unknown as typeof fetch;
+    try {
+      await withWsServer(ctx, async (port) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/api/live`, {
+          headers: { Authorization: 'Bearer fixture-token' },
+        });
+        const messages: Array<Record<string, unknown>> = [];
+        ws.on('message', (raw) => messages.push(JSON.parse(raw.toString())));
+        try {
+          await new Promise<void>((resolve, reject) => {
+            ws.once('open', resolve);
+            ws.once('error', reject);
+          });
+          ws.send(JSON.stringify({ type: 'init', language: 'en' }));
+          await vi.waitFor(() =>
+            expect(messages.some((m) => m.type === 'connected' && m.mode === 'text')).toBe(true)
+          );
+          ws.send(JSON.stringify({ type: 'text', text: 'hello?' }));
+          await vi.waitFor(() =>
+            expect(messages.some((m) => m.type === 'text_error')).toBe(true)
+          );
+          fail = false;
+          ws.send(JSON.stringify({ type: 'transcript', text: 'again?' }));
+          await vi.waitFor(() =>
+            expect(messages.some((m) => m.type === 'output_transcript')).toBe(true)
+          );
+          expect(String(messages.find((m) => m.type === 'output_transcript')?.text)).toContain(
+            'recovered reply'
+          );
+        } finally {
+          ws.close();
+        }
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
       if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
       else process.env.GEMINI_API_KEY = previousKey;
     }
