@@ -79,7 +79,10 @@ def sanitize_response_payload(
     try:
         sanitized = sanitizer(response_data)
     except Exception as exc:
-        logger_obj.warning("Response sanitization failed (%s)", type(exc).__name__)
+        # বাংলা মন্তব্য (#3248): আগে শুধু exception-type লগ হতো — "Response
+        # sanitization failed (ValueError)" দেখে কারণ বোঝা যেত না। message-ও
+        # যোগ হলে লাইভ-ডিবাগ সম্ভব।
+        logger_obj.warning("Response sanitization failed (%s): %s", type(exc).__name__, exc)
         raise HTTPException(status_code=500, detail="Response sanitization failed") from exc
     return sanitized, extract_choice_text(sanitized).strip()
 
