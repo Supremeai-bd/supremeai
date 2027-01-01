@@ -136,6 +136,31 @@ def test_probe_all_covers_every_pool(client):
     assert "sk-secret-DO-NOT-LEAK" not in res.text
 
 
+def test_overview_serves_pool_aggregates(client):
+    res = client.get("/api/admin/overview")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["source"] == "pool-state"
+    assert body["total_keys"] == 4
+    assert body["total_healthy_keys"] == 3
+    assert body["chat_ready"] is True
+    assert body["providers"]["groq"]["cooling_down"] == 1
+    assert "slots" not in body["providers"]["groq"]  # overview = aggregates only
+    assert "sk-secret-DO-NOT-LEAK" not in res.text
+
+
+def test_config_shows_presence_never_secret_values(client, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "sk-gemini-SHOULD-NOT-LEAK")
+    monkeypatch.setenv("SUPREMEAI_EMBEDDINGS_PROVIDER", "brain")
+    res = client.get("/api/admin/config")
+    assert res.status_code == 200, res.text
+    assert "sk-gemini-SHOULD-NOT-LEAK" not in res.text
+    body = res.json()
+    assert body["configured"]["gemini_api_key"] is True
+    assert body["embeddings_provider"] == "brain"
+    assert body["router_mode"] in ("soft", "hard")
+
+
 def test_create_and_priority_stay_honest_501(client):
     # Write ops are out of the read-only slice — pinned by the no-fake-success
     # suite too; asserted here so the boundary is explicit in one place.

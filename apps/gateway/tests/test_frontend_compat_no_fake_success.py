@@ -19,8 +19,9 @@ FORMER_FAKES = [
     ("GET", "/api/v1/graph/skills"),
     ("GET", "/api/agent-swarm/stream"),
     ("POST", "/api/avatar/analyze-face"),
-    ("GET", "/api/admin/config"),
-    ("GET", "/api/admin/overview"),
+    # GET /api/admin/config + /overview: real read-only slice since plan
+    # step 4 remainder (env-presence / pool aggregates) — covered by
+    # test_admin_providers_pool_state.py.
     ("DELETE", "/api/admin/queue/completed"),
     ("POST", "/api/admin/queue/flush-dlq"),
     ("POST", "/api/admin/providers"),

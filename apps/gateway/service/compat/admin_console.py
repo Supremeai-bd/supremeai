@@ -150,12 +150,52 @@ async def fe_admin_auth_verify(request: Request):
 
 @router.get("/api/admin/config", dependencies=[Depends(_fc.require_github_admin)])
 async def fe_admin_config():
-    raise _fc._not_on_this_service("Admin config")
+    # বাংলা (plan step 4): curated non-secret config surface — enum values that
+    # are safe to show, presence booleans for everything credential-shaped.
+    # Secret VALUES are never returned.
+    def present(name: str) -> bool:
+        return bool((os.getenv(name) or "").strip())
+    return {
+        "source": "service-env",
+        "environment": (os.getenv("ENVIRONMENT") or "").strip(),
+        "router_mode": (os.getenv("ROUTER_MODE") or "soft").strip().lower(),
+        "embeddings_provider": (
+            os.getenv("SUPREMEAI_EMBEDDINGS_PROVIDER") or "local"
+        ).strip().lower(),
+        "configured": {
+            "gemini_api_key": present("GEMINI_API_KEY") or present("GOOGLE_API_KEY"),
+            "groq_api_key": present("GROQ_API_KEY"),
+            "brain_embed_url": present("SUPREMEAI_BRAIN_EMBED_URL") or present("SUPREMEAI_CORE_URL"),
+            "stealth_webhook_url": present("STEALTH_WEBHOOK_URL"),
+            "admin_passkey": present("ADMIN_PASSKEY"),
+            "redis_url": present("REDIS_URL"),
+        },
+    }
 
 
 @router.get("/api/admin/overview", dependencies=[Depends(_fc.require_github_admin)])
 async def fe_admin_overview():
-    raise _fc._not_on_this_service("Admin overview")
+    # বাংলা (plan step 4): pool aggregates from live squad state (same snapshot
+    # helper as providers list) — no invented counts.
+    snapshot = _providers_snapshot(_require_squad())
+    return {
+        "source": "pool-state",
+        "generated_at": int(time.time()),
+        "total_providers": snapshot["total_providers"],
+        "total_keys": snapshot["total_keys"],
+        "total_healthy_keys": snapshot["total_healthy_keys"],
+        "chat_ready": snapshot["chat_ready"],
+        "providers": {
+            name: {
+                "total": p["total"],
+                "healthy": p["healthy"],
+                "cooling_down": p["cooling_down"],
+                "recovering": p["recovering"],
+                "avg_latency_ms": p["avg_latency_ms"],
+            }
+            for name, p in snapshot["providers"].items()
+        },
+    }
 
 
 @router.get("/api/admin/audit", dependencies=[Depends(_fc.require_github_admin)])
