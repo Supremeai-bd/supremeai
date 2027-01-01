@@ -599,4 +599,55 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
       }
     },
   );
+
+  // #3306: Verified Agent-to-Brain Continuous Teaching — Quarantine → ৪-গেট →
+  // Live Adoption। Intake কোনো এজেন্টই করতে পারে (brain token), কিন্তু promotion
+  // শুধুই Brain-এর deterministic গেটে (schema/hygiene → anti-poisoning →
+  // beneficial-proof) — কোনো এজেন্ট সরাসরি লাইভ Brain বদলাতে পারে না। Raw goal
+  // কোনোখানে persist হয় না।
+  server.tool(
+    "tiny_brain.teach",
+    "Teach Tiny Brain a verified strategy packet (goal + strategy steps + evidence). The packet lands in Quarantine and is promoted to live learning ONLY after Brain's deterministic 4-gate verification (schema/hygiene, anti-poisoning, beneficial-proof vs current behavior, bounded golden regression). consent_to_learn must be true; raw goal text is never persisted. Advisory learning data only — never execution authority. Disabled when TINY_BRAIN_URL is unset.",
+    {
+      teacher_agent: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/).describe("Bounded teaching-agent identifier (recorded for trust-ladder + rate limiting)"),
+      category: z.enum(["planning", "multilingual_bn", "security", "routing", "tooling"]).describe("Knowledge category; must match the bounded set"),
+      goal: z.string().min(1).max(800).describe("Task goal text the strategy solves; Brain uses it transiently (beneficial proof) and never persists the raw text"),
+      strategy_key: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/).describe("Lowercase bounded strategy identifier"),
+      strategy_steps: z.array(z.string().regex(/^[a-z0-9][a-z0-9:_-]{0,63}$/)).min(1).max(8).describe("Lowercase bounded strategy step identifiers (1-8)"),
+      notes: z.string().max(400).optional().default("").describe("Optional short teaching rationale (hygiene-scanned)"),
+      evidence: z.array(z.object({
+        kind: z.enum(["test", "metric", "user_acceptance", "external_observation"]),
+        reference: z.string().min(1).max(64),
+        sha256: z.string().regex(/^[a-fA-F0-9]{64}$/),
+      }).strict()).max(8).optional().default([]).describe("Verification evidence for the claimed strategy"),
+      consent_to_learn: z.boolean().describe("Must be explicitly true; Brain rejects consentless teaching"),
+    },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    async ({ teacher_agent, category, goal, strategy_key, strategy_steps, notes, evidence, consent_to_learn }) => {
+      const base = getTinyBrainBaseUrl();
+      if (!base) {
+        return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
+      }
+      try {
+        const resp = await fetch(`${base}/v1/brain/teach`, {
+          method: "POST",
+          headers: getTinyBrainHeaders(),
+          body: JSON.stringify({
+            teacher_agent,
+            category,
+            goal,
+            strategy_key,
+            strategy_steps,
+            notes,
+            evidence,
+            consent_to_learn,
+          }),
+        });
+        const text = await resp.text();
+        return { content: [{ type: "text", text }], isError: !resp.ok };
+      } catch {
+        return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "brain_unreachable" }) }], isError: true };
+      }
+    },
+  );
 }

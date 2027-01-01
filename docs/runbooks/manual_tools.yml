@@ -84,6 +84,13 @@ tools:
     command: python infra/tiny-brain-distill/compare_stage2_models.py --help
     requires: Python; --run-এর জন্য torch+transformers এবং HF model download
     help_safe: true
+  - path: infra/tiny-brain-distill/export_teach_packets.py
+    category: ops
+    purpose: Export 4-gate verified_live Teaching Packets to F2 teacher_traces.jsonl for LoRA distillation (Slow Gear bridge, #3306).
+    when: Exporting verified teaching packets before Colab LoRA distillation or validating committed teacher_traces.jsonl.
+    command: python infra/tiny-brain-distill/export_teach_packets.py --help
+    requires: Python; SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY for live export
+    help_safe: true
   - path: ops/ci/mcp_tower_live_conformance.py
     category: audit
     purpose: Live MCP Tower (/mcp/zai-1) stale-deploy & canonical GitHub write-tool conformance probe.
