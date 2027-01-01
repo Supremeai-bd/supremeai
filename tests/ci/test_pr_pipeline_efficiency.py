@@ -487,8 +487,12 @@ def _ancestors(jobs: dict, job_id: str) -> set[str]:
 def test_required_ci_and_security_gates_stay_in_the_rank_one_lane():
     ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
     jobs = ci_pr["jobs"]
-    # P1: per-PR group + cancel stale same-PR runs (serial lane retired 2026-12-27).
-    assert ci_pr["concurrency"]["group"] == "ci-pr-${{ github.event.pull_request.number || github.run_id }}"
+    # P1: per-PR group + cancel stale same-PR runs (serial lane retired 2026-12-27),
+    # with offload-mode pull_request_review isolated so approvals never cancel in-flight dispatch.
+    assert ci_pr["concurrency"]["group"] == (
+        "ci-pr-${{ github.event.pull_request.number || github.run_id }}"
+        "${{ (github.event_name == 'pull_request_review' && vars.CORE_CI_OFFLOAD_MODE == 'offload') && '-review' || '' }}"
+    )
     _cancel = ci_pr["concurrency"]["cancel-in-progress"]
     assert _cancel is True or _cancel == "${{ vars.CORE_CI_AUTOFIX_CONTINUE != 'true' }}"  # বাংলা (Phase 0.5): vars-gated default-true
 

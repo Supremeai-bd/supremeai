@@ -36,7 +36,11 @@ concurrency:
   # SHA-এর heavy lane আর পোড়ে না)। Rank-1 নির্ধারণ আর global serial lane দিয়ে
   # নয় — rank-gate job API ranking করে (নিচে দেখুন); অন্য PR গুলো সমান্তরালে
   # শুধু cheap lane (fast-preflight/priority-retry) চালায়।
-  group: ci-pr-${{ github.event.pull_request.number || github.run_id }}
+  # বাংলা (fix(ci) 2027-01-02): offload মোডে pull_request_review আলাদা concurrency
+  # group নেয়, যাতে Admin Approve চলমান pull_request রানকে (autofix/fast-preflight/
+  # dispatch-core-ci) cancel না করে দেয় (PR #3305-এ এই race-এ core-pr-ci কখনোই
+  # dispatch হয়নি)।
+  group: ci-pr-${{ github.event.pull_request.number || github.run_id }}${{ (github.event_name == 'pull_request_review' && vars.CORE_CI_OFFLOAD_MODE == 'offload') && '-review' || '' }}
   cancel-in-progress: ${{ vars.CORE_CI_AUTOFIX_CONTINUE != 'true' }}
 
 jobs:

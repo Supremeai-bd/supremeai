@@ -337,6 +337,9 @@ ALL_ROUTERS = [
     {"path": "api.routes.tools_ops", "prefix": "", "is_admin": True, "is_critical": False},
     {"path": "api.routes.execution_policies", "prefix": "", "is_admin": True, "is_critical": False},
     {"path": "api.routes.living_brain", "prefix": "", "is_admin": True, "is_critical": False},
+    # Plan 2.2: POST /v1/brain/embed (router carries its own /v1/brain prefix;
+    # internal-token gated in-route, gateway embeddings provider consumes it).
+    {"path": "api.routes.brain_embed", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.render_preflight_admin",
         "prefix": "",
