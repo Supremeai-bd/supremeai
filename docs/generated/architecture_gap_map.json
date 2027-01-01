@@ -365,6 +365,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -405,7 +406,7 @@
   },
   "graph": {
     "modules": 2239,
-    "edges": 5964,
+    "edges": 5965,
     "edge_kinds": {
       "dispatch": 407,
       "dynamic": 61,
