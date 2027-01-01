@@ -37,6 +37,7 @@ from .director import (
     direct_with_llm,
     extract_json,
     is_visual_request,
+    understood_by_rules,
     visual_gen_enabled,
 )
 from .primitives import PALETTES, PRIMITIVE_NAMES
@@ -49,6 +50,13 @@ from .render import (
 )
 from .scene_recipe import Canvas, Layer, RecipeError, SceneRecipe, validate_recipe
 from .service import generate_code_to_image
+from .svg_author import (
+    build_svg_author_prompt,
+    compose_svg_with_llm,
+    default_llm_call,
+    sanitize_authored_svg,
+    svg_authoring_mode,
+)
 
 # Dual-namespace identity (repo convention, cf. core/brain/model_registry.py):
 # ``brain.visual_gen`` এবং ``core.brain.visual_gen`` একই module object হবে।
@@ -68,6 +76,9 @@ __all__ = [
     "RecipeError",
     "SceneRecipe",
     "build_director_prompt",
+    "build_svg_author_prompt",
+    "compose_svg_with_llm",
+    "default_llm_call",
     "build_visual_route",
     "direct",
     "direct_with_llm",
@@ -79,5 +90,8 @@ __all__ = [
     "render_png",
     "render_svg",
     "validate_recipe",
+    "sanitize_authored_svg",
+    "svg_authoring_mode",
+    "understood_by_rules",
     "visual_gen_enabled",
 ]

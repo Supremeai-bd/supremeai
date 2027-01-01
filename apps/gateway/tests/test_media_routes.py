@@ -9,8 +9,9 @@ core-রুটের (apps/core/api/routes/media.py) চুক্তি-টু�
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-from gateway.service import app as app_module
 from gateway.tests.api._route_introspection import app_effective_routes, route_path
+
+from gateway.service import app as app_module
 
 
 def _post(client: TestClient, body: dict):
@@ -56,3 +57,70 @@ def test_deterministic_same_prompt_same_image():
         a = _post(client, {"prompt": "sunflower garden", "aspectRatio": "16:9"}).json()
         b = _post(client, {"prompt": "sunflower garden", "aspectRatio": "16:9"}).json()
     assert a["dataUrl"] == b["dataUrl"], "deterministic renderer must not flicker"
+
+
+# ---------------------------------------------------------------------------
+# বাংলা (#3280): rule director না-বোঝা অনুরোধে model-লেখা SVG lane; ব্যর্থতায় rule fallback।
+# ---------------------------------------------------------------------------
+_AUTHOR_SVG = (
+    '<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">'
+    '<rect width="1280" height="720" fill="#1e3a5f"/>'
+    '<rect x="200" y="300" width="880" height="420" fill="#4a2f1b"/>'
+    '<circle cx="640" cy="260" r="70" fill="#f4a261"/></svg>'
+)
+_UNKNOWN_PROMPT = "একটি বিড়াল ছাদে বসে আছে — এর ছবি বানাও"
+_KNOWN_PROMPT = "একটা লাল গোলাপ ফুলের ছবি বানাও"
+
+
+def _decoded(resp) -> str:
+    import base64
+
+    return base64.b64decode(resp.json()["dataUrl"].split(",", 1)[1]).decode("utf-8")
+
+
+def test_unknown_prompt_uses_llm_svg_author_lane(monkeypatch):
+    calls: list = []
+
+    def _fake_llm(prompt: str) -> str:
+        calls.append(prompt)
+        return f"Here you go:\n```svg\n{_AUTHOR_SVG}\n```"
+
+    monkeypatch.setattr(_media_routes(), "_author_llm_call", lambda: _fake_llm)
+    with TestClient(app_module.app) as client:
+        resp = _post(client, {"prompt": _UNKNOWN_PROMPT})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["model"] == "code-to-image (llm-svg-author)"
+    assert data["primitives"] == ["llm_svg_author"]
+    assert data["mimeType"] == "image/svg+xml"
+    body = _decoded(resp)
+    assert body.startswith('<svg xmlns="http://www.w3.org/2000/svg"') and "```" not in body
+    assert len(calls) == 1 and _UNKNOWN_PROMPT[:10] in calls[0]
+
+
+def test_llm_failure_falls_back_to_rules(monkeypatch):
+    def _boom(_prompt: str) -> str:
+        raise RuntimeError("provider down")
+
+    monkeypatch.setattr(_media_routes(), "_author_llm_call", lambda: _boom)
+    with TestClient(app_module.app) as client:
+        resp = _post(client, {"prompt": _UNKNOWN_PROMPT})
+    assert resp.status_code == 200
+    assert resp.json()["model"] == "code-to-image (tiny-director-rules)"
+
+
+def test_known_prompt_does_not_invoke_model(monkeypatch):
+    def _must_not_call(_prompt: str) -> str:
+        raise AssertionError("known prompt must stay on deterministic rules")
+
+    monkeypatch.setattr(_media_routes(), "_author_llm_call", lambda: _must_not_call)
+    with TestClient(app_module.app) as client:
+        resp = _post(client, {"prompt": _KNOWN_PROMPT})
+    assert resp.status_code == 200
+    assert resp.json()["model"] == "code-to-image (tiny-director-rules)"
+
+
+def _media_routes():
+    from gateway.service import media_routes
+
+    return media_routes
