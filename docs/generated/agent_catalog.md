@@ -242,7 +242,7 @@
 | `ops/ci/_arch_baseline_stamp.py` | Helper for architecture_gap_guardian baseline freshness stamping (#2950). | no | - |
 | `ops/ci/_ci_cli_helpers.py` | Shared self-test and violation-CLI helpers for ops/ci guard scripts. | no | - |
 | `ops/ci/_repo_bootstrap.py` | স্ট্যান্ডঅ্যালোন-রান bootstrap — শেয়ার্ড একক-পথ হেল্পার (single-path)। | no | - |
-| `ops/ci/active_slot_status.py` |  | no | - |
+| `ops/ci/active_slot_status.py` | Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summ | yes | - |
 | `ops/ci/admin_sovereignty_guard.py` | S15 — Admin Sovereignty Guard: authority:admin-only quarantine (issue #528). | no | - |
 | `ops/ci/adoption_ast_tools.py` | Adoption AST tools (Phase 0 fallback generator) — thin CLI wrapper over evaluation modules | no | - |
 | `ops/ci/advisory_fast_preflight.py` | Task 9 Phase 6 (issue #1872) — ADVISORY fast-preflight (পরীক্ষামূলক)। | yes | - |
