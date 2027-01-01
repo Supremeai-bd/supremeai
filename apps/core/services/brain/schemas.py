@@ -286,3 +286,29 @@ class PRRiskDecision(BaseModel):
     risk_level: str = Field(..., description="LOW or HIGH")
     confidence: float = Field(..., description="0..1 confidence")
     reasoning: str = Field(..., description="Short reasoning")
+
+
+class TeachEvidenceItem(BaseModel):
+    """Teaching packet-এর প্রমাণ-আইটেম — experience evidence-চুক্তির হুবহু আকৃতি (#3306)।"""
+
+    kind: Literal["test", "metric", "user_acceptance", "external_observation"]
+    reference: str = Field(..., min_length=1, max_length=64)
+    sha256: str = Field(..., pattern=r"^[a-fA-F0-9]{64}$")
+
+
+class TeachPacketRequest(BaseModel):
+    """Verified Agent-to-Brain Continuous Teaching packet (#3306).
+
+    বাংলা: যেকোনো AI agent এটা পাঠাতে পারে (brain token) — intake সবসময়
+    Quarantine; promotion শুধুই ৪-গেট পার হলে (teaching_verifier.py)।
+    `consent_to_learn` বাধ্যতামূলক — consent ছাড়া কিছুই শেখানো যায় না।
+    """
+
+    teacher_agent: str = Field(..., min_length=1, max_length=64)
+    category: str = Field(..., min_length=1, max_length=32)
+    goal: str = Field(..., min_length=1, max_length=800)
+    strategy_key: str = Field(..., min_length=1, max_length=64)
+    strategy_steps: list[str] = Field(..., min_length=1, max_length=8)
+    notes: str = Field("", max_length=400)
+    evidence: list[TeachEvidenceItem] = Field(default_factory=list, max_length=8)
+    consent_to_learn: bool = False

@@ -3,9 +3,9 @@
     "manual_missing_on_disk": 0,
     "manual_tools": 82,
     "ops_cli": 337,
-    "tower_tools": 221
+    "tower_tools": 222
   },
-  "generatedAt": "2027-01-01T18:03:38Z",
+  "generatedAt": "2027-01-01T21:28:57Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -5860,6 +5860,13 @@
       "name": "tiny_brain.route",
       "source_file": "tiny_brain.tools.ts",
       "wire_name": "tiny_brain_route"
+    },
+    {
+      "description": "Teach Tiny Brain a verified strategy packet (goal + strategy steps + evidence). The packet lands in Quarantine and is promoted to live learning ONLY after Brain's deterministic 4-gate verification (schema/hygiene, anti-poisoning, beneficial-proof vs current behavior, bounded golden regression). cons",
+      "domain": "tiny_brain",
+      "name": "tiny_brain.teach",
+      "source_file": "tiny_brain.tools.ts",
+      "wire_name": "tiny_brain_teach"
     },
     {
       "description": "Get health & availability status from the configured Tiny Brain deployment (TINY_BRAIN_URL). Disabled when TINY_BRAIN_URL is unset.",
