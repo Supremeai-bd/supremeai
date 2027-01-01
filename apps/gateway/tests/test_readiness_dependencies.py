@@ -119,3 +119,92 @@ def test_readyz_succeeds_when_primary_exhausted_but_secondary_answers(monkeypatc
     assert body["chat_ready"] is True
     assert probe.await_count == 2
 
+
+class _FakeSquad:
+    """#3246 fixture: squad stats/candidates-এর ন্যূনতম twin।"""
+
+    def __init__(self, *, total_keys: int, total_healthy_keys: int, candidates: list) -> None:
+        self._stats = {
+            "total_keys": total_keys,
+            "total_healthy_keys": total_healthy_keys,
+            "providers": {},
+        }
+        self._candidates = candidates
+        # Lifespan-এর discovery loop squad.pools পড়ে (None squad-এর বিকল্প)।
+        self.pools: dict = {}
+
+    def stats(self) -> dict:
+        return dict(self._stats)
+
+    def get_candidate_slots(self, *args, **kwargs) -> list:
+        return list(self._candidates)
+
+
+def _make_squad(monkeypatch, *, total_keys: int, total_healthy_keys: int, candidates: list) -> None:
+    # Stealth DNS ভালো থাকলেও configured-provider পথের সত্যিই প্রাধান্য পেতে হবে।
+    _make_chat_capable(monkeypatch)
+    monkeypatch.setattr(
+        edge,
+        "squad",
+        _FakeSquad(
+            total_keys=total_keys,
+            total_healthy_keys=total_healthy_keys,
+            candidates=candidates,
+        ),
+    )
+
+
+def test_readyz_degrades_when_all_configured_keys_benched(monkeypatch):
+    # বাংলা (#3246): key configure আছে, সব benched → stealth DNS ok হলেও 503।
+    # আগের আচরণে এখানে ready পাওয়া যেত (লাইভ chat 502 + সবুজ readyz = false-healthy)।
+    _make_squad(monkeypatch, total_keys=4, total_healthy_keys=0, candidates=[])
+
+    status, body = _get_readyz()
+
+    assert status == 503
+    assert body["status"] == "degraded"
+    assert body["chat_ready"] is False
+    assert body["reason"] == "no eligible healthy provider key available"
+
+
+def test_readyz_ready_when_configured_squad_has_candidate(monkeypatch):
+    _make_squad(
+        monkeypatch,
+        total_keys=4,
+        total_healthy_keys=2,
+        candidates=[("groq", object())],
+    )
+
+    status, body = _get_readyz()
+
+    assert status == 200
+    assert body["status"] == "ready"
+    assert body["chat_ready"] is True
+
+
+def test_health_chat_ready_reflects_squad_health(monkeypatch):
+    # বাংলা (#3246): /health HTTP 200 (liveness contract অক্ষত) কিন্তু chat_ready
+    # env-উপস্থিতি নয় — প্রকৃত provider ক্ষমতা দেখায়।
+    _make_squad(monkeypatch, total_keys=3, total_healthy_keys=0, candidates=[])
+
+    with TestClient(edge.app) as client:
+        resp = client.get("/health")
+
+    assert resp.status_code == 200
+    assert resp.json()["chat_ready"] is False
+
+
+def test_health_chat_ready_true_when_healthy_key_exists(monkeypatch):
+    _make_squad(
+        monkeypatch,
+        total_keys=3,
+        total_healthy_keys=1,
+        candidates=[("groq", object())],
+    )
+
+    with TestClient(edge.app) as client:
+        resp = client.get("/health")
+
+    assert resp.status_code == 200
+    assert resp.json()["chat_ready"] is True
+
