@@ -334,3 +334,89 @@ def test_strict_exit_code(monkeypatch):
         "unused": [], "blind_spots": []})
     assert ftw.main([]) == 0
     assert ftw.main(["--strict"]) == 2
+
+
+# ── V.16/V.16b: GitHub Actions estimate, ledger, critical issue, banner ─────
+
+
+def _run_row(created: str, updated: str, status: str = "completed") -> dict:
+    return {"status": status, "created_at": created, "updated_at": updated}
+
+
+def test_live_github_actions_estimates_minutes(policy):
+    def fake_transport(method, url, headers, body):
+        assert "/actions/runs" in url
+        return {"workflow_runs": [
+            _run_row("2026-12-20T00:00:00Z", "2026-12-20T00:10:00Z"),
+            _run_row("2026-12-20T01:00:00Z", "2026-12-20T01:30:00Z"),
+            _run_row("2026-12-20T02:00:00Z", "2026-12-20T02:05:00Z", status="in_progress"),
+        ]}
+
+    findings = ftw.live_github_actions(policy, {"GITHUB_TOKEN": "t"}, fake_transport, NOW)
+    by_scope = {f["scope"]: f for f in findings}
+    row = by_scope["github:Supremeai-bd/supremeai"]
+    assert row["used"] == 40.0
+    assert row["level"] == "OK"
+    assert "Estimate" in row["detail"]
+
+
+def test_live_github_actions_unknown_on_transport_failure(policy):
+    def boom(method, url, headers, body):
+        raise RuntimeError("HTTP 403")
+
+    findings = ftw.live_github_actions(policy, {}, boom, NOW)
+    assert findings and all(f["level"] == "UNKNOWN" for f in findings)
+
+
+def test_write_ledger_ddl_and_insert(policy):
+    calls: list[tuple[str, str]] = []
+    report = {"generated_at": "2026-12-03T21:00:00Z", "limits": [
+        ftw.limit_finding(policy, "supabase.db_size_mb", "supabase", 100.0, "live"),
+    ]}
+    written = ftw.write_ledger(report, policy, {"DB_SCHEMA_CHECK_URL": "postgres://x"},
+                                psql_exec=lambda url, sql: calls.append((url, sql)))
+    assert written == 1
+    assert "CREATE TABLE IF NOT EXISTS free_tier_ledger" in calls[0][1]
+    assert "INSERT INTO free_tier_ledger" in calls[1][1]
+    assert "supabase.db_size_mb" in calls[1][1]
+
+
+def test_write_ledger_requires_db_url(policy):
+    with pytest.raises(RuntimeError):
+        ftw.write_ledger({"limits": []}, policy, {}, psql_exec=lambda url, sql: None)
+
+
+def test_critical_issue_create_update_clear(policy):
+    crit = ftw.limit_finding(policy, "supabase.db_size_mb", "supabase", 999999.0, "live")
+    assert crit["level"] == "CRIT"
+    calls: list[tuple[str, str]] = []
+
+    def transport(method, url, headers, body):
+        calls.append((method, url))
+        if "/search/issues" in url:
+            return {"items": []}
+        return {"number": 77}
+
+    out = ftw.upsert_critical_issue({"generated_at": "t", "limits": [crit]},
+                                    {"GITHUB_TOKEN": "t", "GITHUB_REPOSITORY": "o/r"}, transport)
+    assert out == "created:#77"
+    assert ("POST", "https://api.github.com/repos/o/r/issues") in calls
+
+    def transport_existing(method, url, headers, body):
+        calls.append((method, url))
+        if "/search/issues" in url:
+            return {"items": [{"number": 77, "body": "old"}]}
+        return {}
+
+    out2 = ftw.upsert_critical_issue({"generated_at": "t", "limits": []},
+                                     {"GITHUB_TOKEN": "t", "GITHUB_REPOSITORY": "o/r"}, transport_existing)
+    assert out2 == "cleared:#77"
+    assert ftw.upsert_critical_issue({"limits": []}, {}, transport) == "skipped:no-token"
+
+
+def test_banner_markdown_warn_and_clear(policy):
+    ok_report = {"limits": [ftw.limit_finding(policy, "supabase.db_size_mb", "supabase", 1.0, "live")]}
+    assert "No free-tier warnings" in ftw.banner_markdown(ok_report)
+    crit = ftw.limit_finding(policy, "supabase.db_size_mb", "supabase", 999999.0, "live")
+    flagged = ftw.banner_markdown({"limits": [crit]})
+    assert "CRIT" in flagged and "supabase.db_size_mb" in flagged
