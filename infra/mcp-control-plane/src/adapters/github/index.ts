@@ -295,11 +295,72 @@ async function downloadArtifactZip(baseUrl: string, token: string, artifactId: s
 
 export interface ArtifactListOptions { runId?: string; nameContains?: string; perPage?: number }
 
+/** #3287: run DELETE হওয়ার পরে নাম-suffix (`…-<runId>`) দিয়ে archived artifact খোঁজা। */
+const ARCHIVED_ARTIFACT_SCAN_PAGES = 5;
+
+async function findArchivedArtifactsByRunSuffix(
+  token: string,
+  baseUrl: string,
+  opts: ArtifactListOptions,
+): Promise<unknown> {
+  const suffix = `-${opts.runId}`;
+  const found: unknown[] = [];
+  let pages = 0;
+  let scanCount = 0;
+  for (let page = 1; page <= ARCHIVED_ARTIFACT_SCAN_PAGES; page += 1) {
+    const scan = await httpRequest(`${baseUrl}/actions/artifacts?per_page=100&page=${page}`, {
+      headers: githubHeaders(token),
+    });
+    if (!scan.ok) break;
+    const rows = ((scan.data as any)?.artifacts ?? []) as any[];
+    if (!rows.length) break;
+    pages += 1;
+    scanCount += rows.length;
+    for (const row of rows) {
+      if (String(row.name ?? "").endsWith(suffix)) {
+        found.push({
+          id: String(row.id),
+          name: row.name,
+          sizeBytes: row.size_in_bytes,
+          expired: Boolean(row.expired),
+          createdAt: row.created_at,
+          expiresAt: row.expires_at,
+          runId: row.workflow_run?.id ? String(row.workflow_run.id) : null,
+        });
+      }
+    }
+  }
+  const repository = baseUrl.replace("https://api.github.com/repos/", "");
+  if (found.length) {
+    return {
+      repository,
+      total_count: found.length,
+      returned: found.length,
+      artifacts: found,
+      runId: opts.runId ?? null,
+      note: `Run ${opts.runId} is deleted (offloaded); matched ${found.length} archived artifact(s) by name suffix across ${scanCount} artifacts on ${pages} page(s).`,
+    };
+  }
+  return {
+    error: "ARTIFACTS_UNAVAILABLE",
+    status: 404,
+    runId: opts.runId ?? null,
+    note: `Run ${opts.runId} is deleted and no archived artifact name ends with "-${opts.runId}" (scanned the ${scanCount} most recent artifacts across ${pages} page(s)).`,
+    hint: "Artifact names follow core-pr-<PR>-ci-logs-<runId> / core-<kind>-logs-<runId>; use name_contains or the exact name, and remember archived artifacts live in the private repo (github-primary).",
+  };
+}
+
 export async function listArtifacts(accountId: string, opts: ArtifactListOptions = {}): Promise<unknown> {
   const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
   const perPage = Math.min(100, Math.max(1, Math.round(opts.perPage ?? 50)));
   const path = opts.runId ? `/actions/runs/${opts.runId}/artifacts` : "/actions/artifacts";
   const res = await httpRequest(`${baseUrl}${path}?per_page=${perPage}`, { headers: githubHeaders(token) });
+  // বাংলা মন্তব্য (#3287): offload করা run DELETE হলে run-scoped listing 404 দেয়, কিন্তু
+  // artifact-টি private repo-র repo-wide list-এ থাকে (নাম `…-logs-<runId>`)। নাম-suffix
+  // scan দিয়ে সেটিই খুঁজে দিই — agent-কে বিশেষ জ্ঞান ছাড়াই সঠিক উত্তর।
+  if (!res.ok && res.status === 404 && opts.runId) {
+    return await findArchivedArtifactsByRunSuffix(token, baseUrl, opts);
+  }
   if (!res.ok) return { error: "ARTIFACTS_UNAVAILABLE", status: res.status, runId: opts.runId ?? null };
   const all = ((res.data as any)?.artifacts ?? []) as any[];
   const needle = opts.nameContains?.trim().toLowerCase();
