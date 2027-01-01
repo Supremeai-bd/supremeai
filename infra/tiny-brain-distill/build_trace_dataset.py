@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -146,6 +147,55 @@ def validate_trace(trace: dict[str, Any], where: str) -> None:
     )
 
 
+def _slugify_identifier(value: Any, max_chars: int) -> str:
+    """Teacher free-text → bounded identifier (space/phrase → underscore form)।"""
+    text = re.sub(r"[^a-z0-9:_-]+", "_", str(value or "").strip().lower())
+    text = re.sub(r"_+", "_", text).strip("_-")
+    return text[:max_chars].strip("_-")
+
+
+def normalize_teacher_trace(rec: Any, where: str) -> dict[str, Any] | None:
+    """Flat Gateway-teacher record → F2 trace schema (ব্যর্থ হলে None, caller গুনে বাদ দেয়)।
+
+    Teacher output (``strategy_key``/``strategy_steps``) মানুষের বাক্যাংশ হতে
+    পারে — identifier-এ slugify করে বৈধ অংশই রাখা হয়; key বা সব step অবৈধ
+    হলে record বাদ। ``consent_to_learn=true`` কারণ generation হলো operator-এর
+    সচেতন training action (Brain-এর consent gate-এর operator-side প্রতিচ্ছবি);
+    ``verified`` সবসময় false — teacher plan যাচাইকৃত outcome নয়।
+    ``category`` (multi-teacher group) থাকলে passthrough হয়।
+    """
+    if not isinstance(rec, dict):
+        return None
+    goal = str(rec.get("goal") or "").strip()
+    key = _slugify_identifier(rec.get("strategy_key"), MAX_STRATEGY_KEY)
+    steps: list[str] = []
+    for raw_step in rec.get("strategy_steps") or []:
+        slug = _slugify_identifier(raw_step, MAX_STEP_CHARS)
+        if slug and _is_identifier(slug) and slug not in steps:
+            steps.append(slug)
+    trace_id = str(rec.get("trace_id") or "").strip()
+    if not trace_id or len(trace_id) > MAX_TRACE_ID_CHARS:
+        digest = hashlib.sha256(goal.encode("utf-8")).hexdigest()[:12]
+        trace_id = f"teacher:{digest}"
+    if not goal or len(goal) > MAX_GOAL_CHARS or not _is_identifier(key) or not steps:
+        return None
+    provenance = str(rec.get("provenance") or "gateway_teacher:auto").strip()[:MAX_PROVENANCE_CHARS]
+    trace: dict[str, Any] = {
+        "trace_id": trace_id,
+        "goal": goal,
+        "strategy": {"key": key, "steps": steps},
+        "outcome": "success",
+        "consent_to_learn": True,
+        "verified": False,
+        "source_kind": "route",
+        "provenance": provenance or "gateway_teacher:auto",
+    }
+    category = str(rec.get("category") or "").strip()
+    if category:
+        trace["category"] = category[:64]
+    return trace
+
+
 def load_trace_lines(path: Path | str) -> list[tuple[str, Any]]:
     """Parse a JSONL file into ``(where, value)`` pairs — the shared reader.
 
@@ -192,7 +242,7 @@ def to_sft_sample(trace: dict[str, Any], split: str) -> dict[str, Any]:
         ensure_ascii=False,
         sort_keys=True,
     )
-    return {
+    sample = {
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": trace["goal"]},
@@ -204,6 +254,9 @@ def to_sft_sample(trace: dict[str, Any], split: str) -> dict[str, Any]:
         "provenance": trace["provenance"],
         "split": split,
     }
+    if trace.get("category"):
+        sample["category"] = trace["category"]
+    return sample
 
 
 def assign_split(trace_id: str, salt: str = DEFAULT_SALT) -> str:
@@ -253,14 +306,24 @@ def build(
     traces = load_traces(seed)
     # বাংলা মন্তব্য (#2596 E4-A): teacher_traces.jsonl থাকলে স্বয়ংক্রিয়ভাবে seed-এর সাথে
     # merge হয়ে সরাসরি HF LoRA end-use SFT dataset (`problem_solving_sft.jsonl`)-এ যাবে।
+    teacher_rejected = 0
     if teacher is not None:
         teacher_path = Path(teacher)
         if teacher_path.exists() and teacher_path.stat().st_size > 0:
             seen_ids = {t["trace_id"] for t in traces}
-            for t in load_traces(teacher_path):
-                if t["trace_id"] not in seen_ids:
-                    traces.append(t)
-                    seen_ids.add(t["trace_id"])
+            for where, raw in load_trace_lines(teacher_path):
+                normalized = normalize_teacher_trace(raw, where)
+                if normalized is None:
+                    teacher_rejected += 1
+                    continue
+                try:
+                    validate_trace(normalized, where)
+                except DatasetError:
+                    teacher_rejected += 1
+                    continue
+                if normalized["trace_id"] not in seen_ids:
+                    traces.append(normalized)
+                    seen_ids.add(normalized["trace_id"])
     mapping = split_dataset(traces, salt)
     counts = check_floors(mapping)
     out = Path(out_dir)
@@ -289,9 +352,12 @@ def build(
 
     by_kind: dict[str, int] = {}
     by_outcome: dict[str, int] = {}
+    by_category: dict[str, int] = {}
     for trace in traces:
         by_kind[trace["source_kind"]] = by_kind.get(trace["source_kind"], 0) + 1
         by_outcome[trace["outcome"]] = by_outcome.get(trace["outcome"], 0) + 1
+        category = str(trace.get("category") or "uncategorized")
+        by_category[category] = by_category.get(category, 0) + 1
 
     # Stratified preview: first row per distinct route plan signature (up to 3)
     # plus the first two dynamic_plan rows — reviewers see both kinds and more
@@ -312,9 +378,11 @@ def build(
         "schema_version": 1,
         "seed": Path(seed).name,
         "salt": salt,
-        "validation": {"traces_accepted": len(traces), "traces_rejected": 0},
+        "validation": {"traces_accepted": len(traces), "traces_rejected": teacher_rejected},
+        "teacher_rejected": teacher_rejected,
         "by_source_kind": dict(sorted(by_kind.items())),
         "by_outcome": dict(sorted(by_outcome.items())),
+        "by_category": dict(sorted(by_category.items())),
         "by_split_traces": dict(sorted(counts.items())),
         "sample_preview": [
             {
