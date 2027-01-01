@@ -32,6 +32,10 @@ try:
     from .brain_capability_contract import DiscoveredCapability
 except ImportError:  # Isolated Docker runtime imports this module top-level.
     from brain_capability_contract import DiscoveredCapability
+try:
+    from .router import is_destructive_task
+except ImportError:  # Isolated Docker runtime imports this module top-level.
+    from router import is_destructive_task
 
 SEMANTIC_PLANNER_VERSION = "semantic-experience-v1"
 
@@ -327,6 +331,13 @@ def build_semantic_plan(
         security_boundary = "destructive"
     elif top_capability is not None and top_capability.risk == "write" and security_boundary == "none":
         security_boundary = "sensitive"
+    # বাংলা (2027-01-01 live প্রমাণ): catalog না থাকলে semantic path নিজে কোনো
+    # destructive বাক্য ধরত না ("delete all user records" → none)। শুধু *উঁচু*
+    # করা যায় (কখনো নামানো নয়) — task text-এর যৌগিক নিয়ম router-এর সঙ্গে shared।
+    if security_boundary != "destructive" and is_destructive_task(
+            unicodedata.normalize("NFC", task or "").strip().lower()):
+        security_boundary = "destructive"
+        reasons.append("task_text_destructive")
 
     requires_confirmation = bool(hint.requires_confirmation) if hint is not None else False
     if security_boundary == "destructive" or (top_capability is not None and top_capability.risk in {"write", "destructive"}):
