@@ -14,10 +14,11 @@ relay দুটোই এই একটা function ডাকে, যাতে re
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from .director import direct
+from .director import direct, understood_by_rules
 from .render import RasterBackendUnavailable, render_png, render_svg
 from .scene_recipe import Canvas
 
@@ -38,8 +39,18 @@ def generate_code_to_image(
     prompt: str,
     aspect_ratio: str | None = None,
     prefer_png: bool = True,
+    llm_call: Callable[[str], str] | None = None,
 ) -> dict[str, Any]:
-    """prompt → code-to-image data URL + provenance (সবসময় আসল render)।"""
+    """prompt → code-to-image data URL + provenance (সবসময় আসল render)।
+
+    বাংলা (#3280): দুই লেন — (১) **model-লেখা SVG** (``svg_author``): rule director যে অনুরোধ
+    বোঝে না (keyword-hit নেই) সেখানে মডেল নিজে আঁকার কোড লেখে, sanitizer নিরাপদ করে;
+    (২) rule director + primitives (deterministic, offline fallback)। মোড
+    ``SUPREMEAI_SVG_AUTHOR``: ``fallback`` (default — শুধু না-বোঝা অনুরোধে), ``always``, ``off``।
+    model-কল ব্যর্থ/অনুপস্থিত হলে সবসময় আগের rule আচরণ।
+    """
+    from .svg_author import compose_svg_with_llm, svg_authoring_mode
+
     recipe = direct(prompt or "")
     if aspect_ratio in ASPECT_CANVASES:
         width, height = ASPECT_CANVASES[aspect_ratio]
@@ -47,6 +58,22 @@ def generate_code_to_image(
             recipe,
             canvas=Canvas(width, height, recipe.canvas.background),
         )
+
+    mode = svg_authoring_mode()
+    wants_author = mode == "always" or (mode == "fallback" and not understood_by_rules(prompt or ""))
+    if llm_call is not None and wants_author:
+        authored = compose_svg_with_llm(
+            prompt or "", llm_call, recipe.canvas.width, recipe.canvas.height
+        )
+        if authored is not None:
+            svg = authored["svg"]
+            return {
+                "dataUrl": f"data:image/svg+xml;base64,{base64.b64encode(svg.encode('utf-8')).decode('ascii')}",
+                "mimeType": "image/svg+xml",
+                "model": authored["model"],
+                "title": recipe.title,
+                "primitives": ["llm_svg_author"],
+            }
 
     mime_type = "image/svg+xml"
     raw: bytes = render_svg(recipe).encode("utf-8")
