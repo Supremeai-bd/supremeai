@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CENTER,
   EDGE_COLORS,
@@ -9,20 +9,34 @@ import {
   WORLD,
   type MeshNode,
 } from '../meshGraphLayout';
-import {
-  NodeStatusIconOverlay,
-  normalizeOverlayHealth,
-} from '../graph/NodeStatusIconOverlay';
+import { NodeStatusIconOverlay, normalizeOverlayHealth } from '../graph/NodeStatusIconOverlay';
 import type {
   EmergencyMaintenanceAction,
   NodeMaintenanceTarget,
 } from '../graph/NodeMaintenanceConfirmModal';
 import { computeNeighborTopology } from '../../../shared/topologyActions';
 import type { NodeLogModalParams } from './topologyCatalog';
+import { FLOW_PULSE_COLORS, TopologyFlowPulse } from './TopologyFlowPulse';
 
 // বাংলা মন্তব্য: প্ল্যানেটারি অরবিটাল মেশ SVG ক্যানভাস (ড্র্যাগেবল নোড, বেজিয়ার এজ, ইনসিডেন্ট ব্যাজ ও কুইক-অ্যাকশন)।
 
 type PlacedMeshNode = MeshNode & { x: number; y: number; r: number };
+
+type NodeFlashTone = 'good' | 'warn' | 'bad';
+
+const FLASH_COLORS: Record<NodeFlashTone, string> = {
+  good: '#34d399',
+  warn: '#fbbf24',
+  bad: '#f87171',
+};
+
+const STATUS_RANK: Record<string, number> = {
+  healthy: 0,
+  unknown: 1,
+  drift: 2,
+  degraded: 3,
+  offline: 4,
+};
 
 interface PlanetaryMeshSvgCanvasProps {
   placedMeshMap: Map<string, PlacedMeshNode>;
@@ -46,6 +60,8 @@ interface PlanetaryMeshSvgCanvasProps {
     connectedEdgeIds: Set<string>;
   } | null;
   nodeFlags: Record<string, { muted?: boolean; maintenance?: boolean }>;
+  /** Animated data-flow pulses along edges (default true; parent toggle + reduced-motion aware). */
+  flowEnabled?: boolean;
   isMeshNodeHighlighted: (node: MeshNode) => boolean;
   onOpenLogs: (params: NodeLogModalParams) => void;
   onRequestMaintenance: (req: {
@@ -73,6 +89,7 @@ export const PlanetaryMeshSvgCanvas: React.FC<PlanetaryMeshSvgCanvasProps> = ({
   tracedEdgeSet,
   activeNeighborhood,
   nodeFlags,
+  flowEnabled = true,
   isMeshNodeHighlighted,
   onOpenLogs,
   onRequestMaintenance,
@@ -115,6 +132,32 @@ export const PlanetaryMeshSvgCanvas: React.FC<PlanetaryMeshSvgCanvasProps> = ({
   const handlePointerUp = () => {
     dragStateRef.current = null;
   };
+
+  // market-lab-এর টাইল-ব্লিংকের ধারণা: প্রোবের status/latency বদলালে নোডের চারপাশে একবার রিং ফ্ল্যাশ।
+  const prevNodeStateRef = useRef(new Map<string, { status: string; latencyMs?: number }>());
+  const [flashByNode, setFlashByNode] = useState<Record<string, NodeFlashTone>>({});
+
+  useEffect(() => {
+    const flashes: Record<string, NodeFlashTone> = {};
+    for (const node of placedMeshNodes) {
+      const prev = prevNodeStateRef.current.get(node.id);
+      prevNodeStateRef.current.set(node.id, { status: node.status, latencyMs: node.latencyMs });
+      if (!prev) continue;
+      const before = STATUS_RANK[prev.status] ?? 1;
+      const after = STATUS_RANK[node.status] ?? 1;
+      if (after > before) flashes[node.id] = 'bad';
+      else if (after < before) flashes[node.id] = 'good';
+      else if (typeof prev.latencyMs === 'number' && typeof node.latencyMs === 'number') {
+        const delta = node.latencyMs - prev.latencyMs;
+        if (delta >= 10) flashes[node.id] = 'warn';
+        else if (delta <= -10) flashes[node.id] = 'good';
+      }
+    }
+    if (Object.keys(flashes).length === 0) return;
+    setFlashByNode(flashes);
+    const timer = setTimeout(() => setFlashByNode({}), 1000);
+    return () => clearTimeout(timer);
+  }, [placedMeshNodes]);
 
   const hovered = hoveredNodeId ? placedMeshMap.get(hoveredNodeId) : undefined;
 
@@ -176,21 +219,20 @@ export const PlanetaryMeshSvgCanvas: React.FC<PlanetaryMeshSvgCanvasProps> = ({
           />
         ))}
 
-        {SUPREMEAI_MESH_EDGES.map((edge) => {
+        {SUPREMEAI_MESH_EDGES.map((edge, edgeIdx) => {
           const src = placedMeshMap.get(edge.source);
           const tgt = placedMeshMap.get(edge.target);
           if (!src || !tgt) return null;
 
           const isOfflineEdge = src.status === 'offline' || tgt.status === 'offline';
-          const isSelected =
-            selectedEdge?.[0] === edge.source && selectedEdge?.[1] === edge.target;
+          const isSelected = selectedEdge?.[0] === edge.source && selectedEdge?.[1] === edge.target;
           const isTraced = tracedPath.found && tracedEdgeSet.has(edge.id);
           const isBlamePath = Boolean(
             !tracedPath.found && activeNeighborhood?.connectedEdgeIds.has(edge.id)
           );
           const isDimmed = Boolean(
             (tracedPath.found && !isTraced) ||
-              (!tracedPath.found && activeNeighborhood && !isBlamePath && !isSelected)
+            (!tracedPath.found && activeNeighborhood && !isBlamePath && !isSelected)
           );
           const showLabel = isTraced || isSelected || isBlamePath;
           const d = edgePath(src, tgt);
@@ -204,6 +246,18 @@ export const PlanetaryMeshSvgCanvas: React.FC<PlanetaryMeshSvgCanvasProps> = ({
           const midX = (src.x + tgt.x) / 2;
           const midY = (src.y + tgt.y) / 2;
           const labelText = edge.label || edge.kind;
+          const isWarnEdge =
+            src.status === 'degraded' ||
+            src.status === 'drift' ||
+            tgt.status === 'degraded' ||
+            tgt.status === 'drift';
+          const showFlow = flowEnabled && !isOfflineEdge && !isDimmed;
+          const flowColor =
+            isTraced || isSelected || isBlamePath
+              ? '#22d3ee'
+              : isWarnEdge
+                ? '#f2b64f'
+                : FLOW_PULSE_COLORS[edge.kind];
 
           return (
             <g
@@ -222,6 +276,16 @@ export const PlanetaryMeshSvgCanvas: React.FC<PlanetaryMeshSvgCanvasProps> = ({
                 }
                 strokeDasharray={isOfflineEdge && !isTraced ? '5 4' : undefined}
               />
+              {showFlow && (
+                <TopologyFlowPulse
+                  path={d}
+                  color={flowColor}
+                  index={edgeIdx}
+                  slowed={isWarnEdge}
+                  emphasized={isTraced || isSelected || isBlamePath}
+                  testId={`flow-pulse-${edge.id}`}
+                />
+              )}
               {showLabel && (
                 <g transform={`translate(${midX}, ${midY})`}>
                   <rect
@@ -259,6 +323,7 @@ export const PlanetaryMeshSvgCanvas: React.FC<PlanetaryMeshSvgCanvasProps> = ({
           const criticalInc = Number(node.metadata.criticalIncidents || 0);
           const globalInc = Number(node.metadata.globalActiveIncidents || 0);
           const flags = nodeFlags[node.id];
+          const flashTone = flashByNode[node.id];
 
           const triggerMaint = (action: EmergencyMaintenanceAction) =>
             onRequestMaintenance({
@@ -308,18 +373,31 @@ export const PlanetaryMeshSvgCanvas: React.FC<PlanetaryMeshSvgCanvasProps> = ({
                 fill="none"
                 stroke={isSelected ? '#38bdf8' : statusMeta.color}
                 strokeWidth={isSelected ? 2.5 : node.status === 'offline' ? 2.2 : 1.4}
-                strokeDasharray={
-                  flags?.maintenance || node.status === 'drift' ? '4 3' : undefined
-                }
+                strokeDasharray={flags?.maintenance || node.status === 'drift' ? '4 3' : undefined}
                 opacity={isSelected || node.status !== 'healthy' ? 0.95 : 0.65}
               />
 
-              <circle
-                r={node.r}
-                fill="#0f172a"
-                stroke={kindMeta.accent}
-                strokeWidth={1.6}
-              />
+              {flashTone && (
+                <circle
+                  data-testid={`mesh-flash-${node.id}`}
+                  r={node.r + 6}
+                  fill="none"
+                  stroke={FLASH_COLORS[flashTone]}
+                  strokeWidth={2.4}
+                  opacity={0.9}
+                  pointerEvents="none"
+                >
+                  <animate
+                    attributeName="r"
+                    values={`${node.r + 6};${node.r + 15}`}
+                    dur="1s"
+                    fill="freeze"
+                  />
+                  <animate attributeName="opacity" values="0.9;0" dur="1s" fill="freeze" />
+                </circle>
+              )}
+
+              <circle r={node.r} fill="#0f172a" stroke={kindMeta.accent} strokeWidth={1.6} />
               <circle r={4.5} fill={statusMeta.color} />
 
               <NodeStatusIconOverlay
