@@ -493,11 +493,6 @@ from database.session import get_db_session
 from models.system_alert import SystemAlert
 
 
-class AlertCreate(BaseModel):
-    level: str
-    message: str
-
-
 @router.get("/alerts")
 async def get_system_alerts(admin_user: dict = Depends(get_current_admin)):
     """Fetch all active system alerts."""
@@ -508,32 +503,9 @@ async def get_system_alerts(admin_user: dict = Depends(get_current_admin)):
         return {"alerts": alerts}
 
 
-@router.post("/alerts", deprecated=True)
-async def create_system_alert(payload: AlertCreate, x_api_key: str = Header(None)):
-    """Deprecated legacy ingestion alias (issue #1497).
-
-    Canonical internal alert ingestion is POST /api/v1/admin/alerts
-    (api/routes/internal.py) — the AI Log Analyzer caller (ops/devops/
-    ai_log_analyzer.py) already uses it. This DB-persist variant is retained
-    only for legacy-contract compatibility; new callers must use the
-    canonical endpoint.
-    """
-    from core.config import settings
-
-    expected_key = (
-        settings.supremeai_api_key.get_secret_value() if settings.supremeai_api_key else None
-    )
-    if not expected_key or x_api_key != expected_key:
-        raise HTTPException(status_code=401, detail="Invalid internal API key")
-
-    async for session in get_db_session():
-        import uuid
-
-        new_alert = SystemAlert(id=str(uuid.uuid4()), level=payload.level, message=payload.message)
-        session.add(new_alert)
-        await session.commit()
-        return {"status": "success", "id": new_alert.id}
-
+# বাংলা (C.3 2027-01-02): deprecated POST /alerts ingestion alias retire করা
+# হয়েছে — canonical POST /api/v1/admin/alerts (internal.py) একমাত্র পথ;
+# production caller (AI Log Analyzer) আগেই migrate করেছে। GET/resolve অপরিবর্তিত।
 
 @router.post("/alerts/{alert_id}/resolve")
 async def resolve_system_alert(alert_id: str, admin_user: dict = Depends(get_current_admin)):

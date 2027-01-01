@@ -129,6 +129,9 @@ export const env = {
   render: {
     primary: {
       get apiKey(): string { return optional("RENDER_API_KEY_1", optional("RENDER_API_KEY")); },
+      // বাংলা (V.3 2027-01-02): fallback srv-dau7… = core primary-node (SSOT:
+      // config/api-schemas/generated/public_endpoints.json "core") — api-green
+      // নয় (srv-dcrc…, account 9, RENDER_API_KEY_9; registry: render-account-9)।
       get serviceId(): string { return optional("RENDER_CORE_SERVICE_ID", optional("RENDER_PRIMARY_SVC_ID", optional("RENDER_CORE_SVC_ID", "srv-dau7c9ek1f9s73almn0g"))); },
       get url(): string { return optional("RENDER_PRIMARY_URL", optional("RENDER_CORE_URL", "https://supremeai-primary-node-5xso.onrender.com")); },
     },

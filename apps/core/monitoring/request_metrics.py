@@ -2,8 +2,8 @@
 
 বাংলা মন্তব্য: core/_monitoring_legacy.py-এর পুরো বাস্তবায়ন এখানে নির্ভিক্ত বহন —
 `core.monitoring` ফ্যাসাড এখন সরাসরি এই মডিউল থেকে re-export করে। পুরনো
-`core._monitoring_legacy` ফাইলটি শুধু deprecation stub (legacy নাম-চুক্তি রক্ষা),
-নিজস্ব কোনো বাস্তবায়ন আর নেই — এটিই #1087-এর ruling 3 (DISCARD legacy মনিটর)।
+`core._monitoring_legacy` stub মুছে দেওয়া হয়েছে (C.1 2027-01-02) — এটিই
+#1087-এর ruling 3 (DISCARD legacy মনিটর) পূর্ণ করে।
 """
 
 import logging

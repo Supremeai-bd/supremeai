@@ -104,7 +104,8 @@ def test_list_agents_reflects_real_directory() -> None:
     catalog = agents_routes._agent_catalog()
     ids = {entry["id"] for entry in catalog}
     # real modules that actually exist in backend/agents/
-    assert "churn_prophet" in ids
+    # বাংলা (C.2 2027-01-02): churn_prophet bridge মুছে canonical নামই catalog ID।
+    assert "user_retention_risk_agent" in ids
     assert "research_assistant" in ids
     # the old hardcoded lie is gone: research now maps to the real module
     entry = next(e for e in catalog if e["id"] == "research_assistant")

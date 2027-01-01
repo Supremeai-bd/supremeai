@@ -8,7 +8,8 @@ import { useEffect, useRef, type RefObject } from 'react';
  *  (১) open হলে initial focus (initialFocusRef, নইলে প্রথম focusable) —
  *  (২) Tab / Shift+Tab dialog-এর ভেতরে আটকে থাকে (containment) —
  *  (৩) Escape → onEscape (caller নিরাপদ মনে করলে; pending action চলাকালীন বন্ধ রাখা যায়) —
- *  (৪) close হলে আগের focused element-এ focus ফিরে যায় (restore)।
+ *  (৪) close হলে আগের focused element-এ focus ফিরে যায় (restore);
+ *  (৫) active থাকাকালে body scroll-lock (plan 3.3) — nested dialog-এ refcount।
  */
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -18,6 +19,29 @@ const FOCUSABLE_SELECTOR = [
   'textarea:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
+
+// বাংলা (plan 3.3 scroll-lock): module-level refcount — nested/stacked
+// dialog-এ শেষটি বন্ধ হলেই আসল overflow ফেরত (আগেরটি premature restore নয়)।
+let scrollLockCount = 0;
+let previousOverflow: string | null = null;
+
+function lockBodyScroll(): void {
+  if (typeof document === 'undefined') return;
+  if (scrollLockCount === 0) {
+    previousOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+  }
+  scrollLockCount += 1;
+}
+
+function unlockBodyScroll(): void {
+  if (typeof document === 'undefined') return;
+  scrollLockCount = Math.max(0, scrollLockCount - 1);
+  if (scrollLockCount === 0 && previousOverflow !== null) {
+    document.documentElement.style.overflow = previousOverflow;
+    previousOverflow = null;
+  }
+}
 
 export function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
@@ -51,6 +75,8 @@ export function useDialogFocusTrap<T extends HTMLElement>({
     if (!active) return;
     const container = containerRef.current;
     if (!container) return;
+
+    lockBodyScroll();
 
     const previouslyFocused =
       typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
@@ -90,6 +116,7 @@ export function useDialogFocusTrap<T extends HTMLElement>({
     container.addEventListener('keydown', handleKeyDown);
     return () => {
       container.removeEventListener('keydown', handleKeyDown);
+      unlockBodyScroll();
       // বাংলা মন্তব্য: trigger DOM-এ থাকলে তবেই focus ফেরত (মুছে যাওয়া row-এ নয়)।
       if (previouslyFocused && previouslyFocused.isConnected) previouslyFocused.focus();
     };

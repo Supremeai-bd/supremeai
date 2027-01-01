@@ -366,6 +366,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -391,7 +392,6 @@
       "apps.core.api.routes.agents",
       "apps.core.api.routes.external_agents_admin",
       "apps.core.evaluation.swe_benchmark.ci_gate",
-      "apps.core.logging_config",
       "apps.core.models",
       "apps.core.pyerrorfix.detectors.imports",
       "apps.core.security",
@@ -405,14 +405,14 @@
     ]
   },
   "graph": {
-    "modules": 2242,
-    "edges": 5981,
+    "modules": 2235,
+    "edges": 5959,
     "edge_kinds": {
       "dispatch": 408,
-      "dynamic": 61,
-      "import": 4590,
+      "dynamic": 59,
+      "import": 4572,
       "shell": 18,
-      "string": 900,
+      "string": 898,
       "type_checking": 4
     }
   },
@@ -481,7 +481,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2234,
+    "reachable": 2227,
     "unreachable": 8,
     "reachable_pct": 99.6
   },
@@ -780,50 +780,51 @@
       "apps.core.services.brain.visual_advisory -> core.brain.visual_gen.render.render_html",
       "ops.ci.architecture_gap_guardian -> browser.runtime.session",
       "ops.ci.architecture_gap_guardian -> core.tests.test_x",
+      "ops.ci.check_import_budget -> apps.core.logging_config",
       "ops.ci.contract_fuzz_guard -> gateway.openapi.yaml"
     ],
-    "string_hint_count": 15,
+    "string_hint_count": 16,
     "unresolved_services": []
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2234,
+    "reachable_total": 2227,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1909,
-      "opaque_subtree": 320
+      "import": 1904,
+      "opaque_subtree": 318
     },
     "by_entrypoint_deployment": {
-      "apps.gateway.service.app": 1755,
-      "apps.browser.main": 1688,
-      "apps.core.services.brain.main": 1688,
-      "apps.core.worker": 1688,
+      "apps.gateway.service.app": 1748,
+      "apps.browser.main": 1681,
+      "apps.core.services.brain.main": 1681,
+      "apps.core.worker": 1681,
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2120,
-      "@.github/constitution/rules.yml": 2062,
-      "@.github/workflows/ci-pr.yml": 2059,
-      "@.github/workflows/_nightly-audits.yml": 2055,
-      "@.github/actions/deep-audit/action.yml": 2046,
-      "@.github/workflows/_nightly-registries.yml": 2045,
-      "@.github/workflows/pr-ai-review.yml": 2043,
-      "@.github/workflows/_nightly-tests.yml": 2038,
-      "@.github/workflows/unified-pipeline.yml": 2038,
-      "@.github/actions/sync-pr-queue/action.yml": 2036,
-      "@Makefile": 2010,
-      "@.githooks/pre-push": 2008,
-      "@.github/workflows/_nightly-db-security.yml": 2008,
-      "@.github/workflows/_ci-ops-sync.yml": 1783,
-      "@.github/workflows/_nightly-monitors.yml": 1775,
-      "@.github/workflows/pr-ai-review-dispatch.yml": 1775,
-      "@.github/workflows/_nightly-governance.yml": 1773,
-      "@.github/workflows/_nightly-hygiene.yml": 1766,
-      "@.github/workflows/ops-maintenance.yml": 1765,
-      "@.github/workflows/_cd-deploy.yml": 1704,
-      "@.github/workflows/brain-dataset-refresh.yml": 1701,
-      "@.github/workflows/_ci-mirror-sync.yml": 1697,
+      "@docs/runbooks/manual_tools.yml": 2113,
+      "@.github/constitution/rules.yml": 2055,
+      "@.github/workflows/ci-pr.yml": 2052,
+      "@.github/workflows/_nightly-audits.yml": 2048,
+      "@.github/actions/deep-audit/action.yml": 2039,
+      "@.github/workflows/_nightly-registries.yml": 2038,
+      "@.github/workflows/pr-ai-review.yml": 2036,
+      "@.github/workflows/_nightly-tests.yml": 2031,
+      "@.github/workflows/unified-pipeline.yml": 2031,
+      "@.github/actions/sync-pr-queue/action.yml": 2029,
+      "@Makefile": 2003,
+      "@.githooks/pre-push": 2001,
+      "@.github/workflows/_nightly-db-security.yml": 2001,
+      "@.github/workflows/_ci-ops-sync.yml": 1776,
+      "@.github/workflows/_nightly-monitors.yml": 1768,
+      "@.github/workflows/pr-ai-review-dispatch.yml": 1768,
+      "@.github/workflows/_nightly-governance.yml": 1766,
+      "@.github/workflows/_nightly-hygiene.yml": 1759,
+      "@.github/workflows/ops-maintenance.yml": 1758,
+      "@.github/workflows/_cd-deploy.yml": 1697,
+      "@.github/workflows/brain-dataset-refresh.yml": 1694,
+      "@.github/workflows/_ci-mirror-sync.yml": 1690,
       "@.github/workflows/_cd-rollback.yml": 7,
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
@@ -989,7 +990,6 @@
         "apps.browser.vision_grounding",
         "apps.browser.web_scraper",
         "apps.core",
-        "apps.core._monitoring_legacy",
         "apps.core.accessibility.wcag_compliance",
         "apps.core.action_policy",
         "apps.core.adaptive_engine",
@@ -1025,7 +1025,7 @@
         "apps.core.agent_tool_policy",
         "apps.core.agent_tool_specs",
         "apps.core.agents",
-        "apps.core.agents.churn_prophet",
+        "apps.core.agents._namespace_alias",
         "apps.core.agents.code_vulnerability_scanner_agent",
         "apps.core.agents.data_trend_anomaly_agent",
         "apps.core.agents.devops",
@@ -1045,7 +1045,6 @@
         "apps.core.agents.infrastructure.cost_optimization_agent",
         "apps.core.agents.infrastructure.disaster_recovery_agent",
         "apps.core.agents.infrastructure.performance_tuning_agent",
-        "apps.core.agents.insight_mage",
         "apps.core.agents.internet_monitor_agent",
         "apps.core.agents.legacy",
         "apps.core.agents.legacy.system_health_agent",
@@ -1079,7 +1078,6 @@
         "apps.core.agents.syncguard.syncguard_agent",
         "apps.core.agents.syncguard.tools",
         "apps.core.agents.user_retention_risk_agent",
-        "apps.core.agents.vulnerability_prophet",
         "apps.core.ai_memory",
         "apps.core.ai_memory.repository",
         "apps.core.ai_memory.retention",
@@ -1354,7 +1352,6 @@
         "apps.core.api.routes.workspace_feature_routes",
         "apps.core.api.routes.workspaces_route",
         "apps.core.api.routes.zero_cost",
-        "apps.core.api.server",
         "apps.core.api.v1.telemetry",
         "apps.core.api_key_vault",
         "apps.core.app",
@@ -1402,7 +1399,6 @@
         "apps.core.cache.intelligent_cache_bridge",
         "apps.core.cache.multi_layer_cache",
         "apps.core.cache.predictive_cache_engine",
-        "apps.core.cache.query_cache",
         "apps.core.cache.rate_limit_atomic",
         "apps.core.cache.redis_manager",
         "apps.core.cache.semantic_cache",
@@ -1617,7 +1613,6 @@
         "apps.core.health.proactive_healer",
         "apps.core.health.self_healer",
         "apps.core.health.uptime_tracker",
-        "apps.core.health_check",
         "apps.core.http_client",
         "apps.core.human_behavior",
         "apps.core.i18n",
@@ -1727,7 +1722,6 @@
         "apps.core.localization",
         "apps.core.localization.bhasha_bot",
         "apps.core.localization.voice_didi",
-        "apps.core.logging_config",
         "apps.core.loop_guard",
         "apps.core.main",
         "apps.core.maintenance_pipeline",
@@ -4399,9 +4393,10 @@
         "apps.gateway.service.app"
       ],
       "via": [
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/workflows/_nightly-audits.yml",
         "@.github/workflows/_nightly-tests.yml",
         "@.github/workflows/ci-pr.yml",
-        "apps.core._monitoring_legacy",
         "apps.core.accessibility.wcag_compliance",
         "apps.core.action_policy",
         "apps.core.adaptive_engine",
@@ -4437,7 +4432,7 @@
         "apps.core.agent_tool_policy",
         "apps.core.agent_tool_specs",
         "apps.core.agents",
-        "apps.core.agents.churn_prophet",
+        "apps.core.agents._namespace_alias",
         "apps.core.agents.code_vulnerability_scanner_agent",
         "apps.core.agents.data_trend_anomaly_agent",
         "apps.core.agents.devops",
@@ -4457,7 +4452,6 @@
         "apps.core.agents.infrastructure.cost_optimization_agent",
         "apps.core.agents.infrastructure.disaster_recovery_agent",
         "apps.core.agents.infrastructure.performance_tuning_agent",
-        "apps.core.agents.insight_mage",
         "apps.core.agents.internet_monitor_agent",
         "apps.core.agents.legacy",
         "apps.core.agents.legacy.system_health_agent",
@@ -4491,7 +4485,6 @@
         "apps.core.agents.syncguard.syncguard_agent",
         "apps.core.agents.syncguard.tools",
         "apps.core.agents.user_retention_risk_agent",
-        "apps.core.agents.vulnerability_prophet",
         "apps.core.ai_memory",
         "apps.core.ai_memory.repository",
         "apps.core.ai_memory.retention",
@@ -4766,7 +4759,6 @@
         "apps.core.api.routes.workspace_feature_routes",
         "apps.core.api.routes.workspaces_route",
         "apps.core.api.routes.zero_cost",
-        "apps.core.api.server",
         "apps.core.api.v1.telemetry",
         "apps.core.api_key_vault",
         "apps.core.app",
@@ -4814,7 +4806,6 @@
         "apps.core.cache.intelligent_cache_bridge",
         "apps.core.cache.multi_layer_cache",
         "apps.core.cache.predictive_cache_engine",
-        "apps.core.cache.query_cache",
         "apps.core.cache.rate_limit_atomic",
         "apps.core.cache.redis_manager",
         "apps.core.cache.semantic_cache",
@@ -5029,7 +5020,6 @@
         "apps.core.health.proactive_healer",
         "apps.core.health.self_healer",
         "apps.core.health.uptime_tracker",
-        "apps.core.health_check",
         "apps.core.http_client",
         "apps.core.human_behavior",
         "apps.core.i18n",
@@ -5139,7 +5129,6 @@
         "apps.core.localization",
         "apps.core.localization.bhasha_bot",
         "apps.core.localization.voice_didi",
-        "apps.core.logging_config",
         "apps.core.loop_guard",
         "apps.core.main",
         "apps.core.maintenance_pipeline",
@@ -5973,41 +5962,6 @@
         "ops.ci.telemetry_attr_guard",
         "ops.db.redis_ttl_policy_guard",
         "ops.lib.auto_discovery"
-      ],
-      "kind": "import"
-    },
-    "apps.core._monitoring_legacy": {
-      "entrypoints": [
-        "@.githooks/pre-push",
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_ci-mirror-sync.yml",
-        "@.github/workflows/_ci-ops-sync.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-db-security.yml",
-        "@.github/workflows/_nightly-governance.yml",
-        "@.github/workflows/_nightly-hygiene.yml",
-        "@.github/workflows/_nightly-monitors.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/brain-dataset-refresh.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/pr-ai-review-dispatch.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@Makefile",
-        "@docs/runbooks/manual_tools.yml",
-        "apps.browser.main",
-        "apps.core.services.brain.main",
-        "apps.core.worker",
-        "apps.gateway.service.app"
-      ],
-      "via": [
-        "apps.core",
-        "apps.core.monitoring"
       ],
       "kind": "import"
     },
@@ -7292,7 +7246,7 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.agents.churn_prophet",
+        "apps.core.agents._namespace_alias",
         "apps.core.agents.code_vulnerability_scanner_agent",
         "apps.core.agents.data_trend_anomaly_agent",
         "apps.core.agents.devops",
@@ -7312,7 +7266,6 @@
         "apps.core.agents.infrastructure.cost_optimization_agent",
         "apps.core.agents.infrastructure.disaster_recovery_agent",
         "apps.core.agents.infrastructure.performance_tuning_agent",
-        "apps.core.agents.insight_mage",
         "apps.core.agents.internet_monitor_agent",
         "apps.core.agents.legacy",
         "apps.core.agents.legacy.system_health_agent",
@@ -7345,12 +7298,11 @@
         "apps.core.agents.syncguard",
         "apps.core.agents.syncguard.syncguard_agent",
         "apps.core.agents.syncguard.tools",
-        "apps.core.agents.user_retention_risk_agent",
-        "apps.core.agents.vulnerability_prophet"
+        "apps.core.agents.user_retention_risk_agent"
       ],
       "kind": "import"
     },
-    "apps.core.agents.churn_prophet": {
+    "apps.core.agents._namespace_alias": {
       "entrypoints": [
         "@.githooks/pre-push",
         "@.github/actions/deep-audit/action.yml",
@@ -7381,9 +7333,8 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.agents",
-        "apps.core.agents.framework.agent_registry",
-        "apps.core.tools.analytics.churn_prophet"
+        "apps.core.agents.data_trend_anomaly_agent",
+        "apps.core.agents.user_retention_risk_agent"
       ],
       "kind": "import"
     },
@@ -7418,8 +7369,8 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.agents.framework.agent_registry",
-        "apps.core.agents.vulnerability_prophet"
+        "apps.core.agents",
+        "apps.core.agents.framework.agent_registry"
       ],
       "kind": "import"
     },
@@ -7454,7 +7405,9 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.agents.insight_mage"
+        "apps.core.agents",
+        "apps.core.agents.framework.agent_registry",
+        "apps.core.tools.analytics.insight_mage"
       ],
       "kind": "import"
     },
@@ -8068,43 +8021,6 @@
         "apps.core",
         "apps.core.api.routes.admin",
         "apps.core.startup.agents"
-      ],
-      "kind": "import"
-    },
-    "apps.core.agents.insight_mage": {
-      "entrypoints": [
-        "@.githooks/pre-push",
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_ci-mirror-sync.yml",
-        "@.github/workflows/_ci-ops-sync.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-db-security.yml",
-        "@.github/workflows/_nightly-governance.yml",
-        "@.github/workflows/_nightly-hygiene.yml",
-        "@.github/workflows/_nightly-monitors.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/brain-dataset-refresh.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/pr-ai-review-dispatch.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@Makefile",
-        "@docs/runbooks/manual_tools.yml",
-        "apps.browser.main",
-        "apps.core.services.brain.main",
-        "apps.core.worker",
-        "apps.gateway.service.app"
-      ],
-      "via": [
-        "apps.core",
-        "apps.core.agents",
-        "apps.core.agents.framework.agent_registry",
-        "apps.core.tools.analytics.insight_mage"
       ],
       "kind": "import"
     },
@@ -9301,42 +9217,9 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.agents.churn_prophet"
-      ],
-      "kind": "import"
-    },
-    "apps.core.agents.vulnerability_prophet": {
-      "entrypoints": [
-        "@.githooks/pre-push",
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_ci-mirror-sync.yml",
-        "@.github/workflows/_ci-ops-sync.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-db-security.yml",
-        "@.github/workflows/_nightly-governance.yml",
-        "@.github/workflows/_nightly-hygiene.yml",
-        "@.github/workflows/_nightly-monitors.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/brain-dataset-refresh.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/pr-ai-review-dispatch.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@Makefile",
-        "@docs/runbooks/manual_tools.yml",
-        "apps.browser.main",
-        "apps.core.services.brain.main",
-        "apps.core.worker",
-        "apps.gateway.service.app"
-      ],
-      "via": [
-        "apps.core",
-        "apps.core.agents"
+        "apps.core.agents",
+        "apps.core.agents.framework.agent_registry",
+        "apps.core.tools.analytics.churn_prophet"
       ],
       "kind": "import"
     },
@@ -11318,7 +11201,6 @@
         "apps.core.api.routes.workspace_feature_routes",
         "apps.core.api.routes.workspaces_route",
         "apps.core.api.routes.zero_cost",
-        "apps.core.api.server",
         "apps.core.api.v1.telemetry",
         "apps.core.app_builder",
         "ops.ci.bandit_sast_guard"
@@ -11357,7 +11239,6 @@
       "via": [
         "apps.core",
         "apps.core.api",
-        "apps.core.api.server",
         "apps.core.app_builder"
       ],
       "kind": "import"
@@ -11568,7 +11449,6 @@
         "apps.core.api.routes.unified_memory_api",
         "apps.core.api.routes.web_ai_proxy",
         "apps.core.api.routes.zero_cost",
-        "apps.core.api.server",
         "apps.core.llm.llm_gateway.completion",
         "apps.core.maintenance_pipeline",
         "apps.core.orchestration.periodic_task_scheduler",
@@ -11644,7 +11524,6 @@
       "via": [
         "apps.core",
         "apps.core.api",
-        "apps.core.api.server",
         "apps.core.app_builder",
         "ops.ci.check_critical_invariants"
       ],
@@ -20169,41 +20048,6 @@
       ],
       "kind": "import"
     },
-    "apps.core.api.server": {
-      "entrypoints": [
-        "@.githooks/pre-push",
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_ci-mirror-sync.yml",
-        "@.github/workflows/_ci-ops-sync.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-db-security.yml",
-        "@.github/workflows/_nightly-governance.yml",
-        "@.github/workflows/_nightly-hygiene.yml",
-        "@.github/workflows/_nightly-monitors.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/brain-dataset-refresh.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/pr-ai-review-dispatch.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@Makefile",
-        "@docs/runbooks/manual_tools.yml",
-        "apps.browser.main",
-        "apps.core.services.brain.main",
-        "apps.core.worker",
-        "apps.gateway.service.app"
-      ],
-      "via": [
-        "apps.core",
-        "apps.core.api"
-      ],
-      "kind": "opaque_subtree"
-    },
     "apps.core.api.v1.telemetry": {
       "entrypoints": [
         "@.githooks/pre-push",
@@ -21792,7 +21636,6 @@
         "apps.core.cache.intelligent_cache_bridge",
         "apps.core.cache.multi_layer_cache",
         "apps.core.cache.predictive_cache_engine",
-        "apps.core.cache.query_cache",
         "apps.core.cache.rate_limit_atomic",
         "apps.core.cache.redis_manager",
         "apps.core.cache.semantic_cache",
@@ -22001,40 +21844,6 @@
         "apps.core.cache.intelligent_cache"
       ],
       "kind": "import"
-    },
-    "apps.core.cache.query_cache": {
-      "entrypoints": [
-        "@.githooks/pre-push",
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_ci-mirror-sync.yml",
-        "@.github/workflows/_ci-ops-sync.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-db-security.yml",
-        "@.github/workflows/_nightly-governance.yml",
-        "@.github/workflows/_nightly-hygiene.yml",
-        "@.github/workflows/_nightly-monitors.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/brain-dataset-refresh.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/pr-ai-review-dispatch.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@Makefile",
-        "@docs/runbooks/manual_tools.yml",
-        "apps.browser.main",
-        "apps.core.services.brain.main",
-        "apps.core.worker",
-        "apps.gateway.service.app"
-      ],
-      "via": [
-        "apps.core"
-      ],
-      "kind": "opaque_subtree"
     },
     "apps.core.cache.rate_limit_atomic": {
       "entrypoints": [
@@ -23814,7 +23623,6 @@
         "apps.core.api.dependencies",
         "apps.core.api.middleware",
         "apps.core.api.routers",
-        "apps.core.api.routes.admin",
         "apps.core.api.routes.admin_auth",
         "apps.core.api.routes.admin_dashboard",
         "apps.core.api.routes.admin_dashboard.endpoints_gate",
@@ -23866,7 +23674,6 @@
         "apps.core.brain.parallel_cloud_router",
         "apps.core.cache.intelligent_cache",
         "apps.core.cache.multi_layer_cache",
-        "apps.core.cache.query_cache",
         "apps.core.cache.redis_manager",
         "apps.core.configuration.config_validator",
         "apps.core.configuration.deployment_fallback_defaults",
@@ -24270,7 +24077,6 @@
       "via": [
         "apps.core",
         "apps.core.api.routes.browser._render_proxy",
-        "apps.core.api.server",
         "apps.core.config",
         "apps.core.configuration.config_fields",
         "apps.core.configuration.config_validator",
@@ -24953,7 +24759,6 @@
         "apps.core.cache.intelligent_cache_bridge",
         "apps.core.health.comprehensive_check",
         "apps.core.health.health_monitor",
-        "apps.core.health_check",
         "apps.core.llm.intent_classification",
         "apps.core.models.pending_tasks",
         "apps.core.services.dynamic_ai.learning_engine",
@@ -25728,7 +25533,6 @@
         "apps.core.api.routes.projects",
         "apps.core.api.routes.selector_healing",
         "apps.core.api.routes.task_gateway",
-        "apps.core.api.server",
         "apps.core.automation.execution_recorder",
         "apps.core.cache.config_cache",
         "apps.core.database",
@@ -29537,8 +29341,7 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.api.dependencies",
-        "apps.core.api.server"
+        "apps.core.api.dependencies"
       ],
       "kind": "import"
     },
@@ -30115,7 +29918,6 @@
         "apps.core.agents.internet_monitor_agent",
         "apps.core.api.routes.admin_dashboard.endpoints_health",
         "apps.core.health.health_monitor",
-        "apps.core.health_check",
         "apps.core.tools.social.telegram_bot.admin_handlers",
         "ops.ops.supreme_ops"
       ],
@@ -30373,42 +30175,6 @@
       "via": [
         "apps.core",
         "apps.core.api.routes.health_aggregation"
-      ],
-      "kind": "import"
-    },
-    "apps.core.health_check": {
-      "entrypoints": [
-        "@.githooks/pre-push",
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_ci-mirror-sync.yml",
-        "@.github/workflows/_ci-ops-sync.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-db-security.yml",
-        "@.github/workflows/_nightly-governance.yml",
-        "@.github/workflows/_nightly-hygiene.yml",
-        "@.github/workflows/_nightly-monitors.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/brain-dataset-refresh.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/pr-ai-review-dispatch.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@Makefile",
-        "@docs/runbooks/manual_tools.yml",
-        "apps.browser.main",
-        "apps.core.services.brain.main",
-        "apps.core.worker",
-        "apps.gateway.service.app"
-      ],
-      "via": [
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "apps.core"
       ],
       "kind": "import"
     },
@@ -30702,7 +30468,6 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.api.server",
         "apps.core.factory",
         "apps.core.runtime.task_executor",
         "apps.core.runtime.task_runtime"
@@ -34505,41 +34270,6 @@
       ],
       "kind": "import"
     },
-    "apps.core.logging_config": {
-      "entrypoints": [
-        "@.githooks/pre-push",
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_ci-mirror-sync.yml",
-        "@.github/workflows/_ci-ops-sync.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-db-security.yml",
-        "@.github/workflows/_nightly-governance.yml",
-        "@.github/workflows/_nightly-hygiene.yml",
-        "@.github/workflows/_nightly-monitors.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/brain-dataset-refresh.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/pr-ai-review-dispatch.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@Makefile",
-        "@docs/runbooks/manual_tools.yml",
-        "apps.browser.main",
-        "apps.core.services.brain.main",
-        "apps.core.worker",
-        "apps.gateway.service.app"
-      ],
-      "via": [
-        "apps.core",
-        "ops.ci.check_import_budget"
-      ],
-      "kind": "import"
-    },
     "apps.core.loop_guard": {
       "entrypoints": [
         "@.githooks/pre-push",
@@ -36192,7 +35922,6 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.api.server",
         "apps.core.app_builder",
         "apps.core.configuration.config_fields",
         "apps.core.configuration.config_validator",
@@ -38721,7 +38450,6 @@
         "apps.core.api.routes.websocket_voice",
         "apps.core.api.routes.workspace_capabilities",
         "apps.core.api.routes.workspaces_route",
-        "apps.core.api.server",
         "apps.core.api.v1.telemetry",
         "apps.core.app_builder",
         "apps.core.automation.dispatcher",
@@ -38742,7 +38470,6 @@
         "apps.core.cache.intelligent_cache",
         "apps.core.cache.intelligent_cache_bridge",
         "apps.core.cache.multi_layer_cache",
-        "apps.core.cache.query_cache",
         "apps.core.cache.redis_manager",
         "apps.core.cache.semantic_cache",
         "apps.core.circles.centers.mcp_center",
@@ -38844,7 +38571,6 @@
         "apps.core.llm.token_deductor",
         "apps.core.localization.bhasha_bot",
         "apps.core.localization.voice_didi",
-        "apps.core.logging_config",
         "apps.core.main",
         "apps.core.maintenance_pipeline",
         "apps.core.mcp_adapters.adapters.lovable_adapter",
@@ -39289,7 +39015,6 @@
       ],
       "via": [
         "apps.core",
-        "apps.core._monitoring_legacy",
         "apps.core.app_builder",
         "apps.core.monitoring"
       ],
@@ -39399,8 +39124,7 @@
         "apps.core",
         "apps.core.api.routes.browser",
         "apps.core.api.routes.browser._policy",
-        "apps.core.api.routes.browser._tasks",
-        "apps.core.api.server"
+        "apps.core.api.routes.browser._tasks"
       ],
       "kind": "import"
     },
@@ -55889,7 +55613,6 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.api.server",
         "apps.core.lifespan"
       ],
       "kind": "import"

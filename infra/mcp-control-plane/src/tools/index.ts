@@ -50,6 +50,7 @@ import { registerPlanningTools } from "./planning.tools.js";
 import { registerTinyBrainTools } from "./tiny_brain.tools.js";
 import { registerHuggingFaceTools } from "./huggingface.tools.js";
 import { registerColabTools } from "./colab.tools.js";
+import { registerBrowserTools } from "./browser.tools.js"; // B.1/V.10 live browser proxy
 import { registerMasterDiagnoseTools } from "./master_diagnose.tools.js";
 import { registerIntegrationTools } from "./integrations.tools.js";
 
@@ -166,6 +167,7 @@ export async function registerAllTools(
   registerTinyBrainTools(server);
   await registerHuggingFaceTools(server);
   registerColabTools(server);
+  registerBrowserTools(server);
 
   // ── Additional 3rd-Party Integrations & Core Actions
   await registerIntegrationTools(server);

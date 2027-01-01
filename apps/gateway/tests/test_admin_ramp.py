@@ -608,40 +608,12 @@ class TestSystemAlerts:
         assert resp.status_code == 200
         assert resp.json()["alerts"][0]["id"] == "a1"
 
-    def test_create_alert_401_when_key_not_configured(self, client, monkeypatch):
-        self._settings(monkeypatch, None)
+    def test_create_alert_route_retired_c3(self, client):
+        # বাংলা (C.3 2027-01-02): deprecated POST /api/admin/alerts retire —
+        # canonical ingestion POST /api/v1/admin/alerts (internal.py)।
+        # GET /api/admin/alerts আছে বলে POST-এ 405 (path আছে, method নেই)।
         resp = client.post("/api/admin/alerts", json={"level": "warn", "message": "m"})
-        assert resp.status_code == 401
-
-    def test_create_alert_401_wrong_key(self, client, monkeypatch):
-        from pydantic import SecretStr
-
-        self._settings(monkeypatch, SecretStr("right-key"))
-        resp = client.post(
-            "/api/admin/alerts",
-            json={"level": "warn", "message": "m"},
-            headers={"x-api-key": "wrong-key"},
-        )
-        assert resp.status_code == 401
-        assert resp.json()["detail"] == "Invalid internal API key"
-
-    def test_create_alert_success(self, client, monkeypatch):
-        from pydantic import SecretStr
-
-        self._settings(monkeypatch, SecretStr("right-key"))
-        session = FakeSession()
-        self._patch_db(monkeypatch, session)
-        resp = client.post(
-            "/api/admin/alerts",
-            json={"level": "warn", "message": "hello"},
-            headers={"x-api-key": "right-key"},
-        )
-        assert resp.status_code == 200
-        body = resp.json()
-        assert body["status"] == "success"
-        assert body["id"]
-        assert session.commits == 1
-        assert session.added[0].level == "warn"
+        assert resp.status_code == 405
 
     def test_resolve_alert_success(self, client, monkeypatch):
         session = FakeSession(results=[FakeResult(rows=[])])

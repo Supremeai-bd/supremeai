@@ -12,14 +12,14 @@ class TestBehavioralScorer:
 
     def test_scorer_initialization(self):
         """Test scorer initializes with default weights."""
-        from core.agents.churn_prophet import BehavioralScorer
+        from core.agents.user_retention_risk_agent import BehavioralScorer
 
         scorer = BehavioralScorer()
         assert scorer is not None
 
     def test_scorer_custom_weights(self):
         """Test scorer with custom weights."""
-        from core.agents.churn_prophet import BehavioralScorer
+        from core.agents.user_retention_risk_agent import BehavioralScorer
 
         custom_weights = {"login_frequency": 0.5, "session_duration": 0.3, "feature_usage": 0.2}
         scorer = BehavioralScorer(weights=custom_weights)
@@ -28,7 +28,7 @@ class TestBehavioralScorer:
 
     def test_calculate_score(self):
         """Test score calculation."""
-        from core.agents.churn_prophet import BehavioralScorer
+        from core.agents.user_retention_risk_agent import BehavioralScorer
 
         scorer = BehavioralScorer()
 
@@ -49,7 +49,7 @@ class TestUserSegment:
 
     def test_segment_regular_user(self):
         """Test regular user segmentation."""
-        from core.agents.churn_prophet import BehavioralScorer
+        from core.agents.user_retention_risk_agent import BehavioralScorer
 
         scorer = BehavioralScorer()
 
@@ -69,7 +69,7 @@ class TestChurnRiskScore:
 
     def test_churn_risk_score_creation(self):
         """Test creating a churn risk score."""
-        from core.agents.churn_prophet import ChurnRiskScore, RiskLevel, UserSegment
+        from core.agents.user_retention_risk_agent import ChurnRiskScore, RiskLevel, UserSegment
 
         score = ChurnRiskScore(
             user_id="test-user",
@@ -91,7 +91,7 @@ class TestRetentionStrategy:
 
     def test_strategy_initialization(self):
         """Test strategy initializes."""
-        from core.agents.churn_prophet import RetentionStrategy, RiskLevel
+        from core.agents.user_retention_risk_agent import RetentionStrategy, RiskLevel
 
         strategy = RetentionStrategy(
             user_id="test-user",
@@ -121,7 +121,7 @@ class TestChurnProphet:
 
     def test_churn_prophet_initialization(self, mock_llm_router):
         """Test ChurnProphet initializes correctly."""
-        from core.agents.churn_prophet import ChurnProphet
+        from core.agents.user_retention_risk_agent import ChurnProphet
 
         prophet = ChurnProphet(db=MagicMock())
         assert prophet is not None
@@ -129,7 +129,7 @@ class TestChurnProphet:
     @pytest.mark.asyncio
     async def test_analyze_user(self, mock_llm_router):
         """Test user analysis."""
-        from core.agents.churn_prophet import ChurnProphet
+        from core.agents.user_retention_risk_agent import ChurnProphet
 
         mock_db_instance = AsyncMock()
         mock_collection = AsyncMock()
@@ -155,7 +155,7 @@ class TestChurnProphet:
     @pytest.mark.asyncio
     async def test_batch_analyze(self, mock_llm_router):
         """Test batch user analysis."""
-        from core.agents.churn_prophet import ChurnProphet
+        from core.agents.user_retention_risk_agent import ChurnProphet
 
         mock_db_instance = AsyncMock()
         mock_cache = AsyncMock()
@@ -180,7 +180,7 @@ class TestChurnProphetIntegration:
 
     def test_get_churn_prophet_factory(self):
         """Test the get_churn_prophet factory function."""
-        from core.agents.churn_prophet import get_churn_prophet
+        from core.agents.user_retention_risk_agent import get_churn_prophet
 
         # The factory function should exist
         assert callable(get_churn_prophet)

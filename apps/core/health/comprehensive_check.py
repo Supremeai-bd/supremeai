@@ -2,8 +2,8 @@
 
 বাংলা মন্তব্য: এই মডিউলটি পূর্বের `core/health_check.py`-এর পূর্ণ বাস্তবায়ন — রুল-১০/১২ অনুযায়ী
 `core/health/` package-এর ভেতরে স্থানান্তরিত। একক public API এখন `core.health.health_monitor`
-(get_health_monitor() singleton) — এই ভারী চেকার তার "ভেতরে"। পুরনো নাম-চুক্তি
-`core.health_check` একটি legacy re-export shim দিয়ে রক্ষা (নতুন direct-import নিষিদ্ধ)।
+(get_health_monitor() singleton) — এই ভারী চেকার তার "ভেতরে"। পুরনো `core.health_check` shim মুছে দেওয়া হয়েছে (C.1 2027-01-02) —
+canonical-ই একমাত্র import পথ।
 
 Key Components:
 - `HealthStatus`: হেল্থ স্ট্যাটাসের জন্য enum (canonical vocabulary — Issues #1096, #1102)।

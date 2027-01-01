@@ -223,26 +223,3 @@ def test_tower_semantic_capacity_default_is_20():
     assert "const DEFAULT_MAX_ENTRIES = 20;" in src
     assert "SEMANTIC_CACHE_MAX_ENTRIES" in src
     assert "Math.max(3, Math.min(10, maxEntries()))" in src
-
-
-# ── E. QueryCache = deprecation ঘোষিত (0 production consumer, AST-ভেরিফায়েড) ────
-
-
-# বাংলা (P1-১): এই টেস্টটি ইচ্ছাকৃতভাবে deprecated API ডাকে — তাই যে সতর্কতা
-# এখানে জন্মায় সেটি "লুকানো deprecation" নয়, বরং পরীক্ষার বিষয়বস্তু।
-@pytest.mark.filterwarnings("ignore:core.cache.query_cache:DeprecationWarning")
-def test_query_cache_deprecation_declared():
-    """query_cache module deprecation চুক্তি: get_cache() DeprecationWarning দেয়,
-    আচরণ অপরিবর্তিত (বিদ্যমান coverage suite গ্রিন থাকবে)।"""
-    import warnings
-
-    import core.cache.query_cache as qc
-
-    qc._global_cache = None
-    with warnings.catch_warnings(record=True) as w:
-        warnings.simplefilter("always")
-        inst = qc.get_cache()
-    assert any(issubclass(x.category, DeprecationWarning) for x in w)
-    assert inst is qc.get_cache()  # singleton অক্ষত
-    stats = inst.get_stats()
-    assert {"hits", "misses", "hit_rate", "enabled"} <= set(stats)

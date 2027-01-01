@@ -141,4 +141,34 @@ describe('useDialogFocusTrap — shared dialog keyboard contract (#512 P1-37)', 
     fireEvent.keyDown(outerLast, { key: 'Tab' });
     expect(document.activeElement).toBe(outerFirst);
   });
+
+  // বাংলা (plan 3.3 scroll-lock): open হলে body lock, close হলে আগের overflow ফেরত।
+  it('locks body scroll while open and restores overflow on close', () => {
+    const root = document.documentElement;
+    root.style.overflow = 'auto';
+    render(<DialogHarness />);
+    expect(root.style.overflow).toBe('auto');
+    fireEvent.click(screen.getByTestId('dialog-trigger'));
+    expect(root.style.overflow).toBe('hidden');
+    fireEvent.click(screen.getByTestId('dialog-cancel'));
+    expect(root.style.overflow).toBe('auto');
+    root.style.overflow = '';
+  });
+
+  it('keeps scroll locked until the last nested dialog closes (refcount)', () => {
+    const root = document.documentElement;
+    render(
+      <div>
+        <DialogHarness label="outer" />
+        <DialogHarness label="inner" />
+      </div>
+    );
+    fireEvent.click(screen.getByTestId('outer-trigger'));
+    fireEvent.click(screen.getByTestId('inner-trigger'));
+    expect(root.style.overflow).toBe('hidden');
+    fireEvent.click(screen.getByTestId('inner-cancel'));
+    expect(root.style.overflow).toBe('hidden', 'outer still open — lock must hold');
+    fireEvent.click(screen.getByTestId('outer-cancel'));
+    expect(root.style.overflow).toBe('');
+  });
 });

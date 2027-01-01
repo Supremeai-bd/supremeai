@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sys as _sys
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar
@@ -36,6 +37,13 @@ from core.monitoring.logging_config import logger
 
 from brain.model_router import ModelRouter
 from database.tenant_db import TenantAwareFirestore
+
+# Dual-namespace self-alias via shared helper (apps/core/agents/_namespace_alias.py).
+try:
+    from core.agents._namespace_alias import install_dual_namespace_alias
+except ImportError:  # bare-module import context (agents/ on sys.path)
+    from _namespace_alias import install_dual_namespace_alias  # type: ignore[no-redef]
+install_dual_namespace_alias(__name__, "data_trend_anomaly_agent")
 
 T = TypeVar("T", bound="DataTrendAnomalyAgent")
 

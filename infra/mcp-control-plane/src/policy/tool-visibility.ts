@@ -82,8 +82,9 @@ export const STANDARD_CURATED_TOOLS: readonly string[] = [
   "status",
   "system_deep_health",
   "agent_context_bootstrap",
-  "bridge_work",
-  "bridge_submit",
+  // বাংলা (V.8 ghost cleanup 2027-01-02): bridge_work/bridge_submit curated-এ
+  // ছিল কিন্তু Tower-এ কোনো MCP registration নেই (শুধু capability pattern +
+  // tombstone ইতিহাস) — সরানো হলো; classification pattern-গুলো অপরিবর্তিত।
   // system / observability
   "system_inspect",
   "system_summary",
@@ -110,6 +111,7 @@ export const STANDARD_CURATED_TOOLS: readonly string[] = [
   "github_read_artifact",
   "github_search_repos",
   "github_collect_highlights",
+  "github_app_list_installations",
   "github_search_code",
   "github_inspect_pr_diff",
   // render (read)
@@ -134,10 +136,9 @@ export const STANDARD_CURATED_TOOLS: readonly string[] = [
   "cloudflare_worker_status",
   "cloudflare_analytics",
 
-  // ai
-  "ai_analyze_code",
-  "ai_list_providers",
-  "ai_available_providers",
+  // বাংলা (V.8 ghost cleanup 2027-01-02): ai_analyze_code/ai_list_providers/
+  // ai_available_providers সরানো — AI tools ইচ্ছাকৃতভাবে retired (#643,
+  // registerAITools কোনো টুল register করে না; inference agent/Core-এ delegate)।
   // memory / resources / autonomy visibility
   "memory_status",
   "resource_list",
@@ -146,18 +147,9 @@ export const STANDARD_CURATED_TOOLS: readonly string[] = [
   "agent_status",
   "agent_heartbeat",
   "guardian_evaluate_pr",
-  // bridge onboarding (public front door — zero-credential external agents)
-  "bridge_lease_manage",
-  "bridge_guide",
-  "bridge_work_queue",
-  "bridge_work_order",
-  "bridge_submit_patch",
-  "work_claim",
-  // #621: bridge hardening — feedback read-back + claim lease lifecycle
-  "bridge_read_feedback",
-  "bridge_work_renew",
-  "bridge_work_release",
-  "bridge_preflight_validate",
+  // বাংলা (V.8 ghost cleanup 2027-01-02): bridge onboarding/hardening নামগুলো
+  // (bridge_lease_manage … bridge_preflight_validate, work_claim) সরানো —
+  // Tower-এ এদের কোনো MCP registration নেই; bridge কাজ HTTP/DB স্তরে চলে।
   // docs
   "docs_query",
   "docs_search",
@@ -175,6 +167,9 @@ export const STANDARD_CURATED_TOOLS: readonly string[] = [
   // vector memory & search
   "qdrant_search",
   "qdrant_collections",
+  // live browser (B.1/V.10): view=agent read, action=HITL admin write
+  "browser_view",
+  "browser_action",
   // the single sanctioned outbound notify channel
   "notify_telegram",
 ];
@@ -184,6 +179,7 @@ export const CHATGPT_CURATED_TOOLS = STANDARD_CURATED_TOOLS;
 
 /** The mutating tools inside the curated surface (excluded from `readonly`). */
 const MUTATING_TOOLS: readonly string[] = [
+  "browser_action", // B.1/V.10: HITL browser write — never in readonly profile
   // A router is not read-only: through it the caller can reach ANY tool it is
   // RBAC-authorized for, including destructive ones. Keeping it out of the
   // readonly profile preserves that profile's guarantee.

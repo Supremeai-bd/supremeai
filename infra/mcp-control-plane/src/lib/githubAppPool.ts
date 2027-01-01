@@ -83,6 +83,52 @@ export class GitHubAppPool {
     }
   }
 
+  /**
+   * বাংলা (V.9 2027-01-02): configure করা প্রতিটি app slot-এর installation
+   * GitHub থেকে live যাচাই — suspended/active সৎভাবে রিপোর্ট হয়, ব্যর্থ slot
+   * error ফিল্ডে (অন্য slot-গুলো থামে না)। PEM কখনো output-এ যায় না।
+   */
+  async listInstallations(): Promise<InstallationInfo[]> {
+    const out: InstallationInfo[] = [];
+    for (const app of this.apps) {
+      const info: InstallationInfo = {
+        slot: app.slot,
+        app_id: app.appId,
+        installation_id: app.installationId,
+        suspended: null,
+        account_login: null,
+        error: null,
+      };
+      try {
+        const jwt = createAppJwt(app.appId, app.privateKeyPem);
+        const res = await fetch(
+          `https://api.github.com/app/installations/${app.installationId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${jwt}`,
+              Accept: "application/vnd.github+json",
+              "User-Agent": "supremeai-control-tower",
+            },
+          },
+        );
+        if (!res.ok) {
+          info.error = `http_${res.status}`;
+        } else {
+          const data = (await res.json()) as {
+            suspended_at?: string | null;
+            account?: { login?: string };
+          };
+          info.suspended = Boolean(data.suspended_at);
+          info.account_login = data.account?.login ?? null;
+        }
+      } catch (err) {
+        info.error = err instanceof Error ? err.name : "error";
+      }
+      out.push(info);
+    }
+    return out;
+  }
+
   async getToken(): Promise<{ token: string; slot: string } | null> {
     if (this.apps.length === 0) return null;
     const now = Date.now();
@@ -121,6 +167,17 @@ export class GitHubAppPool {
     }
     return null;
   }
+}
+
+export interface InstallationInfo {
+  slot: string;
+  app_id: string;
+  installation_id: string;
+  /** GitHub-এর আসল অবস্থা; lookup ব্যর্থ হলে null (কখনো অনুমান নয়)। */
+  suspended: boolean | null;
+  account_login: string | null;
+  /** ব্যর্থ হলে সৎ কারণ (http_404 / error name); PEM/token কখনো নয়। */
+  error: string | null;
 }
 
 export const sharedGitHubAppPool = new GitHubAppPool();
