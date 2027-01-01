@@ -9,6 +9,25 @@ import {
 } from "../lib/edgeRuntime";
 
 type Dict = Record<string, string>;
+// বাংলা মন্তব্য (#3239): public-mirror-এর SUPPORTED_APP_LANGUAGE_CODES SSOT-এর
+// edge twin। DB অনুপলব্ধ হলে language-switcher না-ভাঙতে এই bundled তালিকা
+// source:'bundled' হিসেবে ফেরত যায়; DB-healthy পথে source:'database' অপরিবর্তিত।
+const BUNDLED_LANGUAGE_CODES = [
+  "en",
+  "bn",
+  "bn-ctg",
+  "bn-syl",
+  "bn-raj",
+  "bn-nkh",
+  "es",
+  "fr",
+  "ar",
+  "hi",
+  "zh",
+  "ja",
+  "de",
+  "pt",
+] as const;
 interface Snapshot {
   source: Dict;
   sourceVersion: string;
@@ -65,15 +84,20 @@ export function createI18nRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
   routes.get("/api/i18n/languages", async (c) => {
     c.header("Cache-Control", "no-store");
     const cfg = resolveSupabaseAdmin(c.env);
-    if (!cfg) return c.json({ error: "Dictionary database unavailable" }, 503);
+    const bundledFallback = () =>
+      c.json(
+        { languages: [...BUNDLED_LANGUAGE_CODES], source: "bundled" },
+        200,
+        { "Cache-Control": "public, max-age=60" },
+      );
+    if (!cfg) return bundledFallback();
     const res = await supabaseAdminRest(
       cfg,
       "ui_translations?select=lang_code&order=lang_code&limit=1000",
       {},
       fetchImpl,
     );
-    if (!res.ok || !Array.isArray(res.data))
-      return c.json({ error: "Dictionary database unavailable" }, 503);
+    if (!res.ok || !Array.isArray(res.data)) return bundledFallback();
     const languages = res.data
       .map((row) => row?.lang_code)
       .filter(

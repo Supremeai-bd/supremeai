@@ -3,7 +3,11 @@ import { resolveServerBackendOrigin } from '../../config/endpoints';
 import type { ApiDeps, ApiEnv } from '../app';
 import { readEnv } from '../app';
 import { EN_DICT } from '../../locales/en';
-import { isSupportedAppLanguage, normalizeSupportedLanguage } from '../../utils/appLanguage';
+import {
+  isSupportedAppLanguage,
+  normalizeSupportedLanguage,
+  SUPPORTED_APP_LANGUAGE_CODES,
+} from '../../utils/appLanguage';
 
 async function fetchFromSupabase(
   supabaseUrl: string,
@@ -116,12 +120,19 @@ export function createI18nRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
 
   // বাংলা মন্তব্য: private/read-only Supabase dictionary index-এর পাতলা relay; AI generation নয়।
   router.get('/api/i18n/languages', async (c) => {
+    // বাংলা মন্তব্য (#3239): DB অনুপলব্ধ হলেই 503 দিয়ে language-switcher ভাঙা হতো
+    // (প্রতি page-load-এ ×৪ ব্যর্থ)। Bundled supported-language SSOT থেকে তালিকা
+    // ফেরত দেওয়া সৎ degradation — DB-healthy পথে source:'database' অপরিবর্তিত।
+    const bundledFallback = () =>
+      c.json({ languages: [...SUPPORTED_APP_LANGUAGE_CODES], source: 'bundled' }, 200, {
+        'Cache-Control': 'public, max-age=60',
+      });
     const url = readEnv(c, 'SUPABASE_URL') || readEnv(c, 'VITE_SUPABASE_URL');
     const key =
       readEnv(c, 'SUPABASE_ANON_KEY') ||
       readEnv(c, 'VITE_SUPABASE_ANON_KEY') ||
       readEnv(c, 'SUPABASE_SERVICE_ROLE_KEY');
-    if (!url || !key) return c.json({ error: 'Language catalog unavailable' }, 503);
+    if (!url || !key) return bundledFallback();
     try {
       const res = await fetchFn(
         `${url.replace(/\/+$/, '')}/rest/v1/ui_translations?select=lang_code&order=lang_code&limit=1000`,
@@ -130,9 +141,9 @@ export function createI18nRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
           signal: AbortSignal.timeout(8000),
         }
       );
-      if (!res.ok) return c.json({ error: 'Language catalog unavailable' }, 503);
+      if (!res.ok) return bundledFallback();
       const rows: unknown = await res.json();
-      if (!Array.isArray(rows)) return c.json({ error: 'Language catalog unavailable' }, 503);
+      if (!Array.isArray(rows)) return bundledFallback();
       const languages = [
         ...new Set(
           rows
@@ -145,7 +156,7 @@ export function createI18nRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
         'Cache-Control': 'public, max-age=300',
       });
     } catch {
-      return c.json({ error: 'Language catalog unavailable' }, 503);
+      return bundledFallback();
     }
   });
 
