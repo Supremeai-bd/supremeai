@@ -1,13 +1,12 @@
 {
-  "_comment": "ECO preset (Decepticon tiered profiles, adapted) — free/cheap-first routing for cost-sensitive serving. Copy to gateway/routing_policy.json, then put real provider keys in env (GROQ_API_KEY, GEMINI_API_KEY, ...): providers without a usable credential are filtered out at boot and recorded (gateway/config.py parse_routing_policy, skipped_endpoints); the web relay always survives. Siblings: routing_policy.max.example.json (quality-first), routing_policy.test.example.json (web-only smoke). বাংলা: ECO = সস্তা/ফ্রি tier আগে — খরচ-সংবেদনশীল serving-এর শুরু বিন্দু; key_type task-chat এই preset-এর high-volume cheap-lane doctrine দেখায়।",
+  "_comment": "ECO preset (Decepticon tiered profiles, adapted) — free/cheap-first routing for cost-sensitive serving. Copy to gateway/routing_policy.json, then put real provider keys in env (OPENROUTER_API_KEY, GEMINI_API_KEY, ...): providers without a usable credential are filtered out at boot and recorded (gateway/config.py parse_routing_policy, skipped_endpoints); the web relay always survives. Siblings: routing_policy.max.example.json (quality-first), routing_policy.test.example.json (web-only smoke). বাংলা: ECO = সস্তা/ফ্রি tier আগে — খরচ-সংবেদনশীল serving-এর শুরু বিন্দু; key_type task-chat এই preset-এর high-volume cheap-lane doctrine দেখায়।",
   "schema_version": "gateway-routing/1",
   "chains": {
     "auto": [
       { "provider": "web", "model": "gemini" },
-      { "provider": "groq", "model": "llama-3.1-8b-instant" },
       { "provider": "gemini", "model": "gemini-2.5-flash" },
       { "provider": "deepseek", "model": "deepseek-chat" },
-      { "provider": "openrouter", "model": "openai/gpt-4o-mini" }
+      { "provider": "openrouter", "model": "nvidia/nemotron-3.5-lightning:free" }
     ]
   },
   "default_chain": "auto",

@@ -87,13 +87,14 @@ class TestGatewayConfig(unittest.TestCase):
         policy_path = REPO_ROOT / "apps" / "gateway" / "routing_policy.json"
         raw = json.loads(policy_path.read_text(encoding="utf-8"))
         # বাংলা (credential-aware chain filtering): env={} দিলে openrouter endpoint
-        # boot-time-এ drop হয় (শুধু `web` সবসময় credentialed) — ফলে claude-sonnet
-        # chain_for পায় না। টেস্ট-মডেলের provider credential দিতে হবে।
+        # boot-time-এ drop হয় (শুধু `web` সবসময় credentialed) — ফলে OpenRouter-এর
+        # free মডেল chain_for পায় না। টেস্ট-মডেলের provider credential দিতে হবে।
+        # বাংলা (#3292): runtime policy-র OpenRouter ধাপ এখন verified-free মডেল।
         cfg = parse_routing_policy(raw, env={"OPENROUTER_API_KEY": "test-routing-key-0123456789"})
-        chain_qual = cfg.chain_for("anthropic/claude-sonnet-4-5")
-        self.assertEqual(chain_qual[0].model, "anthropic/claude-sonnet-4-5")
-        chain_bare = cfg.chain_for("claude-sonnet-4-5")
-        self.assertEqual(chain_bare[0].model, "anthropic/claude-sonnet-4-5")
+        chain_qual = cfg.chain_for("nvidia/nemotron-3.5-lightning:free")
+        self.assertEqual(chain_qual[0].model, "nvidia/nemotron-3.5-lightning:free")
+        chain_bare = cfg.chain_for("nemotron-3.5-lightning:free")
+        self.assertEqual(chain_bare[0].model, "nvidia/nemotron-3.5-lightning:free")
 
     def test_drift_rejection_unknown_provider(self):
         invalid_raw = {
