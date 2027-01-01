@@ -405,14 +405,14 @@
     ]
   },
   "graph": {
-    "modules": 2240,
-    "edges": 5973,
+    "modules": 2241,
+    "edges": 5975,
     "edge_kinds": {
       "dispatch": 407,
       "dynamic": 61,
-      "import": 4583,
+      "import": 4586,
       "shell": 18,
-      "string": 900,
+      "string": 899,
       "type_checking": 4
     }
   },
@@ -482,7 +482,7 @@
   },
   "reachability": {
     "reachable": 2232,
-    "unreachable": 8,
+    "unreachable": 9,
     "reachable_pct": 99.6
   },
   "cycles": {
@@ -837,9 +837,9 @@
     }
   },
   "unreachable_summary": {
-    "total": 8,
+    "total": 9,
     "by_category": {
-      "intentional_isolated": 8
+      "intentional_isolated": 9
     },
     "frozen_in_baseline": 8,
     "actionable_orphans": 0
@@ -849,6 +849,7 @@
     "infra.mcp-control-plane.sidecars.memory.graph_store",
     "infra.mcp-control-plane.sidecars.memory.mcp_server",
     "infra.tiny-brain-distill.evaluate_adapter",
+    "infra.tiny-brain-distill.export_teach_packets",
     "infra.tiny-brain-distill.make_seed_traces",
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
@@ -874,6 +875,11 @@
       "category": "intentional_isolated",
       "reason": "standalone tooling/deploy module under 'infra/' \u2014 not part of the deployment import mesh by design",
       "frozen_in_baseline": true
+    },
+    "infra.tiny-brain-distill.export_teach_packets": {
+      "category": "intentional_isolated",
+      "reason": "standalone tooling/deploy module under 'infra/' \u2014 not part of the deployment import mesh by design",
+      "frozen_in_baseline": false
     },
     "infra.tiny-brain-distill.make_seed_traces": {
       "category": "intentional_isolated",
@@ -1190,7 +1196,6 @@
         "apps.core.api.routes.async_task_router",
         "apps.core.api.routes.auth",
         "apps.core.api.routes.billing_api",
-        "apps.core.api.routes.brain_embed",
         "apps.core.api.routes.branch_conversations",
         "apps.core.api.routes.browser",
         "apps.core.api.routes.browser._automation",
@@ -2150,6 +2155,7 @@
         "apps.core.services.brain.schemas",
         "apps.core.services.brain.security_policy",
         "apps.core.services.brain.semantic_encoder",
+        "apps.core.services.brain.teaching_verifier",
         "apps.core.services.brain.trusted_verifiers",
         "apps.core.services.brain.visual_advisory",
         "apps.core.services.brain.voice_stream",
@@ -4601,7 +4607,6 @@
         "apps.core.api.routes.async_task_router",
         "apps.core.api.routes.auth",
         "apps.core.api.routes.billing_api",
-        "apps.core.api.routes.brain_embed",
         "apps.core.api.routes.branch_conversations",
         "apps.core.api.routes.browser",
         "apps.core.api.routes.browser._automation",
@@ -5561,6 +5566,7 @@
         "apps.core.services.brain.schemas",
         "apps.core.services.brain.security_policy",
         "apps.core.services.brain.semantic_encoder",
+        "apps.core.services.brain.teaching_verifier",
         "apps.core.services.brain.trusted_verifiers",
         "apps.core.services.brain.visual_advisory",
         "apps.core.services.brain.voice_stream",
@@ -11152,7 +11158,6 @@
         "apps.core.api.routes.async_task_router",
         "apps.core.api.routes.auth",
         "apps.core.api.routes.billing_api",
-        "apps.core.api.routes.brain_embed",
         "apps.core.api.routes.branch_conversations",
         "apps.core.api.routes.browser",
         "apps.core.api.routes.browser._automation",
@@ -11808,7 +11813,6 @@
         "apps.core.api.routes.async_task_router",
         "apps.core.api.routes.auth",
         "apps.core.api.routes.billing_api",
-        "apps.core.api.routes.brain_embed",
         "apps.core.api.routes.branch_conversations",
         "apps.core.api.routes.browser",
         "apps.core.api.routes.browser._automation",
@@ -13985,43 +13989,6 @@
       "kind": "import"
     },
     "apps.core.api.routes.billing_api": {
-      "entrypoints": [
-        "@.githooks/pre-push",
-        "@.github/actions/deep-audit/action.yml",
-        "@.github/actions/sync-pr-queue/action.yml",
-        "@.github/constitution/rules.yml",
-        "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_ci-mirror-sync.yml",
-        "@.github/workflows/_ci-ops-sync.yml",
-        "@.github/workflows/_nightly-audits.yml",
-        "@.github/workflows/_nightly-db-security.yml",
-        "@.github/workflows/_nightly-governance.yml",
-        "@.github/workflows/_nightly-hygiene.yml",
-        "@.github/workflows/_nightly-monitors.yml",
-        "@.github/workflows/_nightly-registries.yml",
-        "@.github/workflows/_nightly-tests.yml",
-        "@.github/workflows/brain-dataset-refresh.yml",
-        "@.github/workflows/ci-pr.yml",
-        "@.github/workflows/ops-maintenance.yml",
-        "@.github/workflows/pr-ai-review-dispatch.yml",
-        "@.github/workflows/pr-ai-review.yml",
-        "@.github/workflows/unified-pipeline.yml",
-        "@Makefile",
-        "@docs/runbooks/manual_tools.yml",
-        "apps.browser.main",
-        "apps.core.services.brain.main",
-        "apps.core.worker",
-        "apps.gateway.service.app"
-      ],
-      "via": [
-        "apps.core",
-        "apps.core.api",
-        "apps.core.api.routers",
-        "apps.core.api.routes"
-      ],
-      "kind": "import"
-    },
-    "apps.core.api.routes.brain_embed": {
       "entrypoints": [
         "@.githooks/pre-push",
         "@.github/actions/deep-audit/action.yml",
@@ -18144,8 +18111,7 @@
         "apps.core.api",
         "apps.core.api.routers",
         "apps.core.api.routes",
-        "apps.core.api.routes.workspace_feature_routes",
-        "apps.gateway.service.compat.admin_console"
+        "apps.core.api.routes.workspace_feature_routes"
       ],
       "kind": "import"
     },
@@ -25315,7 +25281,8 @@
         "apps.core.security.scanning.secret_scanner",
         "apps.core.security.tool_gateway",
         "apps.core.self_evolution.digital_twin",
-        "apps.core.services.brain.main"
+        "apps.core.services.brain.main",
+        "apps.core.services.brain.teaching_verifier"
       ],
       "kind": "import"
     },
@@ -31221,6 +31188,7 @@
         "apps.core.services.brain.golden_eval",
         "apps.core.services.brain.golden_goal_contract",
         "apps.core.services.brain.main",
+        "apps.core.services.brain.teaching_verifier",
         "apps.core.services.brain.voice_stream"
       ],
       "kind": "import"
@@ -38626,7 +38594,6 @@
         "apps.core.api.routes.async_task_router",
         "apps.core.api.routes.auth",
         "apps.core.api.routes.billing_api",
-        "apps.core.api.routes.brain_embed",
         "apps.core.api.routes.branch_conversations",
         "apps.core.api.routes.browser",
         "apps.core.api.routes.browser._automation",
@@ -50133,6 +50100,7 @@
         "apps.core.services.brain.schemas",
         "apps.core.services.brain.security_policy",
         "apps.core.services.brain.semantic_encoder",
+        "apps.core.services.brain.teaching_verifier",
         "apps.core.services.brain.trusted_verifiers",
         "apps.core.services.brain.visual_advisory",
         "apps.core.services.brain.voice_stream",
@@ -50927,6 +50895,7 @@
         "apps.core.services.brain.golden_eval",
         "apps.core.services.brain.golden_goal_contract",
         "apps.core.services.brain.main",
+        "apps.core.services.brain.teaching_verifier",
         "apps.core.services.brain.voice_stream",
         "ops.ci.capture_impact_failure"
       ],
@@ -50998,7 +50967,8 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.services.brain.main"
+        "apps.core.services.brain.main",
+        "apps.core.services.brain.teaching_verifier"
       ],
       "kind": "import"
     },
@@ -51033,8 +51003,42 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.api.routes.brain_embed",
         "apps.core.services.brain.experience_store"
+      ],
+      "kind": "import"
+    },
+    "apps.core.services.brain.teaching_verifier": {
+      "entrypoints": [
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/_cd-deploy.yml",
+        "@.github/workflows/_ci-mirror-sync.yml",
+        "@.github/workflows/_ci-ops-sync.yml",
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-governance.yml",
+        "@.github/workflows/_nightly-hygiene.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/ops-maintenance.yml",
+        "@.github/workflows/pr-ai-review-dispatch.yml",
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml",
+        "apps.browser.main",
+        "apps.core.services.brain.main",
+        "apps.core.worker",
+        "apps.gateway.service.app"
+      ],
+      "via": [
+        "apps.core",
+        "apps.core.services.brain.main"
       ],
       "kind": "import"
     },
@@ -51070,7 +51074,8 @@
       "via": [
         "apps.core",
         "apps.core.services.brain.golden_outcomes",
-        "apps.core.services.brain.main"
+        "apps.core.services.brain.main",
+        "apps.core.services.brain.teaching_verifier"
       ],
       "kind": "import"
     },
@@ -68426,7 +68431,6 @@
         "apps.gateway.dual_pool_priority_router",
         "apps.gateway.service.app",
         "apps.gateway.service.chat_completion",
-        "apps.gateway.service.compat.admin_console",
         "apps.gateway.service.embeddings",
         "apps.gateway.service.image_generation",
         "apps.gateway.service.model_binding_store",
@@ -69661,6 +69665,7 @@
       ],
       "via": [
         "infra.tiny-brain-distill.evaluate_adapter",
+        "infra.tiny-brain-distill.export_teach_packets",
         "infra.tiny-brain-distill.ingest_failure_trace"
       ],
       "kind": "import"
