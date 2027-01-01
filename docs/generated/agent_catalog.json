@@ -1,11 +1,11 @@
 {
   "counts": {
     "manual_missing_on_disk": 0,
-    "manual_tools": 82,
+    "manual_tools": 83,
     "ops_cli": 337,
-    "tower_tools": 222
+    "tower_tools": 225
   },
-  "generatedAt": "2027-01-01T21:28:57Z",
+  "generatedAt": "2027-01-01T22:36:40Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -37,16 +37,14 @@
       "supports_json": false
     },
     {
-      "flags": [
-        "--dry-run",
-        "--json"
-      ],
+      "flags": [],
       "has_format_flag": false,
-      "has_main": true,
+      "has_main": false,
       "manual": null,
+      "parse_error": true,
       "path": "ops/ci/active_slot_status.py",
-      "purpose": "Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summary.",
-      "supports_json": true
+      "purpose": "",
+      "supports_json": false
     },
     {
       "flags": [
@@ -4511,6 +4509,20 @@
       "wire_name": "autonomy_status"
     },
     {
+      "description": "Drive the live browser (HITL — admin scope required): create/act/pause/resume/close owner-scoped browser sessions via the browser service. Without a verified admin scope this tool refuses.",
+      "domain": "browser",
+      "name": "browser.action",
+      "source_file": "browser.tools.ts",
+      "wire_name": "browser_action"
+    },
+    {
+      "description": "List live browser sessions owned by the Tower service owner on the browser service (Read-Only). Disabled honestly when no owner-proof secret is configured.",
+      "domain": "browser",
+      "name": "browser.view",
+      "source_file": "browser.tools.ts",
+      "wire_name": "browser_view"
+    },
+    {
       "description": "Look up a semantically similar cached answer for a question in the Qdrant semantic cache (#1522); falls back to char-trigram lexical similarity when no embedding provider is configured (result honestly labels which embedder ran). A hit avoids the Redis-backed downstream path entirely.",
       "domain": "cache",
       "name": "cache.semantic_lookup",
@@ -5020,6 +5032,13 @@
       "name": "github.workflow_runs",
       "source_file": "github.tools.ts",
       "wire_name": "github_workflow_runs"
+    },
+    {
+      "description": "List configured GitHub App installations (pool slots) with live suspended/active state verified against GitHub (Read-Only). Never returns private keys or tokens.",
+      "domain": "github_app",
+      "name": "github_app.list_installations",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_app_list_installations"
     },
     {
       "description": "Call any Graphify MCP tool directly using the Infisical Graphify token (e.g. query_graph, search, list_repositories, graphify_trace, recall, remember). Defaults to Supremeai-bd/supremeai repository; pass repository: 'public' or repository_id: '7968140b-ae7a-45c5-8484-47525beacd35' for supremeai-publ",
