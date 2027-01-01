@@ -9,8 +9,9 @@ core-রুটের (apps/core/api/routes/media.py) চুক্তি-টু�
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-from gateway.service import app as app_module
 from gateway.tests.api._route_introspection import app_effective_routes, route_path
+
+from gateway.service import app as app_module
 
 
 def _post(client: TestClient, body: dict):

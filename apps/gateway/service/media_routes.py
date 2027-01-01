@@ -39,7 +39,10 @@ _AUTHOR_TIMEOUT_S = float(os.getenv("CODE_TO_IMAGE_AUTHOR_TIMEOUT_S", "40"))
 def _author_llm_call():
     """ModelRouter-ভিত্তিক এক-শট কল (lazy); router না থাকলে/mode off হলে ``None``।"""
     try:
-        from core.brain.visual_gen.svg_author import default_llm_call, svg_authoring_mode
+        from core.brain.visual_gen.svg_author import (
+            default_llm_call,
+            svg_authoring_mode,
+        )
 
         return default_llm_call() if svg_authoring_mode() != "off" else None
     except Exception:  # noqa: BLE001 — লেন ঐচ্ছিক, কখনো রুট ভাঙবে না
