@@ -24,6 +24,7 @@ import logging
 import math
 import os
 import wave
+from array import array
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from io import BytesIO
@@ -34,6 +35,10 @@ logger = logging.getLogger(__name__)
 DEFAULT_SAMPLE_RATE = 16000
 FRAME_SECONDS_DEFAULT = 0.1
 _DBFS_FLOOR = -120.0
+# বাংলা মন্তব্য (plan 0.2): tinylid-এর জন্য প্রথম ~1s audio জমিয়ে detect করা হয়
+# (upstream নির্দেশনা: "call it once a few seconds were spoken" — 1s হলো streaming-এর
+# latency/accuracy আপস; কম হলে session শুরুর আগে নিশ্চিন্ত হওয়া যায়, বেশি হলে partial দেরি)।
+TINYLID_DETECT_MIN_SECONDS = 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -160,6 +165,28 @@ def events_to_text(raw: Any) -> str:
     return final.strip()
 
 
+def has_eou_event(raw: Any) -> bool:
+    """TinyASR session events-এ library-র নিজের end-of-turn (`eou`) আছে কিনা।
+
+    বাংলা মন্তব্য (plan 0.2): upstream session logic-এ Silero VAD + end-of-turn
+    head থাকে — `{"type":"eou","at":3.1,"p":0.93}` মানে বক্তা থামার সিদ্ধান্ত
+    library-ই নিয়েছে। শুধু energy-hangover-এর ওপর নির্ভর না করে processor
+    এই সংকেতেও turn শেষ করতে পারে (consume_end_of_turn দেখুন)।
+    """
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8", errors="replace")
+    if isinstance(raw, str):
+        try:
+            events = json.loads(raw)
+        except json.JSONDecodeError:
+            return False
+    else:
+        events = raw
+    if not isinstance(events, list):
+        return False
+    return any(isinstance(e, dict) and e.get("type") == "eou" for e in events)
+
+
 # ---------------------------------------------------------------------------
 # PersonaPlex-style pinned context (system pin + sliding window)
 # ---------------------------------------------------------------------------
@@ -241,6 +268,7 @@ class VoiceStreamConfig:
     tinyasr_lib: str = ""
     tinyasr_model: str = ""
     tinyasr_vad: str = ""
+    tinylid_model: str = ""  # tinylid.bin পথ — না থাকলে hint-language fallback (plan 0.2)
 
     @property
     def frame_len(self) -> int:
@@ -258,6 +286,7 @@ class VoiceStreamConfig:
             tinyasr_lib=str(source.get("SUPREMEAI_BRAIN_TINYASR_LIB") or ""),
             tinyasr_model=str(source.get("SUPREMEAI_BRAIN_TINYASR_MODEL") or ""),
             tinyasr_vad=str(source.get("SUPREMEAI_BRAIN_TINYASR_VAD") or ""),
+            tinylid_model=str(source.get("SUPREMEAI_BRAIN_TINYLID_MODEL") or ""),
         )
 
 
@@ -266,7 +295,9 @@ class VoiceTurnSegmenter:
 
     def __init__(self, config: VoiceStreamConfig) -> None:
         self._cfg = config
-        self._buf: list[int] = []
+        # বাংলা মন্তব্য (plan 0.2): PCM16 accumulate করতে array('h') — 60s turn-এ
+        # list[int]-এর Python-int অবজেক্টগুলোর (প্রতি sample ~28B) বদলে C buffer।
+        self._buf: array[int] = array("h")
         self._speech = 0
         self._frames = 0
         self._silence_run = 0
@@ -277,7 +308,7 @@ class VoiceTurnSegmenter:
         return self._in_turn
 
     def _reset(self) -> None:
-        self._buf = []
+        self._buf = array("h")
         self._speech = 0
         self._frames = 0
         self._silence_run = 0
@@ -299,7 +330,7 @@ class VoiceTurnSegmenter:
             if not is_speech:
                 return None
             self._in_turn = True
-            self._buf = list(samples)
+            self._buf = array("h", samples)
             self._speech = 1
             self._frames = 1
             self._silence_run = 0
@@ -355,25 +386,92 @@ class NullASRBackend:
         return _unavailable("ASR_NOT_CONFIGURED")
 
 
+def _tinylid_detect_with_lib(
+    lib: Any, ctypes: Any, model: Any, audio_f32: array[float], candidates: str
+) -> str | None:
+    """`tinylid_detect` এর ctypes wrapper (plan 0.2) — fake lib দিয়েও testable।
+
+    Signature (upstream tinylid.h):
+    `int32_t tinylid_detect(m, audio, n, candidates, lang_out, lang_len, p_out)`
+    — return 1 = ভাষা পাওয়া গেছে (lang_out-এ code), 0 = speech নেই, -1 = error।
+    কোনো ব্যর্থতাই exception নয়: None মানে caller hint-language-এ fallback করে।
+    """
+    try:
+        lib.tinylid_detect.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_float),
+            ctypes.c_size_t,
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_float),
+        ]
+        lib.tinylid_detect.restype = ctypes.c_int
+        lang_out = ctypes.create_string_buffer(32)
+        p_out = ctypes.c_float(0.0)
+        buffer = (ctypes.c_float * len(audio_f32)).from_buffer(audio_f32)
+        rc = lib.tinylid_detect(
+            model,
+            buffer,
+            len(audio_f32),
+            candidates.encode("utf-8"),
+            lang_out,
+            32,
+            ctypes.byref(p_out),
+        )
+        if rc != 1:
+            return None
+        lang = lang_out.value.decode("utf-8", errors="replace").strip()
+        return lang or None
+    except Exception:  # noqa: BLE001 - detect ব্যর্থতা = hint fallback, crash নয়
+        return None
+
+
 class TinyASRBackend:
     """TinyASR C-API ctypes bridge (lazy, env-gated)।
 
     lib/model/vad path না থাকলে বা load ব্যর্থ হলে সবসময় honest unavailable —
     কোনো অবস্থাতেই বানানো text নয়। Streaming calls (`tinyasr_session_push`)
     blocking, তাই caller (websocket route) এটি background thread-এ চালাবে।
+
+    বাংলা মন্তব্য (plan 0.2, .so নির্দেশনা): upstream `Cargo.toml`-এর crate-type
+    `["rlib", "staticlib"]` — default build `libtinyasr.a` দেয়, `CDLL` তা লোড
+    করতে পারে না। `SUPREMEAI_BRAIN_TINYASR_LIB`-এর জন্য shared library বানান:
+    upstream-এর `web/wasm` crate-টি native target-এ build করলে cdylib পাওয়া
+    যায় (অথবা crate-type-এ `"cdylib"` যোগ করে `cargo build --release`)।
+    `.a` ফাইল দিলে load ব্যর্থ হয়ে সৎ unavailable আসবে — crash নয়।
     """
 
-    def __init__(self, *, lib_path: str = "", model_path: str = "", vad_path: str = "", threads: int = 4) -> None:
+    def __init__(
+        self,
+        *,
+        lib_path: str = "",
+        model_path: str = "",
+        vad_path: str = "",
+        threads: int = 4,
+        tinylid_path: str = "",
+        language_hints: Sequence[str] = ("bn", "en"),
+        sample_rate: int = DEFAULT_SAMPLE_RATE,
+    ) -> None:
         self._lib_path = str(lib_path or "")
         self._model_path = str(model_path or "")
         self._vad_path = str(vad_path or "")
         self._threads = max(1, int(threads))
+        self._tinylid_path = str(tinylid_path or "")
+        self._language_hints = tuple(str(h).strip() for h in language_hints if str(h).strip())
+        self._sample_rate = max(8000, int(sample_rate))
         self._lib: Any = None
         self._ctypes: Any = None
         self._models: Any = None
         self._session: Any = None
+        self._tinylid: Any = None
+        self._tinylid_error = ""
         self._language = ""
         self._load_error = ""
+        # বাংলা মন্তব্য (plan 0.2): tinylid থাকলে session শুরুর আগে প্রথম ~1s
+        # audio এখানে জমে; detect-এর পর replay হয়ে আসল session-এ যায়।
+        self._pending: array[int] | None = None
+        self._eou_seen = False
 
     def _ensure_lib(self) -> bool:
         if self._lib is not None:
@@ -406,10 +504,55 @@ class TinyASRBackend:
             self._ctypes = ctypes
             self._lib = lib
             self._models = models
+            self._load_tinylid(lib, ctypes)
             return True
         except Exception as exc:  # noqa: BLE001 — honest unavailable, কখনো crash নয়
             self._load_error = f"{type(exc).__name__}: {exc}"
             return False
+
+    def _load_tinylid(self, lib: Any, ctypes: Any) -> None:
+        """tinylid.bin load — ব্যর্থ হলে অ-fatal: hint-language পথেই session চলবে।
+
+        বাংলা মন্তব্য (plan 0.2): tinylid upstream-এ আলাদা মডেল ফাইল
+        (`tinylid_load(bytes, len)`), একই static library-তে। Silero VAD থাকলে
+        `tinylid_set_vad`-এ bytes দিয়ে detect-এর নির্ভুলতা বাড়ে (header সুপারিশ)।
+        """
+        if not self._tinylid_path:
+            return
+        try:
+            with open(self._tinylid_path, "rb") as fh:
+                data = fh.read()
+            lib.tinylid_load.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
+            lib.tinylid_load.restype = ctypes.c_void_p
+            model = lib.tinylid_load(data, len(data))
+            if not model:
+                self._tinylid_error = "tinylid_load failed"
+                return
+            lib.tinylid_set_threads.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+            lib.tinylid_set_threads.restype = None
+            lib.tinylid_set_threads(model, self._threads)
+            if self._vad_path:
+                try:
+                    with open(self._vad_path, "rb") as fh:
+                        vad_bytes = fh.read()
+                    lib.tinylid_set_vad.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+                    lib.tinylid_set_vad.restype = ctypes.c_int
+                    lib.tinylid_set_vad(model, vad_bytes, len(vad_bytes))
+                except Exception:  # noqa: BLE001 - VAD ছাড়াও detect চলে (raw audio)
+                    logger.debug("tinylid_set_vad unavailable; detect on raw audio", exc_info=True)
+            self._tinylid = model
+        except Exception as exc:  # noqa: BLE001 - tinylid অ-fatal, hint fallback যথেষ্ট
+            self._tinylid_error = f"{type(exc).__name__}: {exc}"
+            self._tinylid = None
+
+    def _detect_language(self, pending: array[int]) -> str | None:
+        if self._tinylid is None or self._lib is None or self._ctypes is None:
+            return None
+        audio = array("f", (float(s) / 32768.0 for s in pending))
+        candidates = ",".join(self._language_hints)
+        return _tinylid_detect_with_lib(
+            self._lib, self._ctypes, self._tinylid, audio, candidates
+        )
 
     def available(self) -> bool:
         return self._ensure_lib()
@@ -417,8 +560,19 @@ class TinyASRBackend:
     def begin_turn(self, language: str) -> None:
         self._language = str(language or "")
         self._session = None
+        self._pending = None
+        self._eou_seen = False
         if not self._ensure_lib():
             return
+        if self._tinylid is not None and self._language_hints:
+            # বাংলা মন্তব্য (plan 0.2): upstream নিয়ম "one language per recognition"
+            # আর tinylid-ই ভাষা বেছে নেয় — session এখনই নয়, প্রথম ~1s জমিয়ে
+            # detect করে তারপর session (push_frame-এ _start_session_from_pending)।
+            self._pending = array("h")
+            return
+        self._new_session(self._language)
+
+    def _new_session(self, language: str) -> bool:
         ctypes = self._ctypes
         try:
             self._lib.tinyasr_session_new.restype = ctypes.c_void_p
@@ -428,30 +582,69 @@ class TinyASRBackend:
             ]
             err = ctypes.create_string_buffer(512)
             session = self._lib.tinyasr_session_new(
-                self._models, self._language.encode("utf-8"), None, 0, 0, err, 512
+                self._models, language.encode("utf-8"), None, 0, 0, err, 512
             )
             self._session = session or None
             if not session:
                 self._load_error = err.value.decode("utf-8", errors="replace") or "tinyasr_session_new failed"
+                return False
+            return True
         except Exception:  # noqa: BLE001
             self._session = None
+            return False
 
     def push_frame(self, pcm16: Sequence[int]) -> str:
+        if self._pending is not None:
+            self._pending.extend(int(s) for s in pcm16)
+            if len(self._pending) < int(self._sample_rate * TINYLID_DETECT_MIN_SECONDS):
+                return ""
+            return self._start_session_from_pending()
+        return self._push_raw(pcm16)
+
+    def _start_session_from_pending(self) -> str:
+        """জমানো audio-তে tinylid detect → session → buffered audio replay।"""
+        pending = self._pending
+        self._pending = None
+        detected = self._detect_language(pending) if pending is not None else None
+        fallback = self._language_hints[0] if self._language_hints else "bn"
+        self._language = detected or self._language or fallback
+        if not self._new_session(self._language):
+            return ""
+        if pending is not None and len(pending):
+            return self._push_raw(pending)
+        return ""
+
+    def _push_raw(self, pcm16: Sequence[int]) -> str:
         if self._session is None or self._lib is None:
             return ""
         ctypes = self._ctypes
         try:
             self._lib.tinyasr_session_push.restype = ctypes.c_char_p
             self._lib.tinyasr_session_push.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_float), ctypes.c_size_t]
-            buffer = (ctypes.c_float * len(pcm16))(*[float(s) / 32768.0 for s in pcm16])
-            raw = self._lib.tinyasr_session_push(self._session, buffer, len(pcm16))
+            # বাংলা মন্তব্য (plan 0.2): Python float list → ctypes var-array unpack-এর
+            # বদলে C array('f') buffer — 60s turn-এ লাখো float অবজেক্ট নয়।
+            fbuf = array("f", (float(s) / 32768.0 for s in pcm16))
+            buffer = (ctypes.c_float * len(fbuf)).from_buffer(fbuf)
+            raw = self._lib.tinyasr_session_push(self._session, buffer, len(fbuf))
+            if raw and has_eou_event(raw):
+                self._eou_seen = True
             return events_to_text(raw) if raw else ""
         except Exception:  # noqa: BLE001
             return ""
 
+    def consume_end_of_turn(self) -> bool:
+        """Library-র eou সংকেত একবার পড়ে flag reset করে (processor ব্যবহার করে)।"""
+        seen = self._eou_seen
+        self._eou_seen = False
+        return seen
+
     def finish_turn(self) -> dict[str, Any]:
         if not self._ensure_lib():
             return _unavailable(self._load_error or "TINYASR_UNAVAILABLE")
+        if self._pending is not None:
+            # বাংলা মন্তব্য: ছোট turn (<1s) — detect force করে (hint fallback-সহ)
+            # session বানিয়ে buffered audio push, তারপর নিচের finish স্বাভাবিক।
+            self._start_session_from_pending()
         text = ""
         ctypes = self._ctypes
         try:
@@ -620,6 +813,12 @@ class VoiceTurnProcessor:
             partial = self._backend.push_frame(samples)
             if partial:
                 events.append({"type": "partial", "text": partial})
+            # বাংলা মন্তব্য (plan 0.2): library-র নিজের end-of-turn (eou) এলে
+            # energy-hangover-এর অপেক্ষা না করে turn শেষ করো। duck-typed —
+            # অন্য backend-গুলোতে এই method নেই, আচরণ অপরিবর্তিত।
+            consume_eou = getattr(self._backend, "consume_end_of_turn", None)
+            if segment is None and callable(consume_eou) and consume_eou() and segmenter.in_turn:
+                segment = segmenter.flush()
         if segment is not None:
             finish = self._backend.finish_turn()
             self._turn_open = False
@@ -683,6 +882,9 @@ def build_processor_from_env(
             lib_path=config.tinyasr_lib,
             model_path=config.tinyasr_model,
             vad_path=config.tinyasr_vad,
+            tinylid_path=config.tinylid_model,
+            language_hints=config.language_hints,
+            sample_rate=config.sample_rate,
         )
     elif config.backend_name == "voice_service":
         backend = VoiceServiceBackend(transcribe_sync=transcribe_sync, sample_rate=config.sample_rate)

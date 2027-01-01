@@ -9,7 +9,9 @@ partial→final→planner প্রবাহ। কোনো test-ই network/mo
 
 from __future__ import annotations
 
+import ctypes
 import math
+from array import array
 
 import pytest
 from core.services.brain.voice_stream import (
@@ -20,10 +22,12 @@ from core.services.brain.voice_stream import (
     VoiceStreamConfig,
     VoiceTurnProcessor,
     VoiceTurnSegmenter,
+    _tinylid_detect_with_lib,
     accept_lid,
     build_processor_from_env,
     events_to_text,
     frame_dbfs,
+    has_eou_event,
     lid_min_probability,
     resolve_model_entries,
 )
@@ -284,3 +288,115 @@ def test_build_processor_from_env_defaults_null_backend(monkeypatch):
     processor = build_processor_from_env(env={})
     assert isinstance(processor.backend, NullASRBackend)
     assert processor.backend.available() is False
+
+
+# --- plan 0.2 follow-up: eou / tinylid / array buffers --------------------------
+
+
+def test_has_eou_event_detects_library_end_of_turn():
+    assert has_eou_event('[{"type":"commit","words":[]},{"type":"eou","at":3.1,"p":0.93}]')
+    assert has_eou_event(b'[{"type":"eou","p":0.9}]')
+    assert has_eou_event([{"type": "eou"}])
+    assert not has_eou_event('[{"type":"commit","words":[]}]')
+    assert not has_eou_event("not json")
+    assert not has_eou_event(None)
+    assert not has_eou_event({"type": "eou"})  # list নয় → নয়
+
+
+def test_tinylid_detect_with_fake_lib():
+    def _detect_ok(model, audio, n, candidates, lang_out, lang_len, p_out):
+        assert candidates == b"bn,en"
+        assert n == 1600
+        ctypes.memmove(lang_out, b"bn\x00", 3)
+        ctypes.cast(p_out, ctypes.POINTER(ctypes.c_float))[0] = 0.87
+        return 1
+
+    def _detect_none(model, audio, n, candidates, lang_out, lang_len, p_out):
+        return 0  # no speech
+
+    class _FakeLib:
+        pass
+
+    lib = _FakeLib()
+    lib.tinylid_detect = _detect_ok
+    audio = array("f", [0.0] * 1600)
+    assert _tinylid_detect_with_lib(lib, ctypes, object(), audio, "bn,en") == "bn"
+
+    lib.tinylid_detect = _detect_none
+    assert _tinylid_detect_with_lib(lib, ctypes, object(), audio, "bn,en") is None
+
+
+class _PendingTinyASRBackend(TinyASRBackend):
+    """Fake C lib ছাড়া pending→detect→replay প্রবাহ পরীক্ষার জন্য subclass।"""
+
+    def __init__(self, *, with_tinylid: bool):
+        super().__init__(lib_path="x", model_path="y", sample_rate=16000)
+        self._tinylid = object() if with_tinylid else None
+        self.session_lang: str | None = None
+        self.replayed = 0
+
+    def _ensure_lib(self) -> bool:
+        return True
+
+    def _new_session(self, language: str) -> bool:
+        self.session_lang = language
+        self._session = "fake-session"  # type: ignore[assignment]
+        return True
+
+    def _push_raw(self, pcm16) -> str:
+        self.replayed += len(pcm16)
+        return "partial"
+
+    def _detect_language(self, pending) -> str | None:
+        return "en"
+
+
+def test_tinyasr_tinylid_pending_buffers_then_detects_and_replays():
+    backend = _PendingTinyASRBackend(with_tinylid=True)
+    backend.begin_turn("bn")
+    assert backend.session_lang is None  # hint দিয়ে এখনই session নয়
+    for _ in range(9):  # 9 × 0.1s = 0.9s < 1s detect threshold
+        assert backend.push_frame(_loud()) == ""
+    assert backend.session_lang is None
+    assert backend.push_frame(_loud()) == "partial"  # 1.0s পূর্ণ → detect + replay
+    assert backend.session_lang == "en"  # detected ভাষাই session-এ গেছে
+    assert backend.replayed == 16000  # জমানো সব audio session-এ replay হয়েছে
+    assert backend._pending is None
+
+
+def test_tinyasr_without_tinylid_starts_session_with_hint_immediately():
+    backend = _PendingTinyASRBackend(with_tinylid=False)
+    backend.begin_turn("bn")
+    assert backend.session_lang == "bn"
+    assert backend.push_frame(_loud()) == "partial"
+    assert backend.replayed == FRAME
+
+
+class _EouBackend(_FakeBackend):
+    """দ্বিতীয় push-এ library eou সংকেত দেয় (energy-hangover ছাড়াই turn শেষ)।"""
+
+    def consume_end_of_turn(self) -> bool:
+        return self.pushed == 2
+
+
+def test_processor_eou_signal_ends_turn_without_hangover():
+    backend = _EouBackend()
+    processor = VoiceTurnProcessor(
+        _small_config(min_speech_frames=2, eot_hangover_frames=99),
+        backend=backend,
+        planner=lambda text: {"intent": "test-plan"},
+    )
+    events: list[dict] = []
+    events.extend(processor.feed_frame(_loud()))
+    assert [e for e in events if e["type"] == "turn"] == []  # hangover হয়নি
+    events.extend(processor.feed_frame(_loud()))
+    turns = [e for e in events if e["type"] == "turn"]
+    assert len(turns) == 1  # eou-তেই turn শেষ
+    assert turns[0]["status"] == "ok"
+
+
+def test_segmenter_buffer_is_pcm16_array():
+    seg = VoiceTurnSegmenter(_small_config())
+    seg.push_frame(_loud())
+    assert seg._buf.typecode == "h"  # list[int] নয় — C array('h')
+    assert len(seg._buf) == FRAME
