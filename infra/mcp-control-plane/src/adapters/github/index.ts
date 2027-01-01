@@ -3,6 +3,9 @@ import { buildAccountRegistry } from "../../registry/account.registry.js";
 import { httpRequest, bearerAuth } from "../../lib/http.js";
 import { pullsEndpoint, pullsQuery } from "../../lib/github_pagination.js";
 import { getGitHubAppInstallationToken } from "./app_token.js";
+import { extractErrorSnippet, type ErrorSnippet } from "./log_snippet.js";
+import { listZipEntries, readZipEntry, pickLogEntry, MAX_ZIP_BYTES } from "./zip.js";
+import { allowedLogDownloadUrl } from "./job_logs.js";
 
 const DEFAULT_BASE_URL = "https://api.github.com/repos/Supremeai-bd/supremeai";
 
@@ -79,6 +82,7 @@ export async function getWorkflowRuns(
   accountId: string,
   limit = 5,
   filters?: { branch?: string; status?: string; event?: string },
+  compact = true,
 ): Promise<unknown> {
   const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
   // #2295 follow-up: branch/status/event filters via URLSearchParams (encoding-safe)
@@ -89,7 +93,30 @@ export async function getWorkflowRuns(
   const res = await httpRequest(`${baseUrl}/actions/runs?${query.toString()}`, {
     headers: githubHeaders(token),
   });
-  return res.data;
+  if (!compact) return res.data;
+  // বাংলা (2027-01-01 live প্রমাণ): কাঁচা GitHub payload প্রতি run-এ ~15 KB
+  // (actor/avatar/repo/pull_requests ইত্যাদি) নিয়ে আসে — ৮ run = ১.২ লাখ char,
+  // agent-এর context ভরিয়ে দেয়। default এখন সংক্ষিপ্ত সারি; raw=true-তে আগেরটা।
+  const data = (res.data ?? {}) as any;
+  const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+  return {
+    total_count: data.total_count ?? runs.length,
+    returned: runs.length,
+    repository: baseUrl.replace("https://api.github.com/repos/", ""),
+    runs: runs.map((r: any) => ({
+      id: r.id,
+      name: r.name,
+      display_title: r.display_title,
+      event: r.event,
+      status: r.status,
+      conclusion: r.conclusion,
+      branch: r.head_branch,
+      head_sha: typeof r.head_sha === "string" ? r.head_sha.slice(0, 8) : r.head_sha,
+      created_at: r.created_at,
+      run_number: r.run_number,
+      html_url: r.html_url,
+    })),
+  };
 }
 
 /** Return the commit currently at a repository branch. Read-only and explicit
@@ -130,6 +157,17 @@ export function clampLogTail(tailChars: number | undefined): number {
   return Math.min(20000, Math.max(100, Math.round(tailChars)));
 }
 
+/** বাংলা: run 404 হলে (মুছে ফেলা/অনুপস্থিত) সেটা স্পষ্ট বলা — "No failed jobs" নয়। */
+function runNotFound(runId: string, status: number, archived: unknown): Record<string, unknown> {
+  return {
+    runId,
+    error: "RUN_NOT_FOUND",
+    status,
+    message: "এই run GitHub-এ নেই (মুছে ফেলা হয়েছে বা ভুল id)। Offload করা CI/ops run-এর log private artifact-এ সংরক্ষিত থাকতে পারে।",
+    archived,
+  };
+}
+
 export async function getFailedLogs(accountId: string, runId: string, tailChars?: number): Promise<unknown> {
   const tail = clampLogTail(tailChars);
   const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
@@ -137,7 +175,11 @@ export async function getFailedLogs(accountId: string, runId: string, tailChars?
   const jobsRes = await httpRequest(`${baseUrl}/actions/runs/${runId}/jobs`, {
     headers: githubHeaders(token),
   });
-  
+  if (!jobsRes.ok) {
+    const archived = jobsRes.status === 404 ? await findArchivedLogArtifact(accountId, runId) : null;
+    return runNotFound(runId, jobsRes.status, archived);
+  }
+
   const jobs = (jobsRes.data as any).jobs || [];
   // #2295 follow-up: সবসময় job summary ফেরত — "কোন জায়গায় সমস্যা" দেখানো যায়
   // (আগে শুধু failure-শূন্য ক্ষেত্রে ফিরত; এখন failure-সহ সব ক্ষেত্রেই)।
@@ -146,6 +188,9 @@ export async function getFailedLogs(accountId: string, runId: string, tailChars?
     name: j.name,
     status: j.status,
     conclusion: j.conclusion,
+    failedSteps: (Array.isArray(j.steps) ? j.steps : [])
+      .filter((s: any) => s.conclusion === "failure")
+      .map((s: any) => s.name),
   }));
   const failedJobs = jobs.filter((j: any) => j.conclusion === "failure");
 
@@ -163,9 +208,19 @@ export async function getFailedLogs(accountId: string, runId: string, tailChars?
         });
         if (!logRes.ok) throw new Error(`Failed to fetch logs: ${logRes.status}`);
         const logText = await logRes.text();
-        // #2295 follow-up: tail_chars দিয়ে নিয়ন্ত্রিত (default 2000, max 20000)
-        const snippet = logText.slice(-tail);
-        return { jobId: String(job.id), jobName: job.name, logsSnippet: snippet };
+        // বাংলা (2027-01-01): tail নয় — error-anchor-কেন্দ্রিক অংশ (tail-এ শুধু
+        // "Post job cleanup" boilerplate থাকত)। anchor না পেলে tail-ই fallback।
+        const snippet: ErrorSnippet = extractErrorSnippet(logText, tail);
+        return {
+          jobId: String(job.id),
+          jobName: job.name,
+          failedSteps: jobSummary.find((s: any) => s.id === job.id)?.failedSteps ?? [],
+          logChars: logText.length,
+          matched: snippet.matched,
+          snippetMode: snippet.fallbackToTail ? "tail" : "error_anchor",
+          truncated: snippet.truncated,
+          logsSnippet: snippet.snippet,
+        };
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error");
         return { jobId: String(job.id), jobName: job.name, error: (e as Error).message };
@@ -181,6 +236,202 @@ export async function getFailedLogs(accountId: string, runId: string, tailChars?
 }
 
 /**
+ * বাংলা (2027-01-01): মুছে ফেলা public run-এর log কোথায় সংরক্ষিত তা খোঁজা —
+ * private default repo-র artifact-এ নামের শেষে `-<runId>` (`core-pr-3273-ci-logs-<id>`,
+ * `core-tiny-brain-logs-<id>`)। নতুন artifact আগে আসে, তাই প্রথম ২ পৃষ্ঠাই যথেষ্ট।
+ */
+export async function findArchivedLogArtifact(
+  accountId: string,
+  publicRunId: string,
+): Promise<Record<string, unknown> | null> {
+  const { apiKey: token, baseUrl } = await getAccountConfig("github-primary");
+  for (let page = 1; page <= 2; page++) {
+    const res = await httpRequest(
+      `${baseUrl}/actions/artifacts?per_page=100&page=${page}`,
+      { headers: githubHeaders(token) },
+    );
+    if (!res.ok) return null;
+    const artifacts = ((res.data as any)?.artifacts ?? []) as any[];
+    if (!artifacts.length) return null;
+    const hit = artifacts.find((a) => String(a.name).endsWith(`-${publicRunId}`));
+    if (hit) {
+      return {
+        artifactId: String(hit.id),
+        name: hit.name,
+        expired: Boolean(hit.expired),
+        expiresAt: hit.expires_at,
+        callbackRunId: hit.workflow_run?.id ? String(hit.workflow_run.id) : null,
+        repository: baseUrl.replace("https://api.github.com/repos/", ""),
+        hint: hit.expired
+          ? "Artifact-এর মেয়াদ শেষ — log আর পাওয়া যাবে না।"
+          : `github_read_artifact (artifact_id=${hit.id}) দিয়ে সংরক্ষিত log পড়ুন।`,
+      };
+    }
+    if (artifacts.length < 100) return null;
+  }
+  return null;
+}
+
+/** artifact zip ডাউনলোড (redirect-এ token যায় না; অনুমোদিত CDN host ছাড়া নয়)। */
+async function downloadArtifactZip(baseUrl: string, token: string, artifactId: string): Promise<Buffer> {
+  const head = await fetch(`${baseUrl}/actions/artifacts/${artifactId}/zip`, {
+    headers: githubHeaders(token),
+    redirect: "manual",
+  });
+  if (!head.ok && head.status !== 302) throw new Error(`Failed to fetch artifact: ${head.status}`);
+  let bytes: ArrayBuffer;
+  if (head.status === 302) {
+    const location = head.headers.get("location") ?? "";
+    if (!allowedLogDownloadUrl(location)) throw new Error("Untrusted artifact download URL");
+    const dl = await fetch(location);
+    if (!dl.ok) throw new Error(`Failed to download artifact: ${dl.status}`);
+    bytes = await dl.arrayBuffer();
+  } else {
+    bytes = await head.arrayBuffer();
+  }
+  if (bytes.byteLength > MAX_ZIP_BYTES) throw new Error("Artifact archive too large");
+  return Buffer.from(bytes);
+}
+
+export interface ArtifactListOptions { runId?: string; nameContains?: string; perPage?: number }
+
+export async function listArtifacts(accountId: string, opts: ArtifactListOptions = {}): Promise<unknown> {
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
+  const perPage = Math.min(100, Math.max(1, Math.round(opts.perPage ?? 50)));
+  const path = opts.runId ? `/actions/runs/${opts.runId}/artifacts` : "/actions/artifacts";
+  const res = await httpRequest(`${baseUrl}${path}?per_page=${perPage}`, { headers: githubHeaders(token) });
+  if (!res.ok) return { error: "ARTIFACTS_UNAVAILABLE", status: res.status, runId: opts.runId ?? null };
+  const all = ((res.data as any)?.artifacts ?? []) as any[];
+  const needle = opts.nameContains?.trim().toLowerCase();
+  const artifacts = (needle ? all.filter((a) => String(a.name).toLowerCase().includes(needle)) : all).map((a) => ({
+    id: String(a.id),
+    name: a.name,
+    sizeBytes: a.size_in_bytes,
+    expired: Boolean(a.expired),
+    createdAt: a.created_at,
+    expiresAt: a.expires_at,
+    runId: a.workflow_run?.id ? String(a.workflow_run.id) : null,
+  }));
+  return {
+    repository: baseUrl.replace("https://api.github.com/repos/", ""),
+    total_count: (res.data as any)?.total_count ?? all.length,
+    returned: artifacts.length,
+    artifacts,
+  };
+}
+
+export interface ArtifactReadOptions { path?: string; grep?: string; maxChars?: number }
+
+/**
+ * সংরক্ষিত log artifact পড়া: `grep` দিলে মিলে যাওয়া লাইন ±২ context; না দিলে
+ * error-anchor snippet (offload করা run-এ ব্যর্থতার কারণ খুঁজতে)।
+ */
+export async function readArtifact(
+  accountId: string,
+  artifactId: string,
+  opts: ArtifactReadOptions = {},
+): Promise<unknown> {
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
+  const zip = await downloadArtifactZip(baseUrl, token, artifactId);
+  const maxChars = Math.min(20000, Math.max(500, Math.round(opts.maxChars ?? 6000)));
+  // বাংলা (live প্রমাণ, artifact 18415477538): callback workflow public run-এর log
+  // zip-টিকে artifact-এর ভেতরে ফাইল হিসেবে রাখে — অর্থাৎ zip-এর ভেতরে zip।
+  // সর্বোচ্চ দুই স্তর খুলে ভেতরের log ফাইলগুলো বের করা হয়।
+  let container = zip;
+  let entries = listZipEntries(zip).filter((e) => !e.name.endsWith("/"));
+  let nestedArchive: string | null = null;
+  for (let depth = 0; depth < 2; depth++) {
+    const inner = entries.find((e) => /\.zip$/i.test(e.name));
+    if (!inner || inner.size > MAX_ZIP_BYTES) break;
+    nestedArchive = nestedArchive ?? inner.name;
+    container = readZipEntry(container, inner);
+    entries = listZipEntries(container).filter((e) => !e.name.endsWith("/"));
+  }
+  const names = entries.map((e) => e.name);
+  const readText = (entry: (typeof entries)[number]) => readZipEntry(container, entry).toString("utf8");
+  const grepRe = opts.grep ? new RegExp(opts.grep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
+
+  // grep: সব log entry জুড়ে মিলে যাওয়া লাইন (প্রতি entry সর্বোচ্চ 40টি মিল)
+  if (grepRe) {
+    const matches: Array<{ file: string; lines: string[] }> = [];
+    let remaining = maxChars;
+    for (const entry of entries.slice(0, 20)) {
+      const lines = readText(entry).split("\n");
+      const keep = new Set<number>();
+      let hits = 0;
+      lines.forEach((line, i) => {
+        if (hits < 40 && grepRe.test(line)) {
+          hits++;
+          for (let k = Math.max(0, i - 2); k <= Math.min(lines.length - 1, i + 2); k++) keep.add(k);
+        }
+      });
+      if (!keep.size) continue;
+      const out = Array.from(keep).sort((a, b) => a - b).map((i) => `${i + 1}: ${lines[i]}`);
+      const block = out.join("\n").slice(0, Math.max(0, remaining));
+      remaining -= block.length;
+      matches.push({ file: entry.name, lines: block.split("\n") });
+      if (remaining <= 0) break;
+    }
+    return { artifactId, nestedArchive, files: names, grep: opts.grep, truncated: remaining <= 0, matches };
+  }
+
+  // default (path ছাড়া): সব log ফাইল জুড়ে error digest — ব্যর্থ run-এ কোন job-এ
+  // কী ভেঙেছে তা এক কলেই দেখা যায় (live: ১৫৪ ফাইলের মধ্যে বড় passing log নয়)।
+  if (!opts.path) {
+    const digest: Array<{ file: string; matched: string[]; snippet: string }> = [];
+    for (const entry of entries.slice(0, 80)) {
+      const found = extractErrorSnippet(readText(entry), 1500);
+      if (found.fallbackToTail) continue;
+      digest.push({ file: entry.name, matched: found.matched, snippet: found.snippet });
+    }
+    const rank = (d: { matched: string[] }) =>
+      d.matched.includes("github_error") ? 0 : d.matched.some((m) => m === "traceback" || m === "exception") ? 1 : 2;
+    digest.sort((a, b) => rank(a) - rank(b));
+    const out: typeof digest = [];
+    let used = 0;
+    for (const d of digest) {
+      if (used + d.snippet.length > maxChars) break;
+      out.push(d);
+      used += d.snippet.length;
+    }
+    if (out.length) {
+      return { artifactId, nestedArchive, files: names.slice(0, 40), fileCount: names.length, digest: out, truncated: out.length < digest.length };
+    }
+    // কোনো ফাইলে error-anchor নেই (সফল run) — বড় log-এর tail নয়, সংক্ষিপ্ত সারাংশ।
+    const biggest = pickLogEntry(entries);
+    const tailText = biggest ? readText(biggest).slice(-800) : "";
+    return {
+      artifactId, nestedArchive, files: names.slice(0, 40), fileCount: names.length,
+      digest: [],
+      note: `কোনো log ফাইলে error-anchor (##[error]/Traceback/exit code) পাওয়া যায়নি — run সম্ভবত সফল। নির্দিষ্ট বিষয়ে জানতে grep দিন।`,
+      tailFile: biggest?.name ?? null,
+      tail: tailText,
+    };
+  }
+  const chosen = pickLogEntry(entries, opts.path);
+  if (!chosen) {
+    return {
+      artifactId, nestedArchive, files: names.slice(0, 40), fileCount: names.length,
+      hint: entries.length ? "কোন ফাইল পড়বেন তা অস্পষ্ট — `path` দিন (উপরের তালিকা থেকে)।" : "Archive খালি।",
+    };
+  }
+  const text = readText(chosen);
+  const snippet = extractErrorSnippet(text, maxChars);
+  return {
+    artifactId,
+    nestedArchive,
+    file: chosen.name,
+    files: names.slice(0, 40),
+    fileCount: names.length,
+    logChars: text.length,
+    snippetMode: snippet.fallbackToTail ? "tail" : "error_anchor",
+    matched: snippet.matched,
+    truncated: snippet.truncated,
+    snippet: snippet.snippet,
+  };
+}
+
+/**
  * #2295 follow-up: job + step level status/conclusion — "কোন job/step পড়েছে"
  * সরাসরি দেখায় (read-only; log আগে নয়, আগে inventory)।
  */
@@ -190,6 +441,12 @@ export async function listRunJobs(accountId: string, runId: string, perPage = 10
   const res = await httpRequest(`${baseUrl}/actions/runs/${runId}/jobs?per_page=${page}`, {
     headers: githubHeaders(token),
   });
+  // বাংলা (2027-01-01 live প্রমাণ): মুছে ফেলা public run-এ আগে `{jobs: []}` ফিরত —
+  // agent ভাবত "কোনো job-ই নেই/সব ঠিক"। এখন স্পষ্ট RUN_NOT_FOUND + archive-এর ঠিকানা।
+  if (!res.ok) {
+    const archived = res.status === 404 ? await findArchivedLogArtifact(accountId, runId) : null;
+    return runNotFound(runId, res.status, archived);
+  }
   const data = (res.data ?? {}) as any;
   const jobs = Array.isArray(data.jobs) ? data.jobs : [];
   return {
