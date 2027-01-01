@@ -19,12 +19,112 @@ from __future__ import annotations
 
 import hmac
 import os
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from .seam import fc as _fc
 
 router = APIRouter()
+
+
+# ── Plan step 4 (read-only slice): provider list/probe from REAL pool state ──
+# বাংলা: আগে এই তিনটি রুট honest-501 ছিল। এখন list/probe-এর জন্য pool-এর
+# বাস্তব অবস্থা (slot স্বাস্থ্য/কুলডাউন/ইনজুরি) সরাসরি পড়া হয় — কোনো বানানো
+# latency/health নয়, আর কোনো কী-ম্যাটেরিয়াল কখনো response-এ যায় না।
+# create/priority (write ops) এখনো 501-ই থাকে।
+
+
+def _live_squad():
+    """Call-time pool lookup (monkeypatchable, import-cycle safe)."""
+    try:
+        from .. import pool as _pool
+    except ImportError:  # pragma: no cover — flat deploy layout
+        import pool as _pool  # type: ignore[no-redef]
+    return getattr(_pool, "squad", None)
+
+
+def _slot_state(slot, now: float) -> str:
+    if getattr(slot, "cooldown_until", 0.0) > now:
+        return "cooling_down"
+    remaining = getattr(slot, "remaining_free", None)
+    if remaining is not None and remaining <= 0:
+        return "quota_exhausted"
+    if getattr(slot, "recovering", False):
+        return "recovering"
+    return "healthy"
+
+
+def _slot_snapshot(slot, now: float) -> dict:
+    return {
+        "name": getattr(slot, "name", ""),
+        "state": _slot_state(slot, now),
+        "recovering": bool(getattr(slot, "recovering", False)),
+        "cooldown_remaining_s": max(
+            0, round(float(getattr(slot, "cooldown_until", 0.0) or 0.0) - now)
+        ),
+        "total_calls": int(getattr(slot, "total_calls", 0) or 0),
+        "total_errors": int(getattr(slot, "total_errors", 0) or 0),
+        "consecutive_failures": int(getattr(slot, "consecutive_failures", 0) or 0),
+        "ewma_latency_ms": round(float(getattr(slot, "ewma_latency_ms", 0.0) or 0.0), 2),
+        "ewma_first_token_ms": round(float(getattr(slot, "ewma_first_token_ms", 0.0) or 0.0), 2),
+        "remaining_free": getattr(slot, "remaining_free", None),
+        "last_injury_reason": getattr(slot, "last_injury_reason", None),
+        "last_injury_status": getattr(slot, "last_injury_status", None),
+        "preferred_model": getattr(slot, "preferred_model", None),
+        "models": list(getattr(slot, "discovered_models", []) or [])[:8],
+    }
+
+
+def _providers_snapshot(squad, *, only_provider=None, only_slot=None) -> dict:
+    now = time.time()
+    providers: dict = {}
+    total_keys = 0
+    total_healthy = 0
+    pools = getattr(squad, "pools", None) or {}
+    for name in sorted(pools):
+        if only_provider and name != only_provider:
+            continue
+        pool = pools[name]
+        all_slots = list(getattr(pool, "slots", []) or [])
+        healthy = [s for s in all_slots if getattr(s, "is_healthy", False)]
+        tested = [s.ewma_latency_ms for s in healthy if getattr(s, "ewma_latency_ms", 0) > 0]
+        shown = [s for s in all_slots if not only_slot or getattr(s, "name", "") == only_slot]
+        providers[name] = {
+            "total": len(all_slots),
+            "healthy": len(healthy),
+            "cooling_down": len(all_slots) - len(healthy),
+            "recovering": sum(1 for s in healthy if getattr(s, "recovering", False)),
+            "avg_latency_ms": round(sum(tested) / len(tested), 2) if tested else 0.0,
+            "slots": [_slot_snapshot(s, now) for s in shown],
+        }
+        total_keys += len(all_slots)
+        total_healthy += len(healthy)
+    result = {
+        "providers": providers,
+        "total_providers": len(providers),
+        "total_keys": total_keys,
+        "total_healthy_keys": total_healthy,
+        "chat_ready": total_healthy > 0,
+    }
+    if not pools and hasattr(squad, "stats"):
+        # Fallback for squad-likes without pools: aggregates only, no slots.
+        stats = squad.stats() or {}
+        result["providers"] = stats.get("providers", {})
+        result["total_providers"] = stats.get("total_providers", 0)
+        result["total_keys"] = stats.get("total_keys", 0)
+        result["total_healthy_keys"] = stats.get("total_healthy_keys", 0)
+        result["chat_ready"] = result["total_healthy_keys"] > 0
+    return result
+
+
+def _require_squad():
+    squad = _live_squad()
+    if squad is None:
+        raise HTTPException(
+            status_code=503, detail="Provider pool is not initialized on this service."
+        )
+    return squad
 
 
 @router.post("/api/admin/auth/verify")
@@ -94,8 +194,9 @@ async def fe_admin_queue_flush():
 
 
 @router.get("/api/admin/providers", dependencies=[Depends(_fc.require_github_admin)])
-async def fe_admin_providers():  # আসল তালিকা edge-এর ভল্ট থেকে
-    raise _fc._not_on_this_service("Provider list")
+async def fe_admin_providers():
+    # বাংলা (plan step 4): বাস্তব pool state — কী-ম্যাটেরিয়াল ছাড়া slot তালিকা।
+    return {"source": "pool-state", **_providers_snapshot(_require_squad())}
 
 
 @router.post("/api/admin/providers", dependencies=[Depends(_fc.require_github_admin)])
@@ -110,11 +211,36 @@ async def fe_admin_providers_priority(request: Request):
 
 @router.post("/api/admin/providers/probe", dependencies=[Depends(_fc.require_github_admin)])
 async def fe_admin_providers_probe(request: Request):
-    raise _fc._not_on_this_service("Provider probe")
+    # বাংলা (plan step 4): pool-state probe — নেটওয়ার্ক কল নয়, slot-এর বাস্তব
+    # eligibility (healthy/recovering/cooling/quota) + শেষ ইনজুরি কারণ। আগে
+    # কিছু প্রোব না করেই বানানো latency (42/55/28/85ms) দিত।
+    try:
+        body = await request.json()
+    except ValueError:  # empty/non-JSON body — probe defaults to all pools
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    provider = str(body.get("provider") or "").strip() or None
+    slot_name = str(body.get("slot") or body.get("slot_name") or "").strip() or None
+    squad = _require_squad()
+    pools = getattr(squad, "pools", None) or {}
+    if provider is not None and provider not in pools:
+        raise HTTPException(status_code=404, detail=f"Unknown provider: {provider}")
+    if provider is not None and slot_name is not None:
+        names = {getattr(s, "name", "") for s in (getattr(pools[provider], "slots", []) or [])}
+        if slot_name not in names:
+            raise HTTPException(
+                status_code=404, detail=f"Unknown slot '{slot_name}' for provider '{provider}'"
+            )
+    snapshot = _providers_snapshot(squad, only_provider=provider, only_slot=slot_name)
+    return {
+        "mode": "pool-state",
+        "probed_at": int(time.time()),
+        **snapshot,
+    }
 
 
 @router.post("/api/admin/providers/probe-all", dependencies=[Depends(_fc.require_github_admin)])
 async def fe_admin_providers_probe_all():
-    # বাংলা: আগে কিছু প্রোব না করেই ৪টি প্রোভাইডার "active" + বানানো latency (42/55/28/85ms) দিত।
-    # আসল ব্যাচ-প্রোব edge-এ (adminRealDataRoutes, ভল্টের কী দিয়ে)।
-    raise _fc._not_on_this_service("Provider probe-all")
+    snapshot = _providers_snapshot(_require_squad())
+    return {"mode": "pool-state", "probed_at": int(time.time()), **snapshot}
