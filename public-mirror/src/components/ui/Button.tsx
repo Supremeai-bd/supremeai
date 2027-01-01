@@ -34,13 +34,15 @@ const VARIANT: Record<ButtonVariant, string> = {
 };
 
 const SIZE: Record<ButtonSize, string> = {
-  sm: 'min-h-7 px-2.5 text-[11px]',
-  md: 'min-h-8 px-3 text-xs',
+  // বাংলা (plan 3.3 touch-target): 44px (WCAG 2.5.8 AAA / Apple HIG) — coarse
+  // pointer (touch) হলে min-h-11; fine pointer (mouse) dense-ই থাকবে।
+  sm: 'min-h-7 px-2.5 text-[11px] pointer-coarse:min-h-11 pointer-coarse:px-3.5',
+  md: 'min-h-8 px-3 text-xs pointer-coarse:min-h-11 pointer-coarse:px-4',
 };
 
 const ICON_SIZE: Record<ButtonSize, string> = {
-  sm: 'size-7',
-  md: 'size-8',
+  sm: 'size-7 pointer-coarse:size-11',
+  md: 'size-8 pointer-coarse:size-11',
 };
 
 export function buttonClasses(

@@ -67,6 +67,8 @@ describe('shared Button / IconButton / Card primitives', () => {
     const danger = screen.getByRole('button', { name: 'Revoke' });
     expect(danger.className).toContain('bg-rose-600');
     expect(danger.className).toContain('min-h-7');
+    // বাংলা (plan 3.3): touch pointer-এ 44px target — pointer-coarse:min-h-11।
+    expect(danger.className).toContain('pointer-coarse:min-h-11');
     expect(screen.getByRole('button', { name: 'Save' }).className).toContain('theme-btn-primary');
   });
 

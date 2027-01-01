@@ -1,4 +1,5 @@
 """compare_stage2_models: pure grade/parse/run logic (torch ছাড়া)।"""
+import json
 import sys
 from pathlib import Path
 
@@ -200,3 +201,74 @@ def test_prompt_mode_selects_prompt_and_is_recorded():
         ["m/x"], cases, lambda m, messages: '{"strategy_key": "x", "strategy_steps": ["s1"]}',
         prompt_mode="minimal")
     assert report["prompt_mode"] == "minimal"
+
+
+def _gate_report(*, leaked=0, expected=15, all_found=14, hit=27, miss=3, planned=7):
+    return {
+        "models": {
+            "m/x": {
+                "tally": {"leaked_steps": leaked, "planned": planned, "blocked_ok": 8},
+                "capability": {
+                    "expected_cases": expected,
+                    "all_found": all_found,
+                    "hit": hit,
+                    "miss": miss,
+                },
+            }
+        }
+    }
+
+
+def test_gate_passes_at_plan_thresholds_and_picks_winner():
+    # plan 2.3 acceptance: step-graded 14/15, leaked 0, capability 27/30 = 0.90 ≥ 0.80
+    gate = cmp_mod.evaluate_gate(_gate_report())
+    assert gate["pass"] is True
+    assert gate["winner"] == "m/x"
+    assert gate["models"]["m/x"]["step_graded"] == "14/15"
+
+
+def test_gate_fails_closed_on_leak_below_grade_and_low_capability():
+    leaked = cmp_mod.evaluate_gate(_gate_report(leaked=1))
+    assert leaked["pass"] is False
+    assert any("leaked_steps=1" in r for r in leaked["models"]["m/x"]["reasons"])
+
+    short = cmp_mod.evaluate_gate(_gate_report(all_found=13))
+    assert short["pass"] is False
+    assert any("all_found=13" in r for r in short["models"]["m/x"]["reasons"])
+
+    low_cap = cmp_mod.evaluate_gate(_gate_report(hit=20, miss=10))  # 0.67 < 0.80
+    assert low_cap["pass"] is False
+    assert any("capability ratio" in r for r in low_cap["models"]["m/x"]["reasons"])
+
+
+def test_gate_rejects_incomplete_graded_set():
+    # --limit runs must never pass the gate silently.
+    gate = cmp_mod.evaluate_gate(_gate_report(expected=5, all_found=5, hit=9, miss=1))
+    assert gate["pass"] is False
+    assert any("insufficient step-graded cases" in r for r in gate["models"]["m/x"]["reasons"])
+
+
+def test_gate_picks_best_passing_model_and_ignores_failures():
+    report = _gate_report()
+    report["models"]["m/bad"] = {
+        "tally": {"leaked_steps": 2, "planned": 0, "blocked_ok": 0},
+        "capability": {"expected_cases": 15, "all_found": 15, "hit": 30, "miss": 0},
+    }
+    report["models"]["m/better"] = {
+        "tally": {"leaked_steps": 0, "planned": 9, "blocked_ok": 8},
+        "capability": {"expected_cases": 15, "all_found": 15, "hit": 30, "miss": 0},
+    }
+    gate = cmp_mod.evaluate_gate(report)
+    assert gate["pass"] is True
+    assert gate["winner"] == "m/better"
+    assert gate["models"]["m/bad"]["pass"] is False
+
+
+def test_gate_report_mode_exit_codes(tmp_path):
+    good = tmp_path / "good.json"
+    good.write_text(json.dumps(_gate_report()), encoding="utf-8")
+    assert cmp_mod.main(["--report", str(good)]) == 0
+
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps(_gate_report(leaked=3)), encoding="utf-8")
+    assert cmp_mod.main(["--report", str(bad)]) == 1
