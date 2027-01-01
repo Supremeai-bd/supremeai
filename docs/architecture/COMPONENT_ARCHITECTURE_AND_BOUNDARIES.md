@@ -8,7 +8,7 @@
 - [core/app_builder.py](../../apps/core/app_builder.py)
 - [core/service_registry.py](../../apps/core/service_registry.py)
 - [core/startup_validator.py](../../apps/core/startup_validator.py)
-- [core/health_check.py](../../apps/core/health_check.py)
+- core/health_check.py
 - [gateway/main.py](../../apps/gateway/main.py)
 - [browser/main.py](../../apps/browser/main.py)
 </cite>
@@ -75,7 +75,7 @@ Skills["Skills Plugins<br/>Manifests + Loader"] --> CoreApp
 - [core/app_builder.py:44-607](../../apps/core/app_builder.py#L44-L607)
 - [core/service_registry.py:1-110](../../apps/core/service_registry.py#L1-L110)
 - [core/startup_validator.py:1-184](../../apps/core/startup_validator.py#L1-L184)
-- [core/health_check.py:1-536](../../apps/core/health_check.py#L1-L536)
+- core/health_check.py:1-536
 - [gateway/main.py:1-800](../../apps/gateway/main.py#L1-L800)
 - [browser/main.py:1-105](../../apps/browser/main.py#L1-L105)
 - [skills/registry/manifest_schema.py:1-171](../../skills/registry/manifest_schema.py#L1-L171)
@@ -133,7 +133,7 @@ Note over Gateway,Core : Capability routing may delegate selection to injected r
 - Startup Validation:
   - `core/startup_validator.py` performs comprehensive checks on settings, secrets, LLM keys, DB URL, Redis URL, and production CORS policy, failing fast on critical errors.
 - Health System:
-  - `core/health_check.py` aggregates application, Redis, database, external services, integrations, memory, and disk checks, returning an overall status and predictions.
+  - `core/monitoring/` health aggregation (the legacy `core/health_check.py` module was retired) aggregates application, Redis, database, external services, integrations, memory, and disk checks, returning an overall status and predictions.
 
 ```mermaid
 flowchart TD
@@ -161,7 +161,7 @@ StopMonitor -- No --> End(["Exit"])
 - [core/app.py:1-17](../../apps/core/app.py#L1-L17)
 - [core/app_builder.py:44-607](../../apps/core/app_builder.py#L44-L607)
 - [core/startup_validator.py:1-184](../../apps/core/startup_validator.py#L1-L184)
-- [core/health_check.py:1-536](../../apps/core/health_check.py#L1-L536)
+- core/health_check.py:1-536
 
 ### API Gateway: Contracts, Auth, Rate Limiting, Streaming, and Metrics
 - Contract Surface:
@@ -343,7 +343,7 @@ Skills["Skills Loader"] --> Core
 - [gateway/main.py:334-548](../../apps/gateway/main.py#L334-L548)
 - [browser/main.py:21-103](../../apps/browser/main.py#L21-L103)
 - [core/app_builder.py:323-452](../../apps/core/app_builder.py#L323-L452)
-- [core/health_check.py:65-536](../../apps/core/health_check.py#L65-L536)
+- core/health_check.py:65-536
 - [core/service_registry.py:36-70](../../apps/core/service_registry.py#L36-L70)
 - [skills/registry/progressive_loader.py:24-42](../../skills/registry/progressive_loader.py#L24-L42)
 
@@ -351,7 +351,7 @@ Skills["Skills Loader"] --> Core
 - [gateway/main.py:334-548](../../apps/gateway/main.py#L334-L548)
 - [browser/main.py:21-103](../../apps/browser/main.py#L21-L103)
 - [core/app_builder.py:323-452](../../apps/core/app_builder.py#L323-L452)
-- [core/health_check.py:65-536](../../apps/core/health_check.py#L65-L536)
+- core/health_check.py:65-536
 - [core/service_registry.py:36-70](../../apps/core/service_registry.py#L36-L70)
 - [skills/registry/progressive_loader.py:24-42](../../skills/registry/progressive_loader.py#L24-L42)
 
@@ -383,7 +383,7 @@ Skills["Skills Loader"] --> Core
 
 **Section sources**
 - [core/startup_validator.py:27-142](../../apps/core/startup_validator.py#L27-L142)
-- [core/health_check.py:151-241](../../apps/core/health_check.py#L151-L241)
+- core/health_check.py:151-241
 - [gateway/main.py:147-180](../../apps/gateway/main.py#L147-L180)
 - [gateway/main.py:214-314](../../apps/gateway/main.py#L214-L314)
 - [browser/main.py:62-95](../../apps/browser/main.py#L62-L95)

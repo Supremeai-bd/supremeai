@@ -33,15 +33,12 @@ from core.contracts.canonical import RiskLevel
 from core.database.tenant_db import TenantAwareFirestore
 from core.monitoring.logging_config import logger
 
-# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
-# বাংলা (C.2 2027-01-02): agents/churn_prophet.py bridge মুছে দেওয়া হয়েছে —
-# legacy alias এখন canonical-এই থাকে (code_vulnerability_scanner_agent-এর ধাঁচে)।
-_sys.modules.setdefault("agents.user_retention_risk_agent", _sys.modules[__name__])
-_sys.modules.setdefault("core.agents.user_retention_risk_agent", _sys.modules[__name__])
-_parent_pkg = _sys.modules.get("agents") or _sys.modules.get("core.agents")
-if _parent_pkg is not None:
-    _sys.modules.setdefault("agents", _parent_pkg)
-    _sys.modules.setdefault("core.agents", _parent_pkg)
+# Dual-namespace self-alias via shared helper (apps/core/agents/_namespace_alias.py).
+try:
+    from core.agents._namespace_alias import install_dual_namespace_alias
+except ImportError:  # bare-module import context (agents/ on sys.path)
+    from _namespace_alias import install_dual_namespace_alias  # type: ignore[no-redef]
+install_dual_namespace_alias(__name__, "user_retention_risk_agent")
 
 
 class UserSegment(StrEnum):
