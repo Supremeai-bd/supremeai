@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sys as _sys
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar
@@ -36,6 +37,16 @@ from core.monitoring.logging_config import logger
 
 from brain.model_router import ModelRouter
 from database.tenant_db import TenantAwareFirestore
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+# বাংলা (C.2 2027-01-02): agents/insight_mage.py bridge মুছে দেওয়া হয়েছে —
+# legacy alias এখন canonical-এই থাকে (code_vulnerability_scanner_agent-এর ধাঁচে)।
+_sys.modules.setdefault("agents.data_trend_anomaly_agent", _sys.modules[__name__])
+_sys.modules.setdefault("core.agents.data_trend_anomaly_agent", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("agents") or _sys.modules.get("core.agents")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("agents", _parent_pkg)
+    _sys.modules.setdefault("core.agents", _parent_pkg)
 
 T = TypeVar("T", bound="DataTrendAnomalyAgent")
 

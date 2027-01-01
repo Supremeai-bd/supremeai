@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import sys as _sys
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -31,6 +32,16 @@ from core.cache.config_cache import config_cache
 from core.contracts.canonical import RiskLevel
 from core.database.tenant_db import TenantAwareFirestore
 from core.monitoring.logging_config import logger
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+# বাংলা (C.2 2027-01-02): agents/churn_prophet.py bridge মুছে দেওয়া হয়েছে —
+# legacy alias এখন canonical-এই থাকে (code_vulnerability_scanner_agent-এর ধাঁচে)।
+_sys.modules.setdefault("agents.user_retention_risk_agent", _sys.modules[__name__])
+_sys.modules.setdefault("core.agents.user_retention_risk_agent", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("agents") or _sys.modules.get("core.agents")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("agents", _parent_pkg)
+    _sys.modules.setdefault("core.agents", _parent_pkg)
 
 
 class UserSegment(StrEnum):

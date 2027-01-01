@@ -108,7 +108,10 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   },
   core: {
     name: "core",
-    role: "API Slot B — Green (supremeai-api-green) · Primary Core Intelligence Runtime",
+    // বাংলা (V.3 registry drift fix 2027-01-02): এই entry-র serviceId (srv-dau7…)
+    // core primary-node-এর — api-green নয়। api-green আলাদা entry-তে আছে
+    // (render-account-9, srv-dcrc…, RENDER_API_KEY_9)।
+    role: "Core Primary (supremeai-primary-node) · Primary Core Intelligence Runtime",
     originGroup: "api",
     platform: "render",
     renderAccountId: "render-primary",

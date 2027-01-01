@@ -420,4 +420,29 @@ assert.equal(chatgptClient.client.toolProfile, "chatgpt", "registered chatgpt cl
 const fullClient = registerClient("Claude Visibility Probe", "viewer", defaultClientScopes("viewer"), undefined, "claude", "streamable-http");
 assert.equal(fullClient.client.toolProfile, undefined, "non-chatgpt clients keep the full surface");
 
+// ─── ৭. Curated ⊆ registered guard (V.8, 2027-01-02) ─────────────────────
+// বাংলা: curated নামের প্রতিটিই কোথাও না কোথাও register হতে হবে — ghost
+// (retired AI tools #643, unregistered bridge_*) ফেরত এলে এই guard ধরে।
+// Static extraction: .tool("…") / .registerTool("…") / registerSchemaInspect("…")
+// (memory adapter-এর variable-name registration curated-এ নেই বলে allowlist লাগে না)।
+{
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { STANDARD_CURATED_TOOLS } = await import("./src/policy/tool-visibility.js");
+  const srcRoot = join(process.cwd(), "src");
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".ts") ? [join(dir, e.name)] : []);
+  const registered = new Set<string>();
+  const patterns = [/\.(?:tool|registerTool)\(\s*"([^"]+)"/g, /registerSchemaInspect\(\s*"([^"]+)"/g];
+  for (const file of walk(srcRoot)) {
+    const text = readFileSync(file, "utf8");
+    for (const pattern of patterns) {
+      for (const m of text.matchAll(pattern)) registered.add(m[1].replaceAll(".", "_"));
+    }
+  }
+  const ghosts = STANDARD_CURATED_TOOLS.filter((name) => !registered.has(name));
+  assert.deepEqual(ghosts, [], `curated tools must all be registered (ghosts: ${ghosts.join(", ")})`);
+}
+
 console.log("Tool visibility (Tool Exposure Policy) tests passed");

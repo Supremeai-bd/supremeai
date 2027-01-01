@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from agents.insight_mage import (
+from agents.data_trend_anomaly_agent import (
     AnomalyResult,
     InsightMage,
     ReportFormatter,
@@ -12,7 +12,7 @@ from agents.insight_mage import (
     TrendDetector,
     TrendResult,
 )
-from agents.insight_mage import (
+from agents.data_trend_anomaly_agent import (
     DataTrendAnomalyDetector as AnomalyDetector,
 )
 

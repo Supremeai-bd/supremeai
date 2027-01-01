@@ -142,9 +142,12 @@ export function buildAccountRegistry(): ProviderAccount[] {
   return [
     // ── Render ──────────────────────────────────────────
     {
+      // বাংলা (V.3 registry drift fix 2027-01-02): render-primary আসলে core
+      // primary-node (srv-dau7…, env.render.primary) — displayName আগে ভুলভাবে
+      // api-green বলত। api-green = নিচে render-account-9 (srv-dcrc…, key_9)।
       id: "render-primary",
       provider: "render",
-      displayName: "Render API Green (supremeai-api-green)",
+      displayName: "Render Core Primary (supremeai-primary-node)",
       role: "core-api-green",
       slotGroup: "api",
       slotColor: "green",

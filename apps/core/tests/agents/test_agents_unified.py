@@ -7,7 +7,7 @@
 
 import core.agents as agents
 from core.agents.performance_guardian import GuardianAnomalyDetector as AnomalyDetector
-from core.agents.vulnerability_prophet import (
+from core.agents.code_vulnerability_scanner_agent import (
     VulnerabilityPatternMatcher,
 )
 

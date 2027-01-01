@@ -114,17 +114,9 @@ def test_checkout_rejects_user_mismatch():
         app.dependency_overrides[get_current_user_token] = original
 
 
-def test_webhook_ignored_if_missing_config():
-    # Verify the webhook fail-safe contract: a request without a signature
-    # header takes the ignore path ("misconfiguration shouldn't break
-    # production/CI") instead of erroring. We exercise the missing-signature
-    # half of the guard deterministically — in CI the secret vault mocks a
-    # non-empty STRIPE_WEBHOOK_SECRET, so the missing-SECRET half cannot be
-    # triggered by patching the settings field (read-only property over the
-    # env-backed secret cache). Both halves hit the same ignore branch.
-    headers = {**auth_headers}  # no stripe-signature header
-    resp = client.post("/payments/webhook", headers=headers, content=b"some-payload")
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["status"] == "ignored"
-    assert body["reason"] == "missing_stripe_webhook_secret_or_signature"
+def test_webhook_stub_retired_c3():
+    # বাংলা (C.3 2027-01-02): deprecated POST /payments/webhook stub retire করা
+    # হয়েছে (signature-only, payment process করত না)। আসল webhook:
+    # POST /api/billing/webhook/stripe (billing_api.py)। পুরোনো URL এখন 404।
+    resp = client.post("/payments/webhook", headers=auth_headers, content=b"some-payload")
+    assert resp.status_code == 404

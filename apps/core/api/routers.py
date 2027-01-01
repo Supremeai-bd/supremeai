@@ -470,9 +470,10 @@ ALL_ROUTERS = [
         "prefix": "",
         "is_critical": False,
     },
-    # Mount-hygiene (2026-09-15): vulnerability_prophet.py is a legacy re-export
+    # Mount-hygiene (2026-09-15): vulnerability_prophet.py was a legacy re-export
     # shim for agents.code_vulnerability_scanner_agent (registry entry above);
     # listing both mounted the same /security/vulnerabilities routes twice.
+    # বাংলা (C.2 2027-01-02): shim মুছে ফেলা হয়েছে — canonical-ই একমাত্র পথ।
     {"path": "ws.command_center", "prefix": "", "is_critical": False},
     # ── AUDIT-WIRE FIX 3 (Task 7-c/7-d mount repair, 2026-09-15): PR #304 (missions)
     # এবং PR #305 (mcp_hub) নিজ নিজ APIRouter সহ রাউটার মডিউল ship করেছিল, কিন্তু

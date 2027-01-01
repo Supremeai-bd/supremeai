@@ -166,6 +166,16 @@ def _discover_env_keys(provider: str, prefixes: List[str]) -> List[Tuple[str, st
     return found
 
 
+# বাংলা (V.6 2027-01-02): env-এ explicit limit না থাকলে এই code-default-ই
+# quota truth — route_score quota-first, তাই সঠিক limit-ই Groq-কে স্বয়ংক্রিয়
+# deprioritize করে যখন তার 100/day শেষ হয়। Owner Infisical-এ
+# SUPREMEAI_FREE_LIMIT_<PROVIDER> দিলে সেটাই জিতবে (paid key হলে সেটা দিন)।
+PROVIDER_DEFAULT_FREE_LIMITS: dict[str, int] = {
+    "groq": 100,       # free tier 2026-12 থেকে 10 RPM / 100 RPD
+    "openrouter": 50,  # :free pool 50 RPD (credit যোগ হলে env দিয়ে বাড়ান)
+}
+
+
 class ProviderKeyPool:
     """Manages keys for one provider and their adaptive free-tier state."""
 
@@ -187,7 +197,8 @@ class ProviderKeyPool:
                     return max(0, int(raw))
                 except ValueError:
                     logger.warning("Ignoring invalid free-tier limit %s", env_name)
-        return None
+        # বাংলা (V.6): env নেই → provider code-default (উপরে); অজানা provider None (neutral)।
+        return PROVIDER_DEFAULT_FREE_LIMITS.get(self.provider.lower())
 
     def discover_keys(self) -> int:
         found = _discover_env_keys(self.provider, self.prefixes)

@@ -1,7 +1,7 @@
 import os
 
 from core.monitoring.logging_config import logger
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 
 from api.deps import get_current_user_token
 
@@ -122,38 +122,8 @@ async def get_plans():
     return {"plans": SUBSCRIPTION_PLANS}
 
 
-# বাংলা মন্তব্য: স্ট্রাইপ ওয়েবহুক ইভেন্ট রিসিভ ও যাচাই করার জন্য এন্ডপয়েন্ট
-# ⚠️ WARNING: This endpoint only verifies the webhook signature and returns success.
-# It does NOT process payments, credit wallets, or activate subscriptions.
-# The real payment processing webhook is at /api/billing/webhook/stripe (billing_api.py).
-# If Stripe Dashboard is configured to send to this URL, customers will be charged
-# but never receive their product — this is a silent revenue leak.
-@router.post("/webhook")
-async def stripe_webhook_endpoint(request: Request):
-    logger.critical(
-        "🔴 STRIPE WEBHOOK HIT DEPRECATED ENDPOINT /payments/webhook — this endpoint does NOT process payments. "
-        "The correct endpoint is /api/billing/webhook/stripe. Update the Stripe Dashboard webhook URL immediately. "
-        "Customers charged via this endpoint will NOT have their wallets credited or subscriptions activated."
-    )
-    sig_header = request.headers.get("stripe-signature", "")
-    webhook_secret = None
-    if settings.stripe_webhook_secret:
-        # settings.stripe_webhook_secret is SecretStr, so get its value
-        webhook_secret = settings.stripe_webhook_secret.get_secret_value()
-
-    if not webhook_secret or not sig_header:
-        # Fail-safe: misconfiguration shouldn't break production/CI; ignore webhook.
-        logger.warning("Stripe webhook ignored (missing secret or signature header).")
-        return {
-            "status": "ignored",
-            "reason": "missing_stripe_webhook_secret_or_signature",
-        }
-
-    payload = await request.body()
-    try:
-        event = stripe.Webhook.construct_event(payload, sig_header, webhook_secret)
-        return {"status": "success", "event_type": event.get("type")}
-    except Exception as e:
-        logger.error(f"Webhook signature verification failed: {e}")
-        # বাংলা মন্তব্য: সিকিউরিটি ইনফরমেশন লিক এড়াতে জেনেরিক এরর মেসেজ রিটার্ন করা হচ্ছে।
-        raise HTTPException(status_code=400, detail="Webhook payload validation failed") from e
+# বাংলা (C.3 2027-01-02): deprecated POST /payments/webhook stub retire করা
+# হয়েছে — এটি শুধু signature যাচাই করে success ফেরাত, payment process
+# করত না (silent revenue leak)। আসল webhook: POST /api/billing/webhook/stripe
+# (billing_api.py)। Stripe-এ এখনো পুরোনো URL থাকলে 404-এ loud fail হবে —
+# Dashboard-এর webhook URL canonical-এ বদলান।

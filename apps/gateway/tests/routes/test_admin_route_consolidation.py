@@ -13,11 +13,12 @@ admin routes:
 
   System alert ingestion:
     - CANONICAL:  POST /api/v1/admin/alerts   (internal.py — AI Log Analyzer)
-    - DEPRECATED: POST /api/admin/alerts      (admin.py — legacy DB-persist alias)
+    - RETIRED (C.3): POST /api/admin/alerts (was legacy DB-persist alias)
 
-The deprecated paths must stay advertised with ``deprecated: true`` in the
+Remaining deprecated paths stay advertised with ``deprecated: true`` in the
 OpenAPI schema so tooling can flag new usages while legacy consumers keep
-working.
+working. (The /api/admin/alerts POST alias was retired in C.3 — canonical
+ingestion only.)
 """
 
 from __future__ import annotations
@@ -85,10 +86,10 @@ def test_alert_ingestion_contract():
     assert "/api/v1/admin/alerts" in paths
     assert "post" in paths["/api/v1/admin/alerts"]
     assert not paths["/api/v1/admin/alerts"]["post"].get("deprecated", False)
-    # Legacy DB-persist alias stays advertised but flagged.
+    # বাংলা (C.3 2027-01-02): legacy DB-persist alias retired — POST গেছে,
+    # admin read surface (GET) distinct ও deprecated নয়।
     assert "/api/admin/alerts" in paths
-    assert paths["/api/admin/alerts"]["post"].get("deprecated") is True
-    # Admin read surface is distinct and not deprecated.
+    assert "post" not in paths["/api/admin/alerts"]
     assert not paths["/api/admin/alerts"]["get"].get("deprecated", False)
 
 

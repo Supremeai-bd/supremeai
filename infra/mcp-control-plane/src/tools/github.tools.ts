@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getWorkflowRuns, getFailedLogs, listRunJobs, getJobLog, getRunLogsDownloadUrl, listSecrets, readFile, listPullRequests, searchCode, createIssue, listArtifacts, readArtifact } from "../adapters/github/index.js";
 import { resolvePerPage } from "../lib/github_pagination.js"; // #2311/R62 per_page alias
+import { sharedGitHubAppPool } from "../lib/githubAppPool.js"; // V.9: github_app.list_installations
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
 import { taskStepUpDenial } from "../policy/task_step_up.js";
 import { buildAccountRegistry } from "../registry/account.registry.js";
@@ -722,6 +723,42 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
         return {
           content: [{ type: "text", text: JSON.stringify(prs, null, 2) }],
           structuredContent: describeTarget(targetUrl),
+        };
+      } catch (err) {
+  console.error(err instanceof Error ? err.name : "error");
+        return {
+          isError: true,
+          content: [{ type: "text", text: `Error: ${(err as Error).message}` }],
+        };
+      }
+    }
+  );
+
+  // বাংলা (V.9 2027-01-02): configured GitHub App installations-এর live
+  // suspended/active অবস্থা — pool slot গুলো থেকে, PEM/token কখনো নয়।
+  // Org-level read: repo target নেই, তাই guard = authenticated context +
+  // agent rank (default-deny); আসল access সিদ্ধান্ত DB grant-এ।
+  server.registerTool(
+    "github_app.list_installations",
+    {
+      description: "List configured GitHub App installations (pool slots) with live suspended/active state verified against GitHub (Read-Only). Never returns private keys or tokens.",
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      inputSchema: {},
+      outputSchema: targetEchoSchema,
+    },
+    async () => {
+      const store = RequestContextStore.get();
+      if (!store) {
+        return { isError: true, content: [{ type: "text", text: "Forbidden: tool 'github_app.list_installations' requires an authenticated request context (default-deny)." }] };
+      }
+      if (!store.isGlobalAdmin && roleRank(store.role) < 1) {
+        return { isError: true, content: [{ type: "text", text: `Forbidden: tool 'github_app.list_installations' requires agent role or higher (current role: '${store.role}').` }] };
+      }
+      try {
+        const installations = await sharedGitHubAppPool.listInstallations();
+        return {
+          content: [{ type: "text", text: JSON.stringify({ source: "github-app-pool", configured: sharedGitHubAppPool.size > 0, installations }, null, 2) }],
+          structuredContent: describeTarget("https://api.github.com/app/installations"),
         };
       } catch (err) {
   console.error(err instanceof Error ? err.name : "error");

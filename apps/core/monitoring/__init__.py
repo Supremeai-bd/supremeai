@@ -1,8 +1,9 @@
 """core.monitoring package.
 
 Re-exports the metrics collector and budget monitor — since #1087 (ruling 3)
-the implementation lives in ``core.monitoring.metrics_collector``; the
-``core._monitoring_legacy`` stub remains only as a legacy fallback.
+the implementation lives in ``core.monitoring.metrics_collector``
+(C.1 2027-01-02: ``core._monitoring_legacy`` stub deleted — request_metrics
+is the single source, no fallback chain).
 """
 from __future__ import annotations
 
@@ -28,10 +29,7 @@ def _load_ml() -> Any:
             # recursion করত (live sim proof 2026-12-02)।
             _ml = importlib.import_module("core.monitoring.request_metrics")
         except ImportError:
-            try:
-                _ml = importlib.import_module("core._monitoring_legacy")
-            except ImportError:
-                _ml = None
+            _ml = None
     return _ml
 
 

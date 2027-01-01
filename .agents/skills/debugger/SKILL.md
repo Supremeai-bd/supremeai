@@ -271,3 +271,10 @@ STATUS: {gathering | investigating}
 PROGRESS: {what's been done}
 QUESTION: {what's needed from user}
 ```
+
+---
+
+<!-- বাংলা (C.4 consolidation 2027-01-02): `diagnosing-bugs` skill-টি এই
+     debugger-এর সাথে একীভূত করা হয়েছে — diagnosis-loop পদ্ধতি (reproduce →
+     isolate → hypothesize → verify) এখানকার persistent-state workflow-এর
+     অংশ হিসেবে ব্যবহার করুন। পুরোনো কপি git history-তে সংরক্ষিত। -->

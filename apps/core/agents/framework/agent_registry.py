@@ -62,14 +62,14 @@ except ImportError as exc:
 
 # Auto-register specialized agents
 try:
-    from agents.churn_prophet import ChurnProphet
+    from agents.user_retention_risk_agent import ChurnProphet
 
     register_agent("churn_prophet", ChurnProphet, "Customer retention risk & behavioral scorer")
 except ImportError as exc:
     logger.warning(f"[AgentRegistry] Optional agent 'churn_prophet' unavailable: {exc}")
 
 try:
-    from agents.insight_mage import InsightMage
+    from agents.data_trend_anomaly_agent import InsightMage
 
     register_agent("insight_mage", InsightMage, "Data anomaly detection and metrics insight")
 except ImportError as exc:
