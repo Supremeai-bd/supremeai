@@ -53,6 +53,7 @@ import {
 import { TopologyGraphToolbar } from './topology/TopologyGraphToolbar';
 import { PlanetaryMeshSvgCanvas } from './topology/PlanetaryMeshSvgCanvas';
 import { EcosystemServiceSvgCanvas } from './topology/EcosystemServiceSvgCanvas';
+import { prefersReducedFlowMotion } from './topology/TopologyFlowPulse';
 
 export {
   ECOSYSTEM_EDGES,
@@ -99,6 +100,7 @@ export const AdminArchitectureTopologyView: React.FC<AdminArchitectureTopologyVi
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [isProbing, setIsProbing] = useState(false);
   const [autoProbeEnabled, setAutoProbeEnabled] = useState(true);
+  const [flowEnabled, setFlowEnabled] = useState(() => !prefersReducedFlowMotion());
   const [lastProbeTime, setLastProbeTime] = useState<number>(Date.now());
   const [simulatedFailureIds, setSimulatedFailureIds] = useState<Set<string>>(new Set());
   const [logModalTarget, setLogModalTarget] = useState<NodeLogsModalTarget | null>(null);
@@ -161,9 +163,7 @@ export const AdminArchitectureTopologyView: React.FC<AdminArchitectureTopologyVi
           if (inc.status === 'resolved') continue;
           const node = allNodes.find(
             (n) =>
-              inc.sourceAlertId === `topo-${n.id}` ||
-              inc.service === n.id ||
-              inc.service === n.name
+              inc.sourceAlertId === `topo-${n.id}` || inc.service === n.id || inc.service === n.name
           );
           if (node && !mapped[node.id]) {
             mapped[node.id] = {
@@ -220,8 +220,7 @@ export const AdminArchitectureTopologyView: React.FC<AdminArchitectureTopologyVi
   );
 
   const meshNodes = useMemo(
-    () =>
-      mapOverviewToMeshNodes(overviewPayload, healthMap, incidentsByNode, simulatedFailureIds),
+    () => mapOverviewToMeshNodes(overviewPayload, healthMap, incidentsByNode, simulatedFailureIds),
     [overviewPayload, healthMap, incidentsByNode, simulatedFailureIds]
   );
 
@@ -327,14 +326,12 @@ export const AdminArchitectureTopologyView: React.FC<AdminArchitectureTopologyVi
     if (!matchesSearch) return false;
     if (issuesOnly) {
       const activeInc = Number(node.metadata.activeIncidents || 0);
-      if (
-        !(
-          node.status === 'offline' ||
-          node.status === 'degraded' ||
-          node.status === 'drift' ||
-          activeInc > 0
-        )
-      ) {
+      if (!(
+        node.status === 'offline' ||
+        node.status === 'degraded' ||
+        node.status === 'drift' ||
+        activeInc > 0
+      )) {
         return false;
       }
     }
@@ -631,6 +628,7 @@ export const AdminArchitectureTopologyView: React.FC<AdminArchitectureTopologyVi
                 tracedEdgeSet={tracedEdgeSet}
                 activeNeighborhood={activeNeighborhood}
                 nodeFlags={nodeFlags}
+                flowEnabled={flowEnabled}
                 isMeshNodeHighlighted={isMeshNodeHighlighted}
                 onOpenLogs={openNodeLogsModal}
                 onRequestMaintenance={setPendingMaintenance}
@@ -647,6 +645,9 @@ export const AdminArchitectureTopologyView: React.FC<AdminArchitectureTopologyVi
                 selectedEdge={selectedEdge}
                 onSelectEdge={setSelectedEdge}
                 isNodeHighlighted={isNodeHighlighted}
+                hoveredNodeId={hoveredNodeId}
+                onHoverNode={setHoveredNodeId}
+                flowEnabled={flowEnabled}
                 onOpenLogs={openNodeLogsModal}
                 onRequestMaintenance={setPendingMaintenance}
               />
@@ -665,9 +666,23 @@ export const AdminArchitectureTopologyView: React.FC<AdminArchitectureTopologyVi
               <span className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-slate-400" /> Unverified
               </span>
+              <button
+                type="button"
+                data-testid="topology-flow-toggle"
+                aria-pressed={flowEnabled}
+                title="Toggle animated data-flow pulses along edges"
+                onClick={() => setFlowEnabled((v) => !v)}
+                className="flex items-center gap-1.5 cursor-pointer hover:text-cyan-200 transition-colors"
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${flowEnabled ? 'bg-cyan-300 animate-pulse' : 'bg-slate-600'}`}
+                />{' '}
+                Flow {flowEnabled ? 'on' : 'off'}
+              </button>
               <span className="text-slate-600 hidden sm:inline">|</span>
               <span className="text-cyan-400">
-                Drag canvas to pan · drag nodes to arrange · click any node or edge to inspect
+                Drag canvas to pan · drag nodes to arrange · click any node or edge to inspect ·
+                hover a node to trace its flow
               </span>
             </div>
           </div>
