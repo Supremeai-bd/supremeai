@@ -472,3 +472,81 @@ def test_code_to_image_service_returns_real_image():
     assert is_png or is_svg
     if is_svg:
         ET.fromstring(raw.decode("utf-8"))  # well-formed standalone SVG
+
+
+# ---------------------------------------------------------------------------
+# বাংলা (#3277): scene primitive — "সূর্যাস্তের ছবি" abstract sunburst emblem নয়,
+# code-drawn sunset দৃশ্য হতে হবে (owner-এর code-to-image পরিকল্পনা, issue #7)।
+# ---------------------------------------------------------------------------
+_SUNSET_PROMPTS = (
+    "একটি সুন্দর সূর্যাস্তের ছবি তৈরি করো",
+    "Create an image of a beautiful sunset",
+    "সূর্যোদয়ের ছবি আঁকো",
+    "a calm dusk landscape",
+)
+
+
+@pytest.mark.parametrize("prompt", _SUNSET_PROMPTS)
+def test_direct_sunset_requests_map_to_sunset_scene(prompt):
+    from core.brain.visual_gen.primitives import resolve_palette
+
+    recipe = direct(prompt)
+    names = [layer.primitive for layer in recipe.layers]
+    assert names[0] == "sunset_scene", names
+    assert "sunburst" not in names, names
+    assert tuple(recipe.palette) == resolve_palette("sunset")
+
+
+def test_direct_sunburst_logo_keeps_abstract_emblem():
+    names = [layer.primitive for layer in direct("design a sunburst logo").layers]
+    assert "sunburst" in names
+    assert "sunset_scene" not in names
+
+
+def test_direct_sunset_scene_outranks_other_scored_primitives():
+    names = [layer.primitive for layer in direct("sunset warm gradient banner").layers]
+    assert names[0] == "sunset_scene", names
+
+
+def _sunset_svg(params: dict | None = None) -> ET.Element:
+    from dataclasses import replace
+
+    base = direct("Create an image of a beautiful sunset")
+    layer = replace(base.layers[0], params={**base.layers[0].params, **(params or {})})
+    root = ET.fromstring(render_svg(replace(base, layers=(layer,))))
+    return root
+
+
+def test_sunset_scene_svg_has_sky_sun_hills_and_water():
+    from core.brain.visual_gen.primitives import PRIMITIVES
+
+    svg = _sunset_svg()
+    ns = "{http://www.w3.org/2000/svg}"
+    ids = {el.get("id") for el in svg.iter() if el.get("id")}
+    # আকাশের gradient + দিগন্তে clip হওয়া সূর্য (disk + glow) + পাহাড়ের silhouette
+    assert any(i.endswith("sky") for i in ids)
+    assert any(i.endswith("disk") for i in ids) and any(i.endswith("glow") for i in ids)
+    assert any(i.endswith("skyclip") for i in ids)
+    assert len(list(svg.iter(f"{ns}polygon"))) >= 2
+    # পানি ও সূর্যের reflection streaks (default streaks সংখ্যক rect)
+    streaks = PRIMITIVES["sunset_scene"]["params"]["streaks"]["default"]
+    assert len(list(svg.iter(f"{ns}rect"))) >= streaks + 14
+    assert len(list(svg.iter(f"{ns}circle"))) >= 2
+
+
+def test_sunset_scene_land_variant_has_no_water():
+    svg = _sunset_svg({"water": False})
+    ids = {el.get("id") for el in svg.iter() if el.get("id")}
+    assert any(i.endswith("la") for i in ids), ids
+    assert not any(i.endswith("wa") for i in ids), ids
+
+
+def test_sunset_scene_render_is_deterministic():
+    recipe = direct("একটি সুন্দর সূর্যাস্তের ছবি তৈরি করো")
+    assert render_svg(recipe) == render_svg(recipe)
+
+
+def test_director_teaching_prompt_knows_sunset_scene():
+    prompt = build_director_prompt("একটি সুন্দর সূর্যাস্তের ছবি তৈরি করো")
+    assert "sunset_scene" in prompt
+    assert "never sunburst" in prompt
