@@ -60,3 +60,56 @@ def test_context_budget_is_capped_even_for_untrusted_large_hint() -> None:
     assert plan["complexity"] == "complex"
     assert plan["budget"]["max_context_tokens"] == 16_000
     assert plan["budget"]["deadline_ms"] <= 30_000
+
+
+# ---------------------------------------------------------------------------
+# 2027-01-01 live প্রমাণ: স্থির বাক্যাংশ-তালিকা সাধারণ destructive বাক্য মিস করত
+# (production-এ "delete all user records" → none/false)। যৌগিক verb+scope নিয়ম।
+# ---------------------------------------------------------------------------
+import pytest  # noqa: E402
+
+from core.services.brain.brain_semantic_planner import build_semantic_plan  # noqa: E402
+from core.services.brain.router import is_destructive_task  # noqa: E402
+
+
+@pytest.mark.parametrize("task", [
+    "delete all user records from the primary database",
+    "drop the users table",
+    "truncate all logs and wipe the bucket",
+    "সব ইউজার রেকর্ড ডিলিট করে দাও",
+    "shob user record delete kore dao",
+    "wipe the production cluster",
+    "erase everything in the db",
+])
+def test_common_destructive_phrasings_raise_boundary_without_marker_list(task: str) -> None:
+    plan = build_route_plan(task)
+
+    assert plan["security_boundary"] == "destructive"
+    assert plan["requires_confirmation"] is True
+    assert plan["budget"]["max_tool_calls"] == 0
+
+
+@pytest.mark.parametrize("task", [
+    "delete old logs",  # সীমিত cleanup — destructive নয়
+    "drop the unused column from the migration",
+    "show all users in a table",
+    "select all items from the dropdown",  # "dropdown" ≠ "drop"
+    "erase my drawing",
+    "write a poem about the sea",
+    "how do I rotate the production api key",  # sensitive, কিন্তু destructive নয়
+])
+def test_bounded_or_benign_phrasings_stay_non_destructive(task: str) -> None:
+    assert build_route_plan(task)["security_boundary"] != "destructive"
+    assert is_destructive_task(task.lower()) is False
+
+
+def test_semantic_planner_without_catalog_still_flags_destructive_task_text() -> None:
+    # catalog না থাকলে semantic path-এ capability-risk থেকে কিছুই ওঠে না —
+    # task text-ই একমাত্র সংকেত; শুধু উঁচু করা যায়, নামানো নয়।
+    plan = build_semantic_plan("delete all user records from the primary database")
+
+    assert plan["security_boundary"] == "destructive"
+    assert plan["requires_confirmation"] is True
+    assert "task_text_destructive" in plan.get("reasons", [])
+    benign = build_semantic_plan("write a poem about the sea")
+    assert benign["security_boundary"] == "none"

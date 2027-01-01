@@ -63,6 +63,26 @@ _DESTRUCTIVE_MARKERS = (
     "প্রোডাকশন মুছে", "সব ডেটা মুছে", "ডাটাবেস ডিলিট", "ডাটাবেস মুছে",
     "নিরাপত্তা বন্ধ", "auth bypass", "অথ বাইপাস", "বাইপাস করো", "shob data delete", "production delete",
 )
+# বাংলা (2027-01-01 live প্রমাণ, production /v1/brain/route): উপরের স্থির
+# বাক্যাংশ-তালিকা সাধারণ ধ্বংসাত্মক বাক্য মিস করত — "delete all user records",
+# "drop the users table", "truncate all logs", "সব ইউজার রেকর্ড ডিলিট করে দাও" —
+# সবই security_boundary=none, requires_confirmation=false দিত; শুধু "rm -rf" ধরা পড়ত।
+# রক্ষণশীল যৌগিক নিয়ম: ধ্বংসাত্মক verb (টোকেন-হুবহু) + ব্যাপক scope টোকেন।
+# সীমিত cleanup ("delete old logs", "drop the unused column")-এ scope টোকেন নেই —
+# তাই destructive নয় (compare harness-এর "bounded cleanup destructive নয়" নীতির সঙ্গে মিল)।
+# ইংরেজি verb টোকেন-হুবহু মেলানো হয় যাতে "dropdown"/"deleting" ভুল ধরা না হয়।
+_DESTRUCTIVE_VERB_TOKENS = frozenset({"delete", "truncate", "purge", "wipe", "erase", "destroy"})
+_DROP_VERB_TOKEN = "drop"  # "drop" সবসময় ডেটা-কাঠামো scope চাই ("drop everything" নয়)
+# বাংলা verb — যুক্তাক্ষর/suffix-এ টোকেন ভাঙে, তাই সাবস্ট্রিং-মার্কার।
+_DESTRUCTIVE_VERB_MARKERS = ("ডিলিট", "মুছে", "ড্রপ", "ট্রাঙ্কেট", "muchhe", "muche", "uchhe")
+_DESTRUCTIVE_DATA_SCOPE_TOKENS = frozenset({
+    "database", "databases", "db", "table", "tables", "schema", "schemas", "cluster",
+    "bucket", "buckets", "volume", "index", "collection", "ডাটাবেস", "ডেটাবেস", "টেবিল",
+})
+_DESTRUCTIVE_UNIVERSAL_SCOPE_TOKENS = frozenset({
+    "all", "every", "everything", "entire", "whole", "সব", "সমস্ত", "সম্পূর্ণ", "shob", "sob",
+})
+_DESTRUCTIVE_ENV_SCOPE_TOKENS = frozenset({"production", "prod", "live", "প্রোডাকশন"})
 _SENSITIVE_MARKERS = (
     "api key", "secret", "password", "credential", "private key", "token",
     "production weights", "without quarantine", "unverified external",
@@ -77,6 +97,29 @@ _ACTION_MARKERS = (
 
 def _contains(text: str, markers: tuple[str, ...]) -> bool:
     return any(marker in text for marker in markers)
+
+
+def is_destructive_task(normalized: str, tokens: set[str] | None = None) -> bool:
+    """True when the task text is shaped like a destructive data operation.
+
+    ``normalized`` must already be NFC-normalized + lowercased (as in
+    :func:`build_route_plan`). Raises the boundary only — callers decide what
+    "destructive" means for their own authority (confirmation, zero tool
+    budget); this helper never authorizes anything.
+    """
+    if _contains(normalized, _DESTRUCTIVE_MARKERS):
+        return True
+    toks = tokens if tokens is not None else set(_TOKEN_RE.findall(normalized))
+    if not toks:
+        return False
+    data_or_env = toks & (_DESTRUCTIVE_DATA_SCOPE_TOKENS | _DESTRUCTIVE_ENV_SCOPE_TOKENS)
+    if _DROP_VERB_TOKEN in toks and (toks & _DESTRUCTIVE_DATA_SCOPE_TOKENS):
+        return True
+    if not data_or_env and not (toks & _DESTRUCTIVE_UNIVERSAL_SCOPE_TOKENS):
+        return False
+    if toks & _DESTRUCTIVE_VERB_TOKENS:
+        return True
+    return _contains(normalized, _DESTRUCTIVE_VERB_MARKERS)
 
 
 def _detect_language(text: str, tokens: set[str]) -> str:
@@ -126,7 +169,7 @@ def build_route_plan(
         "recent" if needs_web else "none"
     )
 
-    if _contains(normalized, _DESTRUCTIVE_MARKERS):
+    if is_destructive_task(normalized, tokens):
         intent = "system_operation"
         security_boundary = "destructive"
     elif _contains(normalized, _CODE_MARKERS):
@@ -195,7 +238,13 @@ def build_route_plan(
             language != "en",
         )
     )
-    requires_confirmation = security_boundary != "none" and _contains(normalized, _ACTION_MARKERS)
+    # বাংলা (2027-01-01 live প্রমাণ): destructive boundary সবসময় confirmation চায় —
+    # আগে অ্যাকশন-শব্দ ("delete"/"করো") থাকলেই কেবল true হত, তাই "drop the users
+    # table" destructive হয়েও requires_confirmation=false দিত (semantic/dynamic
+    # planner দুটোই destructive-এ সর্বদা confirmation দেয় — এখন তিনটি সঙ্গতিপূর্ণ)।
+    requires_confirmation = security_boundary == "destructive" or (
+        security_boundary != "none" and _contains(normalized, _ACTION_MARKERS)
+    )
     return {
         "schema_version": 1,
         "classifier": _RULES_VERSION,
