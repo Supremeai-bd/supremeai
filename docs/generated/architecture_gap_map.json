@@ -731,7 +731,6 @@
       "apps.core.self_evolution.adversarial_defense.defense_system -> cv2",
       "apps.core.self_evolution.neural_symbolic.integration -> sympy",
       "apps.core.self_evolution.neural_symbolic.integration -> sympy.parsing.sympy_parser",
-      "apps.core.services.brain.semantic_encoder -> fastembed.rerank.cross_encoder",
       "apps.core.services.brain.semantic_encoder -> sentence_transformers",
       "apps.core.storage.asset_manager -> firebase_admin",
       "apps.core.task_queue.task_queue_enhanced -> celery",
@@ -769,7 +768,7 @@
       "ops.eval.vector_store_spike -> sqlite_vec",
       "ops.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 96,
+    "unverified_count": 95,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "apps.core.brain.visual_gen.director -> core.brain.visual_gen.director.direct",
