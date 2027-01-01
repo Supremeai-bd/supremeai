@@ -326,7 +326,7 @@ def test_brain_image_installs_its_runtime_manifest():
         line.strip() for line in (brain / "requirements.txt").read_text().splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    assert manifest == ["fastapi==0.162.0", "uvicorn==0.54.0", "pydantic==2.14.1"]
+    assert manifest == ["fastapi==0.162.0", "uvicorn==0.54.0", "pydantic==2.14.1", "fastembed==0.7.0"]
     docker = (brain / "Dockerfile").read_text().splitlines()
     copy = "COPY --chown=supremeai:supremeai requirements.txt ./"
     install = "RUN pip install --no-cache-dir -r requirements.txt"
