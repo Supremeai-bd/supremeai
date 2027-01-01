@@ -23,7 +23,11 @@ loader = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(loader)
 
 
-@pytest.mark.parametrize("name", ["network-policy.json", "pii-policy.json"])
+# বাংলা মন্তব্য (#3262): agent-capability-receipts.json যোগ — চ্যাট-টুল-লুপের মডিউল-import এটি পড়ে।
+@pytest.mark.parametrize(
+    "name",
+    ["network-policy.json", "pii-policy.json", "agent-capability-receipts.json"],
+)
 def test_vendored_contract_bytes_match_canonical(name):
     assert (VENDOR / name).read_bytes() == (SOURCE / name).read_bytes()
     assert isinstance(json.loads((VENDOR / name).read_text(encoding="utf-8")), dict)
@@ -66,6 +70,8 @@ def test_core_and_gateway_images_include_contract_data():
     assert "COPY --chown=supremeai:supremeai apps/core/ core/" in gateway_docker
     assert (ROOT / "apps/core/security/contract_data/network-policy.json").is_file()
     assert (ROOT / "apps/core/security/contract_data/pii-policy.json").is_file()
+    # বাংলা মন্তব্য (#3262): এটি ছাড়া গেটওয়ে ইমেজে প্রতিটি চ্যাট ৫০০ হয়।
+    assert (ROOT / "apps/core/security/contract_data/agent-capability-receipts.json").is_file()
 
 
 def test_real_python_consumers_work_in_standalone_layout(tmp_path, monkeypatch):
@@ -102,6 +108,10 @@ assert not contract_loader._CONTRACTS_ROOT.exists()
 assert MCPSecurityGuard.is_safe_url("https://localhost/mcp") is False
 for vector in load_pii_policy()["testVectors"]:
     assert strip_pii(vector["input"]) == vector["expected"]
+# বাংলা মন্তব্য (#3262): প্রোডাকশনে ঠিক এই import-টিই (public-mirror ছাড়া ইমেজে) FileNotFoundError দিয়ে
+# চ্যাট ৫০০ করত — এখানে একই অবস্থায় আসল মডিউল import + চুক্তি পড়া যাচাই হয়।
+from core.agents.framework.capability_receipts import CONTRACT as RECEIPTS_CONTRACT, LIFECYCLE
+assert len(RECEIPTS_CONTRACT["lifecycle"]) > 0 and LIFECYCLE == tuple(RECEIPTS_CONTRACT["lifecycle"])
 """
     env = os.environ.copy()
     # বাংলা মন্তব্য: repo checkout বাদ দিয়ে কেবল কপি করা core ডিরেক্টরি থেকেই import হবে।

@@ -15,7 +15,11 @@ _CONTRACTS_ROOT = (
     Path(__file__).resolve().parents[3] / "public-mirror" / "packages" / "contracts"
 )
 _VENDORED_ROOT = Path(__file__).resolve().parent / "contract_data"
-_VENDORED_FILES = frozenset({"network-policy.json", "pii-policy.json"})
+# বাংলা মন্তব্য (#3262): agent-capability-receipts.json যোগ — চ্যাট-টুল-লুপ মডিউল-import-এই এটি পড়ে,
+# তাই standalone গেটওয়ে ইমেজে vendored কপি ছাড়া প্রতিটি চ্যাট ৫০০ হতো।
+_VENDORED_FILES = frozenset(
+    {"network-policy.json", "pii-policy.json", "agent-capability-receipts.json"}
+)
 
 
 def load_contract_json(relative_path: str) -> dict:

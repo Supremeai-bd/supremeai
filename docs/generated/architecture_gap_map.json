@@ -365,6 +365,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -405,11 +406,11 @@
   },
   "graph": {
     "modules": 2239,
-    "edges": 5964,
+    "edges": 5965,
     "edge_kinds": {
       "dispatch": 407,
       "dynamic": 61,
-      "import": 4573,
+      "import": 4574,
       "shell": 18,
       "string": 901,
       "type_checking": 4
@@ -47987,6 +47988,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.agents.framework.capability_receipts",
         "apps.core.memory.pii_sanitizer",
         "apps.core.plugins.mcp_security",
         "apps.core.security"
