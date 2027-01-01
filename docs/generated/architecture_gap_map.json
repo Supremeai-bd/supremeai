@@ -406,9 +406,9 @@
   },
   "graph": {
     "modules": 2239,
-    "edges": 5963,
+    "edges": 5964,
     "edge_kinds": {
-      "dispatch": 406,
+      "dispatch": 407,
       "dynamic": 61,
       "import": 4573,
       "shell": 18,
@@ -73563,6 +73563,7 @@
         "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
+        "@.github/workflows/ci-pr.yml",
         "ops.ci.run_all_guards"
       ],
       "kind": "import"
