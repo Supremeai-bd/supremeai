@@ -539,7 +539,7 @@ class TinyASRBackend:
                     lib.tinylid_set_vad.restype = ctypes.c_int
                     lib.tinylid_set_vad(model, vad_bytes, len(vad_bytes))
                 except Exception:  # noqa: BLE001 - VAD ছাড়াও detect চলে (raw audio)
-                    pass
+                    logger.debug("tinylid_set_vad unavailable; detect on raw audio", exc_info=True)
             self._tinylid = model
         except Exception as exc:  # noqa: BLE001 - tinylid অ-fatal, hint fallback যথেষ্ট
             self._tinylid_error = f"{type(exc).__name__}: {exc}"
