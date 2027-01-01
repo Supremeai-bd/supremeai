@@ -256,6 +256,33 @@ class ImageCacheTest(unittest.TestCase):
         self.assertEqual(first[0].b64_json, second[0].b64_json)
         self.assertEqual(calls["n"], 1)
 
+    def test_upstream_network_failure_is_a_controlled_unavailable_error(self):
+        # বাংলা মন্তব্য (2027-01-02): httpx.ConnectError (DNS) আগে unhandled 500 ছিল (api-blue log)।
+        try:
+            from gateway.service import image_generation
+        except ImportError as exc:  # pragma: no cover - import env dependent
+            self.skipTest(f"image_generation unavailable here: {exc}")
+        import asyncio
+        import httpx
+
+        def handler(request):
+            raise httpx.ConnectError("[Errno -5] No address associated with hostname")
+
+        async def run():
+            with mock.patch.object(image_generation, "_api_key", return_value="test-key"):
+                try:
+                    await image_generation.generate_images(
+                        "a cat", transport=httpx.MockTransport(handler)
+                    )
+                except image_generation.ImageGenerationUnavailable as exc:
+                    return str(exc)
+            return None
+
+        message = asyncio.run(run())
+        self.assertEqual(message, image_generation.MSG_UPSTREAM_UNREACHABLE)
+        # route-এর public whitelist-এ থাকতে হবে, নইলে generic 503 detail-ই ফেরত
+        self.assertIn(message, image_generation.PUBLIC_UNAVAILABLE_MESSAGES)
+
 
 class NightlyDietTest(unittest.TestCase):
     def test_heavy_regen_arms_gated_to_weekly_tier2(self):

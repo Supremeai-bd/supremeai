@@ -38,7 +38,14 @@ MSG_NOT_CONFIGURED = (
 MSG_KEY_REJECTED = f"{_HF_KEY_ENV} was rejected by HuggingFace (401)"
 MSG_MODEL_LOADING = "HuggingFace model is still loading (503)"
 MSG_NON_IMAGE = "HuggingFace returned a non-image payload"
-PUBLIC_UNAVAILABLE_MESSAGES = (MSG_NOT_CONFIGURED, MSG_KEY_REJECTED, MSG_MODEL_LOADING, MSG_NON_IMAGE)
+MSG_UPSTREAM_UNREACHABLE = "HuggingFace is unreachable right now (network error); please retry shortly"
+PUBLIC_UNAVAILABLE_MESSAGES = (
+    MSG_NOT_CONFIGURED,
+    MSG_KEY_REJECTED,
+    MSG_MODEL_LOADING,
+    MSG_NON_IMAGE,
+    MSG_UPSTREAM_UNREACHABLE,
+)
 
 
 class ImageGenerationUnavailable(RuntimeError):
@@ -84,22 +91,27 @@ async def _hf_generate_once(
     async def _post(client: httpx.AsyncClient):
         return await client.post(url, headers=headers, json=payload)
 
-    if transport is not None:
-        async with httpx.AsyncClient(transport=transport, timeout=REQUEST_TIMEOUT_S) as client:
-            response = await _post(client)
-            if response.status_code == 503:
+    # বাংলা মন্তব্য (2027-01-02, api-blue log 18:21Z): DNS/connect/timeout-এর মতো transport-level
+    # ব্যর্থতা আগে ধরা পড়ত না — route-এ unhandled ASGI 500 + traceback হতো। এখন নিয়ন্ত্রিত 503।
+    try:
+        if transport is not None:
+            async with httpx.AsyncClient(transport=transport, timeout=REQUEST_TIMEOUT_S) as client:
                 response = await _post(client)
-    else:
-        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S) as client:
-            response = await _post(client)
-            if response.status_code == 503:
-                # মডেল লোড হচ্ছে — core generator-এর মতো একবার সংক্ষিপ্ত অপেক্ষা।
-                try:
-                    estimated = float(response.json().get("estimated_time", 20.0))
-                except Exception:
-                    estimated = 20.0
-                await asyncio.sleep(min(estimated, 30.0))
+                if response.status_code == 503:
+                    response = await _post(client)
+        else:
+            async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S) as client:
                 response = await _post(client)
+                if response.status_code == 503:
+                    # মডেল লোড হচ্ছে — core generator-এর মতো একবার সংক্ষিপ্ত অপেক্ষা।
+                    try:
+                        estimated = float(response.json().get("estimated_time", 20.0))
+                    except Exception:
+                        estimated = 20.0
+                    await asyncio.sleep(min(estimated, 30.0))
+                    response = await _post(client)
+    except httpx.RequestError as exc:
+        raise ImageGenerationUnavailable(MSG_UPSTREAM_UNREACHABLE) from exc
 
     if response.status_code == 401:
         raise ImageGenerationUnavailable(MSG_KEY_REJECTED)
