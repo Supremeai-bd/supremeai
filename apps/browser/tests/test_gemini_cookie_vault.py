@@ -268,3 +268,201 @@ def test_fetch_cookies_without_infisical_creds_falls_back_to_get_cookies(monkeyp
     host = _Host()
     # INFISICAL_* সব অনুপস্থিত → সরাসরি get_cookies() fallback
     assert asyncio.run(host.fetch_cookies_from_infisical()) == {"SID": "fb"}
+
+
+# ── fetch_cookies_from_infisical (mock httpx — credentials-সহ path) ───────────
+# বাংলা মন্তব্য (#2708 Finding 6 অবশিষ্টাংশ): আগের suite শুধু parse/get_cookies
+# branch ছুঁতো; async Infisical fetch-এর login/secret/error branch-গুলো
+# (gemini_cookie_vault.py 128-184) অপরীক্ষিত ছিল — এখানে mock httpx দিয়ে
+# প্রতিটি shape ও fail-soft fallback pin করা হলো। কোনো network কল হয় না।
+
+
+class _FakeInfisicalResp:
+    def __init__(self, payload, status_code=200):
+        self._payload = payload
+        self.status_code = status_code
+
+    def json(self):
+        return self._payload
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+
+def _install_fake_infisical(monkeypatch, *, login_payload=None, secret_payload=None,
+                            get_status=200, get_raises=False):
+    calls = {"post": 0, "get": 0}
+
+    class _FakeInfisicalClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def post(self, *args, **kwargs):
+            calls["post"] += 1
+            return _FakeInfisicalResp(
+                login_payload if login_payload is not None else {"accessToken": "tok"}
+            )
+
+        async def get(self, *args, **kwargs):
+            calls["get"] += 1
+            if get_raises:
+                raise RuntimeError("network down")
+            return _FakeInfisicalResp(secret_payload, status_code=get_status)
+
+    monkeypatch.setattr(gcv.httpx, "AsyncClient", _FakeInfisicalClient)
+    return calls
+
+
+def _set_infisical_creds(monkeypatch):
+    monkeypatch.setenv("INFISICAL_CLIENT_ID", "cid")
+    monkeypatch.setenv("INFISICAL_CLIENT_SECRET", "csec")
+    monkeypatch.setenv("INFISICAL_WORKSPACE_ID", "wid")
+    for key in ("INFISICAL_ENV", "INFISICAL_API_URL", "INFISICAL_GEMINI_COOKIES_SECRET"):
+        monkeypatch.delenv(key, raising=False)
+
+
+def test_fetch_cookies_fresh_infisical_cache_short_circuits(monkeypatch):
+    _set_infisical_creds(monkeypatch)
+    calls = _install_fake_infisical(monkeypatch)
+    host = _Host()
+    host._infisical_cookies = {"SID": "cached"}
+    host._infisical_expiry = time.time() + 999
+    assert asyncio.run(host.fetch_cookies_from_infisical()) == {"SID": "cached"}
+    assert calls == {"post": 0, "get": 0}  # fresh cache — network ছোঁয়া হয়নি
+
+
+def test_fetch_cookies_from_infisical_secret_dict_success_and_cache(monkeypatch):
+    _set_infisical_creds(monkeypatch)
+    raw = json.dumps({"1PSID": "v1", "SID": "v2"})
+    calls = _install_fake_infisical(
+        monkeypatch, secret_payload={"secret": {"secretValue": raw}}
+    )
+    host = _Host()
+    host._snl = "sentinel"
+    host._token_expiry = 123.0
+    before = time.time()
+
+    out = asyncio.run(host.fetch_cookies_from_infisical())
+
+    assert out == {"__Secure-1PSID": "v1", "SID": "v2"}
+    assert host._infisical_cookies == out
+    assert host._cookies == out
+    assert before + 3500 < host._infisical_expiry <= before + 3600 + 5  # 1h TTL
+    assert host._snl is None and host._token_expiry == 0  # cookies বদলেছে → token cache reset
+    # দ্বিতীয় কল fresh cache থেকেই আসে — কোনো নতুন network কল নয়
+    assert asyncio.run(host.fetch_cookies_from_infisical()) == out
+    assert calls == {"post": 1, "get": 1}
+
+
+def test_fetch_cookies_from_infisical_secrets_list_shape(monkeypatch):
+    _set_infisical_creds(monkeypatch)
+    raw = json.dumps({"SID": "lv"})
+    _install_fake_infisical(
+        monkeypatch, secret_payload={"secrets": [{"secretValue": raw}]}
+    )
+    host = _Host()
+    host._snl = None
+    host._token_expiry = 0.0
+    assert asyncio.run(host.fetch_cookies_from_infisical()) == {"SID": "lv"}
+
+
+def test_fetch_cookies_from_infisical_top_level_secret_value_shape(monkeypatch):
+    _set_infisical_creds(monkeypatch)
+    raw = json.dumps({"SID": "tv"})
+    _install_fake_infisical(monkeypatch, secret_payload={"secretValue": raw})
+    host = _Host()
+    host._snl = None
+    host._token_expiry = 0.0
+    assert asyncio.run(host.fetch_cookies_from_infisical()) == {"SID": "tv"}
+
+
+def test_fetch_cookies_unchanged_cookies_keep_token_cache(monkeypatch):
+    _set_infisical_creds(monkeypatch)
+    raw = json.dumps({"SID": "same"})
+    _install_fake_infisical(
+        monkeypatch, secret_payload={"secret": {"secretValue": raw}}
+    )
+    host = _Host()
+    host._infisical_cookies = {"SID": "same"}
+    host._infisical_expiry = 0.0  # বাসি → refetch হবে
+    sentinel = object()
+    host._snl = sentinel
+    host._token_expiry = 999.0
+
+    assert asyncio.run(host.fetch_cookies_from_infisical()) == {"SID": "same"}
+    assert host._snl is sentinel  # একই cookies → token cache reset নয়
+    assert host._token_expiry == 999.0
+
+
+def test_fetch_cookies_login_missing_token_falls_back(monkeypatch):
+    _set_infisical_creds(monkeypatch)
+    monkeypatch.setenv("SUPREMEAI_GEMINI_SID", "fb")
+    _install_fake_infisical(monkeypatch, login_payload={"unexpected": True})
+    host = _Host()
+    host._snl = None
+    host._token_expiry = 0.0
+    # accessToken নেই → ValueError ধরে get_cookies() fallback (fail-soft)
+    assert asyncio.run(host.fetch_cookies_from_infisical()) == {"SID": "fb"}
+
+
+def test_fetch_cookies_http_error_falls_back(monkeypatch):
+    _set_infisical_creds(monkeypatch)
+    monkeypatch.setenv("SUPREMEAI_GEMINI_SID", "fb")
+    _install_fake_infisical(monkeypatch, secret_payload={}, get_status=500)
+    host = _Host()
+    host._snl = None
+    host._token_expiry = 0.0
+    assert asyncio.run(host.fetch_cookies_from_infisical()) == {"SID": "fb"}
+
+
+def test_fetch_cookies_network_error_falls_back(monkeypatch):
+    _set_infisical_creds(monkeypatch)
+    monkeypatch.setenv("SUPREMEAI_GEMINI_SID", "fb")
+    _install_fake_infisical(monkeypatch, get_raises=True)
+    host = _Host()
+    host._snl = None
+    host._token_expiry = 0.0
+    assert asyncio.run(host.fetch_cookies_from_infisical()) == {"SID": "fb"}
+
+
+def test_fetch_cookies_empty_secret_falls_back(monkeypatch):
+    _set_infisical_creds(monkeypatch)
+    monkeypatch.setenv("SUPREMEAI_GEMINI_SID", "fb")
+    _install_fake_infisical(
+        monkeypatch, secret_payload={"secret": {"secretValue": ""}}
+    )
+    host = _Host()
+    host._snl = None
+    host._token_expiry = 0.0
+    assert asyncio.run(host.fetch_cookies_from_infisical()) == {"SID": "fb"}
+
+
+def test_fetch_cookies_unparseable_secret_falls_back(monkeypatch):
+    _set_infisical_creds(monkeypatch)
+    monkeypatch.setenv("SUPREMEAI_GEMINI_SID", "fb")
+    _install_fake_infisical(
+        monkeypatch, secret_payload={"secret": {"secretValue": "not-a-cookie-jar"}}
+    )
+    host = _Host()
+    host._snl = None
+    host._token_expiry = 0.0
+    # parse করে খালি dict → ValueError → fallback (ভাঙা payload cache হয় না)
+    assert asyncio.run(host.fetch_cookies_from_infisical()) == {"SID": "fb"}
+    assert host._infisical_cookies == {}
+
+
+def test_parse_corrupt_gzip_base64_payloads_return_empty():
+    host = _Host()
+    # validate=True-এ ব্যর্থ base64 → debug লগ, ফাঁকা dict
+    assert host._parse_infisical_cookie_value("!!!not-base64!!!") == {}
+    # gzip ঠিক আছে কিন্তু ভেতরের bytes UTF-8 নয় → দুই decode-ই ব্যর্থ, ফাঁকা dict
+    raw = base64.b64encode(gzip.compress(b"\xff\xfe" * 2)).decode()
+    assert "=" not in raw and ";" not in raw  # jar-passthrough-এ না পড়ার শর্ত
+    assert host._parse_infisical_cookie_value(raw) == {}
