@@ -1,12 +1,11 @@
-import React from 'react';
-import {
-  NodeStatusIconOverlay,
-  normalizeOverlayHealth,
-} from '../graph/NodeStatusIconOverlay';
+import React, { useMemo } from 'react';
+import { NodeStatusIconOverlay, normalizeOverlayHealth } from '../graph/NodeStatusIconOverlay';
 import type {
   EmergencyMaintenanceAction,
   NodeMaintenanceTarget,
 } from '../graph/NodeMaintenanceConfirmModal';
+import { computeNeighborTopology } from '../../../shared/topologyActions';
+import { TopologyFlowPulse } from './TopologyFlowPulse';
 import {
   STATUS_COLOR,
   type NodeHealth,
@@ -27,6 +26,11 @@ interface EcosystemServiceSvgCanvasProps {
   selectedEdge: [string, string] | null;
   onSelectEdge: (edge: [string, string]) => void;
   isNodeHighlighted: (node: ServiceNodeDef) => boolean;
+  /** Hover-follow: যে নোডে হোভার, তার সংযুক্ত এজ/নোড আলোকিত, বাকিরা dim (market-lab sector-hover ধারণা)। */
+  hoveredNodeId?: string | null;
+  onHoverNode?: (id: string | null) => void;
+  /** Animated data-flow pulses along edges (default true). */
+  flowEnabled?: boolean;
   onOpenLogs: (params: NodeLogModalParams) => void;
   onRequestMaintenance: (req: {
     action: EmergencyMaintenanceAction;
@@ -45,6 +49,9 @@ export const EcosystemServiceSvgCanvas: React.FC<EcosystemServiceSvgCanvasProps>
   selectedEdge,
   onSelectEdge,
   isNodeHighlighted,
+  hoveredNodeId = null,
+  onHoverNode,
+  flowEnabled = true,
   onOpenLogs,
   onRequestMaintenance,
 }) => {
@@ -52,6 +59,16 @@ export const EcosystemServiceSvgCanvas: React.FC<EcosystemServiceSvgCanvasProps>
   const yOffset = isRenderMeshOnly ? 30 : 31;
   const cardWidth = isRenderMeshOnly ? 130 : 140;
   const cardHeight = isRenderMeshOnly ? 60 : 62;
+
+  const hoverNeighborhood = useMemo(() => {
+    if (!hoveredNodeId) return null;
+    const simpleEdges = activeEdges.map(([sourceId, targetId]) => ({
+      id: `${sourceId}->${targetId}`,
+      source: sourceId,
+      target: targetId,
+    }));
+    return computeNeighborTopology(hoveredNodeId, simpleEdges);
+  }, [activeEdges, hoveredNodeId]);
 
   return (
     <svg
@@ -77,17 +94,27 @@ export const EcosystemServiceSvgCanvas: React.FC<EcosystemServiceSvgCanvasProps>
         const srcHealth = healthMap[sourceId];
         const tgtHealth = healthMap[targetId];
         const isBrokenEdge = srcHealth?.status === 'error' || tgtHealth?.status === 'error';
-        const isEdgeSelected =
-          selectedEdge?.[0] === sourceId && selectedEdge?.[1] === targetId;
+        const isEdgeSelected = selectedEdge?.[0] === sourceId && selectedEdge?.[1] === targetId;
+        const edgeId = `${sourceId}->${targetId}`;
+        const isHoverConnected = Boolean(hoverNeighborhood?.connectedEdgeIds.has(edgeId));
+        const isDimmed = Boolean(hoverNeighborhood && !isHoverConnected && !isEdgeSelected);
+        const isWarnEdge = srcHealth?.status === 'warning' || tgtHealth?.status === 'warning';
+        const livePath = `M ${srcNode.x + xOffset} ${srcNode.y + yOffset} L ${tgtNode.x + xOffset} ${tgtNode.y + yOffset}`;
+        const pulseColor =
+          isEdgeSelected || isHoverConnected ? '#38bdf8' : isWarnEdge ? '#f2b64f' : '#7dd3fc';
 
-        const edgeColor = isEdgeSelected ? '#38bdf8' : isBrokenEdge ? '#ef4444' : '#334155';
-        const strokeWidth = isEdgeSelected ? 3 : isBrokenEdge ? 2.5 : 1.5;
+        const edgeColor =
+          isEdgeSelected || isHoverConnected ? '#38bdf8' : isBrokenEdge ? '#ef4444' : '#334155';
+        const strokeWidth = isEdgeSelected || isHoverConnected ? 3 : isBrokenEdge ? 2.5 : 1.5;
 
         return (
           <g
             key={`edge-${idx}`}
+            data-testid={`eco-edge-${sourceId}-${targetId}`}
+            data-eco-edge={edgeId}
             onClick={() => onSelectEdge([sourceId, targetId])}
-            className="cursor-pointer"
+            opacity={isDimmed ? 0.15 : 1}
+            className="cursor-pointer transition-opacity"
           >
             <line
               x1={srcNode.x + xOffset}
@@ -104,17 +131,19 @@ export const EcosystemServiceSvgCanvas: React.FC<EcosystemServiceSvgCanvasProps>
               y2={tgtNode.y + yOffset}
               stroke={edgeColor}
               strokeWidth={strokeWidth}
-              strokeDasharray={isBrokenEdge ? '4 3' : '6 4'}
-              opacity={isEdgeSelected || isBrokenEdge ? 0.95 : 0.6}
-            >
-              <animate
-                attributeName="stroke-dashoffset"
-                from="0"
-                to={isBrokenEdge ? '-14' : '-20'}
-                dur={isBrokenEdge ? '0.7s' : '1.8s'}
-                repeatCount="indefinite"
+              strokeDasharray={isBrokenEdge ? '4 3' : undefined}
+              opacity={isEdgeSelected || isHoverConnected || isBrokenEdge ? 0.95 : 0.6}
+            />
+            {flowEnabled && !isBrokenEdge && !isDimmed && (
+              <TopologyFlowPulse
+                path={livePath}
+                color={pulseColor}
+                index={idx}
+                slowed={isWarnEdge}
+                emphasized={isEdgeSelected || isHoverConnected}
+                testId={`eco-flow-pulse-${sourceId}-${targetId}`}
               />
-            </line>
+            )}
           </g>
         );
       })}
@@ -126,6 +155,9 @@ export const EcosystemServiceSvgCanvas: React.FC<EcosystemServiceSvgCanvasProps>
         const isSelected = selectedNodeId === node.id;
         const highlighted = isNodeHighlighted(node);
         const color = STATUS_COLOR[status];
+        const hoverDimmed = Boolean(
+          hoverNeighborhood && !hoverNeighborhood.connectedNodeIds.has(node.id)
+        );
 
         const triggerCardMaint = (action: EmergencyMaintenanceAction) =>
           onRequestMaintenance({
@@ -144,9 +176,14 @@ export const EcosystemServiceSvgCanvas: React.FC<EcosystemServiceSvgCanvasProps>
         return (
           <g
             key={node.id}
+            data-testid={`eco-node-${node.id}`}
             transform={`translate(${node.x}, ${node.y})`}
             onClick={() => onSelectNode(node.id)}
-            opacity={highlighted ? 1 : 0.25}
+            onMouseEnter={() => onHoverNode?.(node.id)}
+            onMouseLeave={() => {
+              if (hoveredNodeId === node.id) onHoverNode?.(null);
+            }}
+            opacity={!highlighted ? 0.25 : hoverDimmed ? 0.22 : 1}
             className="cursor-pointer transition-opacity hover:opacity-100"
           >
             {isError && (
