@@ -366,6 +366,7 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
+      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -406,11 +407,11 @@
   },
   "graph": {
     "modules": 2239,
-    "edges": 5968,
+    "edges": 5970,
     "edge_kinds": {
       "dispatch": 407,
       "dynamic": 61,
-      "import": 4579,
+      "import": 4581,
       "shell": 18,
       "string": 899,
       "type_checking": 4
@@ -18103,7 +18104,8 @@
         "apps.core.api",
         "apps.core.api.routers",
         "apps.core.api.routes",
-        "apps.core.api.routes.workspace_feature_routes"
+        "apps.core.api.routes.workspace_feature_routes",
+        "apps.gateway.service.compat.admin_console"
       ],
       "kind": "import"
     },
@@ -68382,6 +68384,7 @@
         "apps.gateway.dual_pool_priority_router",
         "apps.gateway.service.app",
         "apps.gateway.service.chat_completion",
+        "apps.gateway.service.compat.admin_console",
         "apps.gateway.service.embeddings",
         "apps.gateway.service.image_generation",
         "apps.gateway.service.model_binding_store",
