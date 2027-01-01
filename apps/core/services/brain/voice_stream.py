@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import wave
@@ -27,6 +28,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Any, Protocol
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_SAMPLE_RATE = 16000
 FRAME_SECONDS_DEFAULT = 0.1
@@ -395,9 +398,11 @@ class TinyASRBackend:
                 return False
             if hasattr(lib, "tinyasr_set_threads"):
                 try:
+                    lib.tinyasr_set_threads.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+                    lib.tinyasr_set_threads.restype = None
                     lib.tinyasr_set_threads(models, self._threads)
-                except Exception:
-                    pass
+                except (AttributeError, ctypes.ArgumentError, OSError):
+                    logger.debug("tinyasr_set_threads failed; using library default", exc_info=True)
             self._ctypes = ctypes
             self._lib = lib
             self._models = models
