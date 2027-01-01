@@ -239,8 +239,9 @@ jobs:
     # Cloud fallback only: runs when local PC is NOT online (Zero Cloud Waste invariant).
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
-      inputs.is_local_online != 'true' && ((github.event_name == 'workflow_dispatch' && (inputs.run_deep_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))) ||
-      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        inputs.is_local_online != 'true' && ((github.event_name == 'workflow_dispatch' && (inputs.run_deep_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))))
+      )
     concurrency:
       group: nightly-ops-deep-audit
       cancel-in-progress: false
@@ -264,7 +265,9 @@ jobs:
   ai-safety:
     # #67 Tier 3: dispatch-only (AI safety evaluations on demand)
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_ai_safety == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',ai-safety,'))))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_ai_safety == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',ai-safety,'))))
+      )
     concurrency:
       group: nightly-ops-ai-safety
       cancel-in-progress: false
@@ -310,7 +313,9 @@ jobs:
   mission-passk:
     # #67 Tier 3: dispatch-only (PassK benchmarks on demand)
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_passk == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',mission-passk,'))))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_passk == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',mission-passk,'))))
+      )
     concurrency:
       group: nightly-ops-mission-passk
       cancel-in-progress: false
@@ -615,7 +620,9 @@ jobs:
     name: 🕸️ Graph Health & Dead-Code Sweep (weekly)
     # No dispatch toggle — see the 25-input hard-cap note near run_docs_garbage_sweep.
     if: >-
-      github.ref == 'refs/heads/main' && (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',graph-health-sweep,')))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        github.ref == 'refs/heads/main' && (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',graph-health-sweep,')))
+      )
     concurrency:
       group: graph-health-sweep
       cancel-in-progress: false
@@ -709,7 +716,9 @@ jobs:
     name: 🧹 Docs Garbage Tree Sweep (weekly, #4176)
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_docs_garbage_sweep == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-garbage-sweep,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-garbage-sweep,'))))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        (github.event_name == 'workflow_dispatch' && (inputs.run_docs_garbage_sweep == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-garbage-sweep,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-garbage-sweep,'))))
+      )
     concurrency:
       group: docs-garbage-sweep
       cancel-in-progress: false
