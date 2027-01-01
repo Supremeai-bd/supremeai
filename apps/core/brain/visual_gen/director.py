@@ -107,6 +107,12 @@ PRIMITIVE_KEYWORDS: dict[str, tuple[str, ...]] = {
         "sunburst", "sun", "rays", "burst", "explosion", "radial", "emblem",
         "সূর্য", "রশ্মি", "বিস্ফোরণ", "জ্যোৎস্না",
     ),
+    # বাংলা (#3277): scene primitive — "sunset"-এ "sun" substring-এ sunburst-ও score পায়,
+    # তাই _SCENE_SUPPRESSES দৃশ্যটিকে জেতায় (user দৃশ্য চেয়েছে, emblem নয়)।
+    "sunset_scene": (
+        "sunset", "sunrise", "dusk", "golden hour", "setting sun",
+        "সূর্যাস্ত", "সূর্য্যাস্ত", "সূর্যোদয়", "গোধূলি",
+    ),
     "hex_field": (
         "hex", "hexagon", "honeycomb", "honeycomb pattern",
         "ষড়ভুজ", "মৌমাখির ছালা",
@@ -133,8 +139,9 @@ PALETTE_MOODS: dict[str, tuple[str, ...]] = {
         "অরোরা", "বেগুনি", "রঙ্গীন", "নীল-সবুজ",
     ),
     "sunset": (
-        "warm", "orange", "sunset", "fire", "red", "gold", "yellow", "amber",
-        "উষ্ণ", "কমলা", "সূর্যাস্ত", "লাল", "হলুদ", "সোনালি",
+        "warm", "orange", "sunset", "sunrise", "dawn", "dusk", "fire", "red", "gold",
+        "yellow", "amber",
+        "উষ্ণ", "কমলা", "সূর্যাস্ত", "সূর্যোদয়", "ভোর", "গোধূলি", "লাল", "হলুদ", "সোনালি",
     ),
     "ocean": (
         "blue", "ocean", "sea", "sky", "cyan", "cool", "water",
@@ -217,10 +224,22 @@ def _seed_for(text: str) -> int:
     return zlib.crc32(text.encode("utf-8")) & 0x7FFFFFFF
 
 
+#: scene primitive → যে abstract counterpart-কে সে প্রতিস্থাপন করে (#3277)।
+#: "sunset"-এ "sun" substring-এ sunburst-ও score পায়; user দৃশ্য চেয়েছে (আকাশ-দিগন্ত-পানি),
+#: emblem নয় — তাই scene থাকলে counterpart বাদ যায় এবং scene প্রথম layer হয়।
+_SCENE_SUPPRESSES: dict[str, str] = {"sunset_scene": "sunburst"}
+
+
 def direct(user_requirement: str) -> SceneRecipe:
     """Rule-based zero-cost director: requirement → validated SceneRecipe।"""
     text = _normalize(user_requirement)
     scored = score_primitives(text)
+    scene_hits = {name for name, _ in scored if name in _SCENE_SUPPRESSES}
+    if scene_hits:
+        suppressed = {_SCENE_SUPPRESSES[name] for name in scene_hits}
+        scored = [item for item in scored if item[0] not in suppressed]
+        # বাংলা: stable sort — scene সবার আগে, বাকি score-order অক্ষত।
+        scored.sort(key=lambda item: item[0] not in scene_hits)
 
     chosen: list[str] = []
     if scored:
@@ -310,7 +329,10 @@ You only choose primitives and parameters from the fixed catalog.
 Catalog of primitives (pick 1-3, background-type first):
   crystalline_orb, orbital_rings, particle_constellation, aurora_band,
   mesh_gradient, glass_banner, wave_field, grid_flux, contour_lines,
-  noise_cloud, data_bars, flow_diagram, sunburst, hex_field, flower_bloom
+  noise_cloud, data_bars, flow_diagram, sunset_scene, sunburst, hex_field,
+  flower_bloom
+  sunset_scene = a code-drawn sunset/sunrise landscape (sky gradient, sun at
+  the horizon, hills, water reflection, clouds, birds) — a SCENE, not an emblem.
 
 Palette names: sovereign | aurora | sunset | ocean | violet | mono | garden
 Canvas: width/height integers 64..4096 (default 1280x720; 1080x1080 square,
@@ -329,6 +351,13 @@ Hard rules:
    illustration primitive (code-drawn petals/stem, never a photo).
 4. seed is a non-negative integer — reuse the same seed for reproducibility.
 5. Keep title <= 80 chars, label <= 40 chars.
+6. A sunset / sunrise / dusk request ("sunset", "সূর্যাস্ত", "সূর্যোদয়") is a
+   LANDSCAPE: use sunset_scene as the first layer — never sunburst (that is
+   an abstract ray emblem). Pick palette "sunset" for it.
+
+Example 3 (বাংলা — scene):
+Requirement: "একটি সুন্দর সূর্যাস্তের ছবি তৈরি করো"
+Output: {"version":1,"canvas":{"width":1280,"height":720,"background":"#150D08"},"palette":"sunset","layers":[{"primitive":"sunset_scene","params":{"water":true,"hills":true},"opacity":1}],"seed":3307,"title":"সূর্যাস্তের দৃশ্য"}
 
 Example 1 (English):
 Requirement: "A calm ocean-blue hero background with soft waves for my landing page"

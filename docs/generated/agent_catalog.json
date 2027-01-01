@@ -1,11 +1,11 @@
 {
   "counts": {
     "manual_missing_on_disk": 0,
-    "manual_tools": 81,
+    "manual_tools": 82,
     "ops_cli": 337,
-    "tower_tools": 219
+    "tower_tools": 221
   },
-  "generatedAt": "2026-12-31T13:27:50Z",
+  "generatedAt": "2027-01-01T18:03:38Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -4875,7 +4875,7 @@
       "wire_name": "github_edit_issue"
     },
     {
-      "description": "Get trailing logs for failed jobs in a workflow run for any repository across Supremeai-bd.",
+      "description": "Get failed jobs of a workflow run with an error-focused log snippet (anchored on ##[error]/Traceback/exit code, not the trailing cleanup boilerplate) and the failed step names. If the run no longer exists (e.g., a purged offloaded public run), returns RUN_NOT_FOUND plus the archived-log artifact to ",
       "domain": "github",
       "name": "github.get_failed_logs",
       "source_file": "github.tools.ts",
@@ -4903,6 +4903,13 @@
       "wire_name": "github_inspect_pr_diff"
     },
     {
+      "description": "List GitHub Actions artifacts for a run or repository (id, name, size, expiry). Use name_contains with a public run id (e.g. 'logs-53174035800') to locate the archived log zip of a purged offloaded run.",
+      "domain": "github",
+      "name": "github.list_artifacts",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_list_artifacts"
+    },
+    {
       "description": "List open Dependabot security alerts (read-only, #1365 / #1419).",
       "domain": "github",
       "name": "github.list_dependabot_alerts",
@@ -4917,7 +4924,7 @@
       "wire_name": "github_list_prs"
     },
     {
-      "description": "List jobs and step-level status/conclusion for a GitHub Actions run — find which job/step failed before fetching logs.",
+      "description": "List jobs and step-level status/conclusion for a GitHub Actions run — find which job/step failed before fetching logs. A purged or unknown run returns RUN_NOT_FOUND (never an empty job list) plus the archived-log artifact location.",
       "domain": "github",
       "name": "github.list_run_jobs",
       "source_file": "github.tools.ts",
@@ -4943,6 +4950,13 @@
       "name": "github.push_file",
       "source_file": "integrations.tools.ts",
       "wire_name": "github_push_file"
+    },
+    {
+      "description": "Read a text log inside a GitHub Actions artifact zip (archived logs of purged offloaded runs). Default returns an error-focused snippet; pass grep (case-insensitive literal) for matching lines with ±2 lines of context; pass path to pick a file from `files`.",
+      "domain": "github",
+      "name": "github.read_artifact",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_read_artifact"
     },
     {
       "description": "Read a file from ANY public repo (not just ours). License guard blocks copyleft repos. Noise filter trims huge files.",

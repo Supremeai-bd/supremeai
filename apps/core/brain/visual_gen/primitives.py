@@ -566,6 +566,146 @@ def _sunburst(
     return "".join(parts)
 
 
+def _shade(hex_color: str, factor: float) -> str:
+    """#RRGGBB-কে factor-গুণে গাঢ়/হালকা করা — scene-এর গভীর dusk রঙ palette থেকে গড়তে।"""
+    value = hex_color.lstrip("#")
+    r, g, b = (int(value[i : i + 2], 16) for i in (0, 2, 4))
+    return f"#{min(255, int(r * factor)):02X}{min(255, int(g * factor)):02X}{min(255, int(b * factor)):02X}"
+
+
+def _sunset_scene(
+    w: int, h: int, pal: tuple[str, ...], seed: int, p: dict, uid: str
+) -> str:
+    """সূর্যাস্তের দৃশ্য (#3277) — আকাশের gradient, দিগন্তে ডুবন্ত সূর্য + glow, দূরের
+    পাহাড়ের silhouette, পানি ও সূর্যের reflection (বা জমি), মেঘের নরম band, পাখি।
+    সমস্ত অবস্থান seed-deterministic; রঙ সব palette থেকে (কোনো hardcoded mood নয়)।"""
+    rnd = random.Random(seed + 41)
+    horizon = p["horizon_frac"] * h
+    sun_x = w * (0.5 + rnd.uniform(-0.08, 0.08))
+    sun_r = p["sun_size_frac"] * min(w, h)
+    sun_y = horizon - p["sun_lift"] * h
+    gold, amber, orange, red = (pal[i % len(pal)] for i in range(4))
+    deep = _shade(red, 0.22)  # আকাশের শীর্ষ — গাঢ় dusk
+    dusk = _shade(orange, 0.45)
+    ridge_far, ridge_near = _shade(deep, 1.6), _shade(deep, 1.1)
+    water_deep = _shade(red, 0.18)
+    ink = _shade(deep, 0.6)
+    parts: list[str] = []
+
+    # ১) আকাশ — উপরে গাঢ়, দিগন্তের দিকে সোনালি।
+    parts.append(
+        f'<linearGradient id="{uid}sky" x1="0" y1="0" x2="0" y2="{horizon:.1f}" '
+        f'gradientUnits="userSpaceOnUse">'
+        f'<stop offset="0" stop-color="{deep}"/>'
+        f'<stop offset="0.55" stop-color="{dusk}"/>'
+        f'<stop offset="0.82" stop-color="{orange}"/>'
+        f'<stop offset="1" stop-color="{gold}"/></linearGradient>'
+    )
+    parts.append(f'<rect width="{w}" height="{horizon:.1f}" fill="url(#{uid}sky)"/>')
+
+    # ২) সূর্য — দিগন্তে clip: নিচের অংশ "ডুবে যায়" (আসল setting-sun ভাব)।
+    parts.append(
+        f'<clipPath id="{uid}skyclip"><rect width="{w}" height="{horizon:.1f}"/></clipPath>'
+    )
+    parts.append(
+        f'<g clip-path="url(#{uid}skyclip)">'
+        f'<radialGradient id="{uid}glow" cx="50%" cy="50%" r="50%">'
+        f'<stop offset="0" stop-color="{gold}" stop-opacity="0.9"/>'
+        f'<stop offset="0.4" stop-color="{amber}" stop-opacity="0.45"/>'
+        f'<stop offset="1" stop-color="{orange}" stop-opacity="0"/></radialGradient>'
+        f'<circle cx="{sun_x:.1f}" cy="{sun_y:.1f}" r="{sun_r * 3.4:.1f}" fill="url(#{uid}glow)"/>'
+        f'<radialGradient id="{uid}disk" cx="50%" cy="35%" r="65%">'
+        f'<stop offset="0" stop-color="#FFF7E0"/>'
+        f'<stop offset="0.55" stop-color="{gold}"/>'
+        f'<stop offset="1" stop-color="{amber}"/></radialGradient>'
+        f'<circle cx="{sun_x:.1f}" cy="{sun_y:.1f}" r="{sun_r:.1f}" fill="url(#{uid}disk)"/>'
+        f"</g>"
+    )
+
+    # ৩) মেঘ — নরম band: ফিল্টার-নির্ভরতা নয়, ৩টি স্তরের ক্রমহ্রাসমান opacity-র ellipse
+    #    (feGaussianBlur-নির্ভর আঁকা কিছু renderer-এ hard-edge হয়ে যায়)।
+    for i in range(p["clouds"]):
+        cx = w * rnd.uniform(0.05, 0.95)
+        cy = horizon * rnd.uniform(0.18, 0.62)
+        cw = w * rnd.uniform(0.18, 0.42)
+        ch = cw * rnd.uniform(0.05, 0.08)
+        tone = amber if i % 2 else red
+        for scale, opacity in ((1.0, 0.10), (0.72, 0.14), (0.42, 0.22)):
+            parts.append(
+                f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{cw * scale / 2:.1f}" '
+                f'ry="{ch * scale:.1f}" fill="{tone}" fill-opacity="{opacity}"/>'
+            )
+
+    # ৪) পাখি — ছোট "v" stroke।
+    for _ in range(p["birds"]):
+        bx = w * rnd.uniform(0.15, 0.85)
+        by = horizon * rnd.uniform(0.25, 0.7)
+        s = min(w, h) * rnd.uniform(0.008, 0.014)
+        parts.append(
+            f'<path d="M{bx - s:.1f},{by:.1f} q{s / 2:.1f},{-s:.1f} {s:.1f},0 '
+            f'q{s / 2:.1f},{-s:.1f} {s:.1f},0" fill="none" stroke="{ink}" '
+            f'stroke-width="{max(1.0, s * 0.28):.1f}" stroke-linecap="round"/>'
+        )
+
+    # ৫) দূরের পাহাড় — দুটি seeded ridge silhouette, দিগন্তের ঠিক উপরে।
+    if p["hills"]:
+        for k, (tone, amp) in enumerate(((ridge_far, 0.10), (ridge_near, 0.055))):
+            phase = rnd.uniform(0, math.tau)
+            points = []
+            for i in range(13):
+                x = w * i / 12
+                lift = h * amp * (0.5 + 0.5 * math.sin(phase + i * 1.7 + k)) * rnd.uniform(0.6, 1.0)
+                points.append(f"{x:.1f},{horizon - lift:.1f}")
+            parts.append(
+                f'<polygon points="0,{horizon:.1f} {" ".join(points)} {w},{horizon:.1f}" '
+                f'fill="{tone}"/>'
+            )
+
+    # ৬) দিগন্তের নিচে — পানি (সূর্যের reflection streaks) অথবা জমি।
+    below = h - horizon
+    if p["water"]:
+        parts.append(
+            f'<linearGradient id="{uid}wa" x1="0" y1="{horizon:.1f}" x2="0" y2="{h}" '
+            f'gradientUnits="userSpaceOnUse">'
+            f'<stop offset="0" stop-color="{orange}"/>'
+            f'<stop offset="0.25" stop-color="{red}"/>'
+            f'<stop offset="1" stop-color="{water_deep}"/></linearGradient>'
+        )
+        parts.append(
+            f'<rect y="{horizon:.1f}" width="{w}" height="{below:.1f}" fill="url(#{uid}wa)"/>'
+        )
+        streaks = p["streaks"]
+        for i in range(streaks):
+            t = i / max(1, streaks - 1)
+            # বাংলা: সমান সোপান নয় — দূরত্ব ও প্রস্থে সামান্য এলোমেলো ভাব, আসল ঢেউয়ের মতো।
+            y = horizon + below * (0.04 + 0.92 * t) + rnd.uniform(-1, 1) * below * 0.012
+            half = sun_r * (1.2 + 2.6 * t) * rnd.uniform(0.6, 1.0)
+            parts.append(
+                f'<rect x="{sun_x - half + rnd.uniform(-1, 1) * half * 0.15:.1f}" y="{y:.1f}" '
+                f'width="{2 * half:.1f}" '
+                f'height="{max(1.5, below * 0.012):.1f}" fill="{gold if i % 2 else amber}" '
+                f'fill-opacity="{0.55 * (1 - 0.6 * t):.2f}"/>'
+            )
+        for _ in range(14):  # বিক্ষিপ্ত ঢেউ-ঝিলিক
+            parts.append(
+                f'<rect x="{w * rnd.uniform(0.02, 0.9):.1f}" '
+                f'y="{horizon + below * rnd.uniform(0.05, 0.95):.1f}" '
+                f'width="{w * rnd.uniform(0.03, 0.12):.1f}" height="1.6" '
+                f'fill="{_shade(gold, 0.9)}" fill-opacity="0.18"/>'
+            )
+    else:
+        parts.append(
+            f'<linearGradient id="{uid}la" x1="0" y1="{horizon:.1f}" x2="0" y2="{h}" '
+            f'gradientUnits="userSpaceOnUse">'
+            f'<stop offset="0" stop-color="{ridge_near}"/>'
+            f'<stop offset="1" stop-color="{water_deep}"/></linearGradient>'
+        )
+        parts.append(
+            f'<rect y="{horizon:.1f}" width="{w}" height="{below:.1f}" fill="url(#{uid}la)"/>'
+        )
+    return "".join(parts)
+
+
 def _hex_field(
     w: int, h: int, pal: tuple[str, ...], seed: int, p: dict, uid: str
 ) -> str:
@@ -767,6 +907,20 @@ PRIMITIVES: dict[str, dict[str, Any]] = {
         "fn": _flow_diagram,
         "params": {"nodes": _i(4, 3, 7)},
     },
+    # বাংলা (#3277): scene primitive — abstract sunburst-এর আগে register, যাতে tie-তে দৃশ্য জিতে।
+    "sunset_scene": {
+        "fn": _sunset_scene,
+        "params": {
+            "horizon_frac": _f(0.58, 0.35, 0.8),
+            "sun_lift": _f(0.07, 0.0, 0.45),
+            "sun_size_frac": _f(0.09, 0.04, 0.2),
+            "water": _b(True),
+            "hills": _b(True),
+            "clouds": _i(3, 0, 6),
+            "birds": _i(3, 0, 7),
+            "streaks": _i(9, 3, 20),
+        },
+    },
     "sunburst": {
         "fn": _sunburst,
         "params": {"rays": _i(18, 8, 48), "inner_frac": _f(0.16, 0.05, 0.4)},
@@ -790,6 +944,7 @@ PRIMITIVES: dict[str, dict[str, Any]] = {
 #: Background-class primitives আগে বসে (recipe order ঠিক রাখতে director-এ)।
 BACKGROUND_PRIMITIVES: frozenset[str] = frozenset(
     {
+        "sunset_scene",
         "mesh_gradient",
         "noise_cloud",
         "grid_flux",
