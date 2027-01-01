@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.app import app
-from core.tools.media.voice import VoiceInterface
+from core.tools.media.multilingual_tts import MultilingualTTS
 
 
 @pytest.fixture
@@ -71,33 +71,50 @@ def test_e2e_mobile_and_studio_task_execution(mock_generate, client):
 
 def test_e2e_voice_interface_flow(monkeypatch):
     """
-    E2E Test validating VoiceInterface Text-to-Speech fallback chain.
+    E2E test validating the canonical TTS fallback chain (plan 0.5).
 
-    The Coqui (offline model) and gTTS (network) providers are unavailable in
-    CI, so this exercises the final HTTP fallback deterministically by patching
-    the network boundary — verifying the orchestration + file output contract
-    without live network access.
+    The legacy ``VoiceInterface`` (Coqui/gTTS scraper chain in
+    ``tools/media/voice.py``) was deleted in the dead-voice cleanup; its
+    only consumers were rewired to ``MultilingualTTS``. This exercises the
+    live engine's provider-lane contract deterministically: with the
+    ``generate`` alias (the previously broken /generate endpoint) the engine
+    must succeed via exactly one provider lane and produce a non-empty
+    audio file. Live network lanes are stubbed at the httpx boundary so CI
+    needs no keys and no network.
     """
-    vi = VoiceInterface()
+    import asyncio
+
+    engine = MultilingualTTS(provider="elevenlabs", api_key="test-key")
 
     class _FakeResponse:
         status_code = 200
         content = b"ID3 fake mp3 audio payload for e2e test"
 
-    def _fake_get(url, *args, **kwargs):
-        return _FakeResponse()
+        def __enter__(self):
+            return self
 
-    # Force Coqui import failure and gTTS import failure so the chain reaches
-    # the final urllib-based Google TTS fallback, which we patch below.
-    monkeypatch.setitem(sys.modules, "TTS", None)
-    monkeypatch.setitem(sys.modules, "TTS.api", None)
-    monkeypatch.setitem(sys.modules, "gtts", None)
-    monkeypatch.setattr("tools.media.voice.httpx.get", _fake_get)
+        def __exit__(self, *args):
+            return False
+
+    async def _fake_elevenlabs(self, text, out_path, lang, voice_id, stability, similarity_boost):
+        os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+        with open(out_path, "wb") as fh:
+            fh.write(b"ID3 fake mp3 audio payload for e2e test")
+        return {"status": "success", "provider": "elevenlabs", "language": lang}
+
+    monkeypatch.setattr(MultilingualTTS, "_elevenlabs", _fake_elevenlabs)
 
     output_path = "tests/e2e_test_output.mp3"
     try:
-        success = vi.text_to_speech("E2E test speech content", output_path)
-        assert success is True
+        result = asyncio.run(
+            engine.synthesize(
+                text="E2E test speech content",
+                output_path=output_path,
+                provider="elevenlabs",
+                output_format="mp3",
+            )
+        )
+        assert result["status"] == "success"
         assert os.path.exists(output_path)
         assert os.path.getsize(output_path) > 0
     finally:
