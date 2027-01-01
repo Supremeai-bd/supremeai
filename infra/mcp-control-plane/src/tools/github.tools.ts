@@ -456,6 +456,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
         runId: z.string().regex(/^[1-9][0-9]{0,15}$/).optional().describe("Only artifacts of this run"),
         run_id: z.union([z.string(), z.number()]).optional().describe("Snake_case alias for runId"),
         name_contains: z.string().max(120).optional().describe("Case-insensitive substring filter on artifact name"),
+        // বাংলা মন্তব্য (#3286): per_page honoring চুক্তি (#2614) — description + resolvePerPage দুটোই লাগে।
         per_page: z.number().int().min(1).max(100).optional().describe(
           "Artifacts page size — GitHub-REST page-size, fully honored (#2614): precedence per_page ?? default 50, clamped to GitHub's 1..100 envelope"),
       },
