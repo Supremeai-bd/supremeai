@@ -25,7 +25,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # বাংলা মন্তব্য (#3225): main.py-এর runtime import chain-এ trusted_verifiers অবশ্যই লাগে —
 # COPY list-এ অনুপস্থিত হলে নতুন image boot-এ ModuleNotFoundError দেয় (deploy update_failed,
 # Render build log 2026-12-31T19:05:56Z)। baseline.json-ও trusted_verifiers.py পড়ে।
-COPY --chown=supremeai:supremeai main.py schemas.py router.py security_policy.py experience_store.py semantic_encoder.py brain_capability_contract.py brain_dynamic_planner.py brain_semantic_planner.py visual_advisory.py trusted_verifiers.py trusted_verifiers_baseline.json ./
+# বাংলা মন্তব্য (#3306): teaching_verifier.py teach-endpoint chain-এ; teaching_guard_baseline.json
+# গেট-৩-এর golden-রিগ্রেশন পড়ে — দুটোই না-থাকলে boot/teach ভাঙে।
+COPY --chown=supremeai:supremeai main.py schemas.py router.py security_policy.py experience_store.py semantic_encoder.py brain_capability_contract.py brain_dynamic_planner.py brain_semantic_planner.py visual_advisory.py trusted_verifiers.py trusted_verifiers_baseline.json teaching_verifier.py teaching_guard_baseline.json ./
 
 USER supremeai
 EXPOSE 8000

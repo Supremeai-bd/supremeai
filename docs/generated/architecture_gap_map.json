@@ -366,7 +366,6 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
-      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -406,12 +405,12 @@
     ]
   },
   "graph": {
-    "modules": 2240,
-    "edges": 5973,
+    "modules": 2242,
+    "edges": 5981,
     "edge_kinds": {
-      "dispatch": 407,
+      "dispatch": 408,
       "dynamic": 61,
-      "import": 4583,
+      "import": 4590,
       "shell": 18,
       "string": 900,
       "type_checking": 4
@@ -482,7 +481,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2232,
+    "reachable": 2234,
     "unreachable": 8,
     "reachable_pct": 99.6
   },
@@ -788,43 +787,43 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2232,
+    "reachable_total": 2234,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1907,
+      "import": 1909,
       "opaque_subtree": 320
     },
     "by_entrypoint_deployment": {
-      "apps.gateway.service.app": 1754,
-      "apps.browser.main": 1687,
-      "apps.core.services.brain.main": 1687,
-      "apps.core.worker": 1687,
+      "apps.gateway.service.app": 1755,
+      "apps.browser.main": 1688,
+      "apps.core.services.brain.main": 1688,
+      "apps.core.worker": 1688,
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2117,
-      "@.github/constitution/rules.yml": 2061,
-      "@.github/workflows/ci-pr.yml": 2058,
-      "@.github/workflows/_nightly-audits.yml": 2054,
-      "@.github/actions/deep-audit/action.yml": 2045,
-      "@.github/workflows/_nightly-registries.yml": 2044,
-      "@.github/workflows/pr-ai-review.yml": 2042,
-      "@.github/workflows/_nightly-tests.yml": 2037,
-      "@.github/workflows/unified-pipeline.yml": 2037,
-      "@.github/actions/sync-pr-queue/action.yml": 2035,
-      "@Makefile": 2009,
-      "@.githooks/pre-push": 2007,
-      "@.github/workflows/_nightly-db-security.yml": 2007,
-      "@.github/workflows/_ci-ops-sync.yml": 1782,
-      "@.github/workflows/_nightly-monitors.yml": 1774,
-      "@.github/workflows/pr-ai-review-dispatch.yml": 1774,
-      "@.github/workflows/_nightly-governance.yml": 1772,
-      "@.github/workflows/_nightly-hygiene.yml": 1765,
-      "@.github/workflows/ops-maintenance.yml": 1764,
-      "@.github/workflows/_cd-deploy.yml": 1703,
-      "@.github/workflows/brain-dataset-refresh.yml": 1700,
-      "@.github/workflows/_ci-mirror-sync.yml": 1696,
+      "@docs/runbooks/manual_tools.yml": 2120,
+      "@.github/constitution/rules.yml": 2062,
+      "@.github/workflows/ci-pr.yml": 2059,
+      "@.github/workflows/_nightly-audits.yml": 2055,
+      "@.github/actions/deep-audit/action.yml": 2046,
+      "@.github/workflows/_nightly-registries.yml": 2045,
+      "@.github/workflows/pr-ai-review.yml": 2043,
+      "@.github/workflows/_nightly-tests.yml": 2038,
+      "@.github/workflows/unified-pipeline.yml": 2038,
+      "@.github/actions/sync-pr-queue/action.yml": 2036,
+      "@Makefile": 2010,
+      "@.githooks/pre-push": 2008,
+      "@.github/workflows/_nightly-db-security.yml": 2008,
+      "@.github/workflows/_ci-ops-sync.yml": 1783,
+      "@.github/workflows/_nightly-monitors.yml": 1775,
+      "@.github/workflows/pr-ai-review-dispatch.yml": 1775,
+      "@.github/workflows/_nightly-governance.yml": 1773,
+      "@.github/workflows/_nightly-hygiene.yml": 1766,
+      "@.github/workflows/ops-maintenance.yml": 1765,
+      "@.github/workflows/_cd-deploy.yml": 1704,
+      "@.github/workflows/brain-dataset-refresh.yml": 1701,
+      "@.github/workflows/_ci-mirror-sync.yml": 1697,
       "@.github/workflows/_cd-rollback.yml": 7,
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
@@ -2151,6 +2150,7 @@
         "apps.core.services.brain.schemas",
         "apps.core.services.brain.security_policy",
         "apps.core.services.brain.semantic_encoder",
+        "apps.core.services.brain.teaching_verifier",
         "apps.core.services.brain.trusted_verifiers",
         "apps.core.services.brain.visual_advisory",
         "apps.core.services.brain.voice_stream",
@@ -5562,6 +5562,7 @@
         "apps.core.services.brain.schemas",
         "apps.core.services.brain.security_policy",
         "apps.core.services.brain.semantic_encoder",
+        "apps.core.services.brain.teaching_verifier",
         "apps.core.services.brain.trusted_verifiers",
         "apps.core.services.brain.visual_advisory",
         "apps.core.services.brain.voice_stream",
@@ -25316,7 +25317,8 @@
         "apps.core.security.scanning.secret_scanner",
         "apps.core.security.tool_gateway",
         "apps.core.self_evolution.digital_twin",
-        "apps.core.services.brain.main"
+        "apps.core.services.brain.main",
+        "apps.core.services.brain.teaching_verifier"
       ],
       "kind": "import"
     },
@@ -31222,6 +31224,7 @@
         "apps.core.services.brain.golden_eval",
         "apps.core.services.brain.golden_goal_contract",
         "apps.core.services.brain.main",
+        "apps.core.services.brain.teaching_verifier",
         "apps.core.services.brain.voice_stream"
       ],
       "kind": "import"
@@ -50134,6 +50137,7 @@
         "apps.core.services.brain.schemas",
         "apps.core.services.brain.security_policy",
         "apps.core.services.brain.semantic_encoder",
+        "apps.core.services.brain.teaching_verifier",
         "apps.core.services.brain.trusted_verifiers",
         "apps.core.services.brain.visual_advisory",
         "apps.core.services.brain.voice_stream",
@@ -50928,6 +50932,7 @@
         "apps.core.services.brain.golden_eval",
         "apps.core.services.brain.golden_goal_contract",
         "apps.core.services.brain.main",
+        "apps.core.services.brain.teaching_verifier",
         "apps.core.services.brain.voice_stream",
         "ops.ci.capture_impact_failure"
       ],
@@ -50999,7 +51004,8 @@
       ],
       "via": [
         "apps.core",
-        "apps.core.services.brain.main"
+        "apps.core.services.brain.main",
+        "apps.core.services.brain.teaching_verifier"
       ],
       "kind": "import"
     },
@@ -51039,6 +51045,41 @@
       ],
       "kind": "import"
     },
+    "apps.core.services.brain.teaching_verifier": {
+      "entrypoints": [
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/_cd-deploy.yml",
+        "@.github/workflows/_ci-mirror-sync.yml",
+        "@.github/workflows/_ci-ops-sync.yml",
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-governance.yml",
+        "@.github/workflows/_nightly-hygiene.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/ops-maintenance.yml",
+        "@.github/workflows/pr-ai-review-dispatch.yml",
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml",
+        "apps.browser.main",
+        "apps.core.services.brain.main",
+        "apps.core.worker",
+        "apps.gateway.service.app"
+      ],
+      "via": [
+        "apps.core",
+        "apps.core.services.brain.main"
+      ],
+      "kind": "import"
+    },
     "apps.core.services.brain.trusted_verifiers": {
       "entrypoints": [
         "@.githooks/pre-push",
@@ -51071,7 +51112,8 @@
       "via": [
         "apps.core",
         "apps.core.services.brain.golden_outcomes",
-        "apps.core.services.brain.main"
+        "apps.core.services.brain.main",
+        "apps.core.services.brain.teaching_verifier"
       ],
       "kind": "import"
     },
@@ -69658,10 +69700,12 @@
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/pr-ai-review-dispatch.yml",
         "@.github/workflows/pr-ai-review.yml",
-        "@Makefile"
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
         "infra.tiny-brain-distill.evaluate_adapter",
+        "infra.tiny-brain-distill.export_teach_packets",
         "infra.tiny-brain-distill.ingest_failure_trace"
       ],
       "kind": "import"
@@ -69673,6 +69717,15 @@
       ],
       "via": [
         "@.github/workflows/brain-dataset-refresh.yml",
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "kind": "import"
+    },
+    "infra.tiny-brain-distill.export_teach_packets": {
+      "entrypoints": [
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "via": [
         "@docs/runbooks/manual_tools.yml"
       ],
       "kind": "import"

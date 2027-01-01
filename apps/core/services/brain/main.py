@@ -45,8 +45,12 @@ if __package__ == "core.services.brain":
         get_experience_store,
     )
     from core.services.brain.router import build_route_plan
-    from core.services.brain.visual_advisory import build_visual_advisory
+    from core.services.brain.teaching_verifier import (
+        TeachingPacketError,
+        verify_teaching_packet,
+    )
     from core.services.brain.trusted_verifiers import trusted_verifier_allowlist
+    from core.services.brain.visual_advisory import build_visual_advisory
 else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
     from brain_capability_contract import (
         CapabilityDiscovery,
@@ -66,8 +70,9 @@ else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
     )
     from experience_store import ExperienceStoreUnavailable, get_experience_store
     from router import build_route_plan
-    from visual_advisory import build_visual_advisory
+    from teaching_verifier import TeachingPacketError, verify_teaching_packet
     from trusted_verifiers import trusted_verifier_allowlist
+    from visual_advisory import build_visual_advisory
 
 if __package__:
     from .security_policy import evaluate_security_assessment
@@ -99,6 +104,8 @@ if __package__:
         SecurityAssessmentDecision,
         SecurityAssessmentRequest,
         StrategyExperience,
+        TeachEvidenceItem,
+        TeachPacketRequest,
         VerificationEvidence,
     )
 else:  # Docker isolated image runs this file as top-level `main`.
@@ -123,6 +130,8 @@ else:  # Docker isolated image runs this file as top-level `main`.
         SecurityAssessmentDecision,
         SecurityAssessmentRequest,
         StrategyExperience,
+        TeachEvidenceItem,
+        TeachPacketRequest,
         VerificationEvidence,
     )
 
@@ -770,6 +779,145 @@ def assess_security_request(
         confirmed_findings=req.confirmed_findings,
         allowlisted_hosts=(),
     )
+
+
+# ── Verified Agent-to-Brain Continuous Teaching (#3306) ──────────────────────
+# বাংলা: যেকোনো agent Quarantine-এ packet পাঠায়; ৪-গেট পার হলে verified_live —
+# সাথে সাথেই recall-যোগ্য verified experience row। Gate logic teaching_verifier.py-তে।
+TEACH_RATE_LIMIT_PER_DAY = 20
+TEACH_RATE_TEACHERS_MAX = 512
+TEACH_RATE_WINDOW_SECONDS = 86_400
+_TEACH_RATE: dict[str, list[float]] = {}
+
+
+def _teach_rate_limit_hit(teacher_agent: str) -> bool:
+    """প্রতি teacher দৈনিক cap (in-memory, bounded) — volume-poisoning বন্ধ।"""
+    now = time.time()
+    if len(_TEACH_RATE) >= TEACH_RATE_TEACHERS_MAX and teacher_agent not in _TEACH_RATE:
+        return False  # bounded map ভরা থাকলে নতুন teacher-কে থামায় না — quarantine-ই ঢাল
+    window = [ts for ts in _TEACH_RATE.get(teacher_agent, []) if now - ts < TEACH_RATE_WINDOW_SECONDS]
+    if len(window) >= TEACH_RATE_LIMIT_PER_DAY:
+        _TEACH_RATE[teacher_agent] = window
+        return True
+    window.append(now)
+    _TEACH_RATE[teacher_agent] = window
+    return False
+
+
+@app.post("/v1/brain/teach")
+def teach_brain(req: TeachPacketRequest, authorized: bool = Depends(verify_brain_token)):
+    """Verified Agent-to-Brain Continuous Teaching — Quarantine → 4-Gate → Live Adoption.
+
+    বাংলা (#3306): যেকোনো AI agent Teaching Packet পাঠাতে পারে (brain token-এ),
+    কিন্তু promotion শুধুই deterministic ৪-গেটে — কোনো এজেন্ট সরাসরি লাইভ Brain
+    বদলাতে পারে না। Verified হলে packet lifecycle row + verified experience row
+    (recall-যোগ্য) দুটোই লেখা হয়; ব্যর্থতায় গেট-রিপোর্ট সহ rejected। Raw goal
+    কোনোখানে persist হয় না।
+    """
+    if not req.consent_to_learn:
+        raise HTTPException(status_code=403, detail="Explicit consent_to_learn is required to teach")
+    store = get_experience_store()
+    if store is None:
+        raise HTTPException(status_code=503, detail="Durable Brain experience storage is not configured")
+
+    if _teach_rate_limit_hit(req.teacher_agent):
+        raise HTTPException(status_code=429, detail="Teaching rate limit exceeded for this teacher; retry later")
+
+    # বাংলা: dedup-এর জন্য বিদ্যমান packet-গুলোর fingerprint/token সেট (bounded read)।
+    try:
+        existing_packets = store.list_teach_packets(limit=200)
+    except ExperienceStoreUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Brain experience storage unavailable") from exc
+    known_goals: set[str] = set()
+    known_strategies: set[str] = set()
+    existing_keyed_token_sets: list[set[str]] = []
+    for row in existing_packets:
+        policy = row.get("policy_context") or {}
+        if not isinstance(policy, dict):
+            continue
+        goal_fp = policy.get("goal_fingerprint")
+        strategy_fp = policy.get("strategy_sha256")
+        if isinstance(goal_fp, str):
+            known_goals.add(goal_fp)
+        if isinstance(strategy_fp, str):
+            known_strategies.add(strategy_fp)
+        terms = policy.get("goal_term_hmacs")
+        if isinstance(terms, list):
+            existing_keyed_token_sets.append(set(str(t) for t in terms))
+
+    raw_packet = req.model_dump()
+    try:
+        report = verify_teaching_packet(
+            raw_packet,
+            known_goals=known_goals,
+            known_strategies=known_strategies,
+            candidate_keyed_terms=store.keyed_goal_terms(raw_packet.get("goal", "")),
+            existing_keyed_token_sets=existing_keyed_token_sets,
+        )
+    except TeachingPacketError as exc:
+        return {
+            "status": "rejected",
+            "gates": [{"gate": 1, "name": "schema_dedup_hygiene", "passed": False, "detail": str(exc)}],
+        }
+
+    packet_id = str(uuid.uuid4())
+    if report["status"] != "verified_live":
+        # বাংলা: rejected packet-ও lifecycle-এ থাকে (audit + repeat-abuse দেখা যায়),
+        # তবে evidence ছাড়া rejected row-তে কেবল fingerprint থাকে।
+        try:
+            store.record_teach_packet({
+                "packet_id": packet_id,
+                "teacher_agent": report["packet"]["teacher_agent"],
+                "category": report["packet"]["category"],
+                "goal": report["packet"]["goal"],
+                "strategy": {"key": report["packet"]["strategy_key"], "steps": report["packet"]["strategy_steps"]},
+                "evidence": [],
+                "status": "rejected",
+                "gates_sha256": report.get("gates_sha256", ""),
+            })
+        except (ValueError, ExperienceStoreUnavailable):
+            logger.warning("Tiny Brain rejected-packet persistence unavailable; continuing with report only")
+        return {"status": "rejected", "packet_id": packet_id, "gates": report["gates"]}
+
+    normalized = report["packet"]
+    try:
+        lifecycle = store.record_teach_packet({
+            "packet_id": packet_id,
+            "teacher_agent": normalized["teacher_agent"],
+            "category": normalized["category"],
+            "goal": normalized["goal"],
+            "strategy": {"key": normalized["strategy_key"], "steps": normalized["strategy_steps"]},
+            "evidence": normalized["evidence"],
+            "status": "verified_live",
+            "gates_sha256": report.get("gates_sha256", ""),
+        })
+        # বাংলা: Gate 4 — promotion = recall-যোগ্য verified experience row;
+        # demotion পরে বিদ্যমান failure≥success avoidance-ই করে (store recall)।
+        experience = store.record({
+            "decision_id": packet_id,
+            "tenant_id": "brain-teaching",
+            "goal": normalized["goal"],
+            "strategy": {"key": normalized["strategy_key"], "steps": normalized["strategy_steps"]},
+            "outcome": "success",
+            "consent_to_learn": True,
+            "verified": True,
+            "verified_by": "tiny-brain-teaching-gate",
+            "verification_evidence": normalized["evidence"],
+        })
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExperienceStoreUnavailable as exc:
+        logger.error("Tiny Brain teach promotion write failed; packet was not adopted")
+        raise HTTPException(status_code=503, detail="Brain experience storage unavailable") from exc
+
+    return {
+        "status": "verified_live",
+        "packet_id": packet_id,
+        "strategy_fingerprint": lifecycle.get("strategy_fingerprint"),
+        "goal_fingerprint": lifecycle.get("goal_fingerprint"),
+        "experience_decision_id": experience.get("decision_id"),
+        "gates": report["gates"],
+    }
 
 
 def _norm_tokens(text: str) -> set[str]:
