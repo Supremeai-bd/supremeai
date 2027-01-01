@@ -89,27 +89,31 @@ async function withPage<T>(
   chromePath: string | undefined,
   fn: (session: CdpSession, sessionId: string) => Promise<T>
 ): Promise<T> {
-  const handle = await launchChrome(timeoutMs, chromePath);
+  // বাংলা মন্তব্য: ডেডলাইন launch-এর আগেই গণনা করা হয় — আগে Chrome launch-এর সময়
+  // বাজেটের বাইরে যেত (relative timeout), ফলে parallel দুটো launch governance
+  // 30s ছাড়িয়ে abort হতো কোনো structured result ছাড়াই।
   const deadline = Date.now() + timeoutMs;
+  const remaining = (): number => Math.max(deadline - Date.now(), 0);
+  const handle = await launchChrome(Math.max(remaining(), 1), chromePath);
+  let browser: CdpSession | undefined;
   try {
-    const browser = await CdpSession.connect(handle.wsUrl, 5000);
-    try {
+    const work = (async (): Promise<T> => {
+      browser = await CdpSession.connect(handle.wsUrl, Math.min(5000, Math.max(remaining(), 1)));
       const { targetId } = await browser.send("Target.createTarget", { url: "about:blank" });
       const { sessionId } = await browser.send("Target.attachToTarget", {
         targetId,
         flatten: true,
       });
-      const out = await Promise.race([
-        fn(browser, sessionId),
-        new Promise<never>((_, rej) =>
-          setTimeout(() => rej(new Error(`audit exceeded ${timeoutMs}ms budget`)), Math.max(deadline - Date.now(), 0))
-        ),
-      ]);
-      return out;
-    } finally {
-      browser.close();
-    }
+      return await fn(browser, sessionId);
+    })();
+    return await Promise.race([
+      work,
+      new Promise<never>((_, rej) =>
+        setTimeout(() => rej(new Error(`audit exceeded ${timeoutMs}ms budget`)), remaining())
+      ),
+    ]);
   } finally {
+    browser?.close();
     handle.kill();
   }
 }
@@ -141,6 +145,49 @@ async function navigate(
   await new Promise((r) => setTimeout(r, waitMs));
 }
 
+function attachConsoleCollectors(session: CdpSession, entries: ConsoleEntry[]): void {
+  session.on("Runtime.consoleAPICalled", (p: any) => {
+    if (!CONSOLE_TYPES.has(p?.type)) return;
+    // বাংলা মন্তব্য (#1208): ৫০০-অক্ষর এন্ট্রি-ক্যাপ নীরবে কাটত — এখন কাটা
+    // হলে textTruncated: true যাবে, এজেন্ট জানবে টেক্সট অসম্পূর্ণ।
+    const full = (p?.args ?? [])
+      .map((a: any) => a?.value ?? a?.description ?? a?.unserializableValue ?? "")
+      .join(" ");
+    entries.push({
+      type: p.type,
+      text: full.slice(0, 500),
+      textTruncated: full.length > 500,
+      url: p?.stackTrace?.callFrames?.[0]?.url,
+      line: p?.stackTrace?.callFrames?.[0]?.lineNumber,
+      ts: new Date().toISOString(),
+    });
+  });
+  session.on("Runtime.exceptionThrown", (p: any) => {
+    const d = p?.exceptionDetails;
+    const full = String(d?.exception?.description ?? d?.text ?? "uncaught exception");
+    entries.push({
+      type: "exception",
+      text: full.slice(0, 500),
+      textTruncated: full.length > 500,
+      url: d?.url,
+      line: d?.lineNumber,
+      ts: new Date().toISOString(),
+    });
+  });
+  session.on("Log.entryAdded", (p: any) => {
+    const e = p?.entry;
+    if (e?.level !== "error" && e?.level !== "warning") return;
+    const full = String(e.text ?? "");
+    entries.push({
+      type: `log.${e.level}`,
+      text: full.slice(0, 500),
+      textTruncated: full.length > 500,
+      url: e?.url,
+      ts: new Date().toISOString(),
+    });
+  });
+}
+
 /** devtools.console_errors — console.error/warn, uncaught exceptions, Log entries. */
 export async function collectConsoleErrors(
   url: string,
@@ -157,46 +204,7 @@ export async function collectConsoleErrors(
   try {
     const data = await withPage(url, wait, budget, chromePath, async (session, sessionId) => {
       const entries: ConsoleEntry[] = [];
-      session.on("Runtime.consoleAPICalled", (p: any) => {
-        if (!CONSOLE_TYPES.has(p?.type)) return;
-        // বাংলা মন্তব্য (#1208): ৫০০-অক্ষর এন্ট্রি-ক্যাপ নীরবে কাটত — এখন কাটা
-        // হলে textTruncated: true যাবে, এজেন্ট জানবে টেক্সট অসম্পূর্ণ।
-        const full = (p?.args ?? [])
-          .map((a: any) => a?.value ?? a?.description ?? a?.unserializableValue ?? "")
-          .join(" ");
-        entries.push({
-          type: p.type,
-          text: full.slice(0, 500),
-          textTruncated: full.length > 500,
-          url: p?.stackTrace?.callFrames?.[0]?.url,
-          line: p?.stackTrace?.callFrames?.[0]?.lineNumber,
-          ts: new Date().toISOString(),
-        });
-      });
-      session.on("Runtime.exceptionThrown", (p: any) => {
-        const d = p?.exceptionDetails;
-        const full = String(d?.exception?.description ?? d?.text ?? "uncaught exception");
-        entries.push({
-          type: "exception",
-          text: full.slice(0, 500),
-          textTruncated: full.length > 500,
-          url: d?.url,
-          line: d?.lineNumber,
-          ts: new Date().toISOString(),
-        });
-      });
-      session.on("Log.entryAdded", (p: any) => {
-        const e = p?.entry;
-        if (e?.level !== "error" && e?.level !== "warning") return;
-        const full = String(e.text ?? "");
-        entries.push({
-          type: `log.${e.level}`,
-          text: full.slice(0, 500),
-          textTruncated: full.length > 500,
-          url: e?.url,
-          ts: new Date().toISOString(),
-        });
-      });
+      attachConsoleCollectors(session, entries);
       await session.send("Log.enable", {}, sessionId);
       await navigate(session, sessionId, url, wait, auth.token);
       return entries;
@@ -212,6 +220,47 @@ export async function collectConsoleErrors(
   console.error(err instanceof Error ? err.name : "error");
     return failureEnvelope(err, chromePath);
   }
+}
+
+function attachNetworkCollectors(session: CdpSession, failures: NetworkFailure[], slow: number): void {
+  const inflight = new Map<string, { url: string; method: string; resourceType?: string; ts: number }>();
+  const finished = new Set<string>();
+  session.on("Network.requestWillBeSent", (p: any) => {
+    inflight.set(p.requestId, { url: p.request.url, method: p.request.method, ts: Date.now() });
+  });
+  session.on("Network.responseReceived", (p: any) => {
+    const req = inflight.get(p.requestId);
+    const status: number = p.response.status;
+    const durationMs = req ? Date.now() - req.ts : undefined;
+    const f = classifyNetworkEntry(
+      {
+        url: p.response.url,
+        method: req?.method,
+        resourceType: p.type,
+        status,
+        durationMs,
+      },
+      slow
+    );
+    if (f) failures.push(f);
+    finished.add(p.requestId);
+  });
+  session.on("Network.loadingFailed", (p: any) => {
+    const req = inflight.get(p.requestId);
+    const f = classifyNetworkEntry(
+      {
+        url: req?.url ?? "(unknown)",
+        method: req?.method,
+        resourceType: p.type,
+        errorText: p.errorText ?? p.blockedReason ?? `loadingFailed(${p.canceled ? "canceled" : "failed"})`,
+        blockedReason: p.blockedReason,
+        durationMs: req ? Date.now() - req.ts : undefined,
+      },
+      slow
+    );
+    if (f) failures.push(f);
+    finished.add(p.requestId);
+  });
 }
 
 /** devtools.network_failures — 4xx/5xx, blocked/CORS, net::ERR_*, slow requests. */
@@ -231,45 +280,8 @@ export async function collectNetworkFailures(
   const slow = slowMs ?? env.devtools.slowRequestMs;
   try {
     const data = await withPage(url, wait, budget, chromePath, async (session, sessionId) => {
-      const inflight = new Map<string, { url: string; method: string; resourceType?: string; ts: number }>();
       const failures: NetworkFailure[] = [];
-      const finished = new Set<string>();
-      session.on("Network.requestWillBeSent", (p: any) => {
-        inflight.set(p.requestId, { url: p.request.url, method: p.request.method, ts: Date.now() });
-      });
-      session.on("Network.responseReceived", (p: any) => {
-        const req = inflight.get(p.requestId);
-        const status: number = p.response.status;
-        const durationMs = req ? Date.now() - req.ts : undefined;
-        const f = classifyNetworkEntry(
-          {
-            url: p.response.url,
-            method: req?.method,
-            resourceType: p.type,
-            status,
-            durationMs,
-          },
-          slow
-        );
-        if (f) failures.push(f);
-        finished.add(p.requestId);
-      });
-      session.on("Network.loadingFailed", (p: any) => {
-        const req = inflight.get(p.requestId);
-        const f = classifyNetworkEntry(
-          {
-            url: req?.url ?? "(unknown)",
-            method: req?.method,
-            resourceType: p.type,
-            errorText: p.errorText ?? p.blockedReason ?? `loadingFailed(${p.canceled ? "canceled" : "failed"})`,
-            blockedReason: p.blockedReason,
-            durationMs: req ? Date.now() - req.ts : undefined,
-          },
-          slow
-        );
-        if (f) failures.push(f);
-        finished.add(p.requestId);
-      });
+      attachNetworkCollectors(session, failures, slow);
       await session.send("Network.enable", {}, sessionId);
       await navigate(session, sessionId, url, wait, auth.token);
       return failures;
@@ -283,6 +295,64 @@ export async function collectNetworkFailures(
     };
   } catch (err) {
   console.error(err instanceof Error ? err.name : "error");
+    return failureEnvelope(err, chromePath);
+  }
+}
+
+export type PageAuditData = {
+  console: ConsoleEntry[];
+  network: NetworkFailure[];
+};
+
+/**
+ * Single-session audit: ONE Chrome launch + ONE navigation collects both
+ * console and network evidence. The previous devtools_audit orchestration
+ * launched two Chromes in parallel, which on CPU-throttled hosts (Render
+ * free tier) blew the 30s MCP governance timeout and returned nothing.
+ * Standalone collectors above keep their one-domain behaviour unchanged.
+ */
+export async function collectPageAudit(
+  url: string,
+  waitMs?: number,
+  timeoutMs?: number,
+  chromePath?: string,
+  authProfile: AuditAuthProfile = "guest",
+  slowMs?: number
+): Promise<AuditResult> {
+  const auth = resolveAuditAuthInjection(url, authProfile);
+  if (!auth.ok) return auth;
+  const started = Date.now();
+  const wait = waitMs ?? env.devtools.defaultWaitMs;
+  const budget = timeoutMs ?? env.devtools.defaultTimeoutMs;
+  const slow = slowMs ?? env.devtools.slowRequestMs;
+  try {
+    const data = await withPage(url, wait, budget, chromePath, async (session, sessionId) => {
+      const consoleEntries: ConsoleEntry[] = [];
+      const networkFailures: NetworkFailure[] = [];
+      attachConsoleCollectors(session, consoleEntries);
+      attachNetworkCollectors(session, networkFailures, slow);
+      await session.send("Log.enable", {}, sessionId);
+      await session.send("Network.enable", {}, sessionId);
+      await navigate(session, sessionId, url, wait, auth.token);
+      return { console: consoleEntries, network: networkFailures } satisfies PageAuditData;
+    });
+    const c = truncate(data.console, env.devtools.resultCapBytes);
+    const n = truncate(data.network, env.devtools.resultCapBytes);
+    return {
+      ok: true,
+      count: c.payload.length + n.payload.length,
+      meta: {
+        url,
+        chrome: chromePath ?? env.devtools.chromePath,
+        waitMs: wait,
+        durationMs: Date.now() - started,
+        truncated: c.truncated || n.truncated,
+        authProfile,
+      },
+      data: { console: c.payload, network: n.payload } satisfies PageAuditData,
+    };
+  } catch (err) {
+    console.error(err instanceof Error ? err.name : "error");
     return failureEnvelope(err, chromePath);
   }
 }
