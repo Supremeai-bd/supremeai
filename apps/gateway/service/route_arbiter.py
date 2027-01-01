@@ -8,6 +8,9 @@ Enforces:
    - supreme-reason: High reasoning. Gemini 2.5 Pro / Flash-thinking first, OpenRouter reasoning fallbacks, stealth session fallback.
    - supreme-deep: Deep research / wide context (<2.0s target). Large context OpenRouter / Gemini Flash 1.5/2.5.
    - supreme-core: Balanced sovereign engine. Adaptive squad rotation.
+   - supreme-tiny-brain: Compact efficient lane (plan 0.4) — spark-class cascade
+     for low-token/audit traffic; in key-type catalogs since #2596 E2, cascade
+     pinned here so the generic default sequence no longer decides silently.
    - supremeai-web: Dedicated to stealth webhook / web sessions.
    - supremeai-api: Dedicated to sovereign multi-key API pool.
 """
@@ -35,6 +38,7 @@ MODEL_LATENCY_THRESHOLDS_MS: Dict[str, float] = {
     "supreme-spark": 1500.0,
     "supremeai-spark": 1500.0,
     "supremeai-fast": 1500.0,
+    "supreme-tiny-brain": 1500.0,
     "supreme-core": 1800.0,
     "supreme-reason": 2000.0,
     "supremeai-reasoning": 2000.0,
@@ -47,6 +51,7 @@ MODEL_LATENCY_THRESHOLDS_MS: Dict[str, float] = {
 # Per-model preferred provider cascades
 MODEL_PROVIDER_CASCADES: Dict[str, List[str]] = {
     "supreme-spark": ["groq", "kilo", "sambanova", "gemini", "openrouter"],
+    "supreme-tiny-brain": ["groq", "kilo", "sambanova", "gemini", "openrouter"],
     "supremeai-spark": ["groq", "kilo", "sambanova", "gemini", "openrouter"],
     "supreme-reason": ["gemini", "kilo", "openrouter", "groq", "mistral"],
     "supreme-deep": ["openrouter", "kilo", "gemini", "groq", "mistral"],

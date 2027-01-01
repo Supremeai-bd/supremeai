@@ -135,6 +135,18 @@ async def list_models(request: Request):
             "default_target": "blaze-turbo-failover",
             "healthy_keys": 1,
         },
+        # বাংলা মন্তব্য (plan 0.4): supreme-tiny-brain আগে শুধু api_key_types.json-এ
+        # ছিল (৪টি key-type-এ allowed) কিন্তু এই ক্যাটালগে অনুপস্থিত — typed key
+        # তালিকায় কখনো দেখত না, অথচ chat ডাকলে generic cascade দিয়ে চলত।
+        # এখন ক্যাটালগ = key-type union (parity test test_model_catalog_parity পিন করে)।
+        {
+            "id": "supreme-tiny-brain",
+            "object": "model",
+            "owned_by": "supremeai",
+            "provider": "compact-efficient",
+            "default_target": "tiny-brain-efficient-router",
+            "healthy_keys": healthy_total + 1,
+        },
         {
             "id": "auto",
             "object": "model",
