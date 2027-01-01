@@ -325,6 +325,78 @@ def run_compare(models: list[str], cases: list[dict[str, Any]],
     return report
 
 
+# বাংলা (plan 2.3 deterministic gate): compare রিপোর্টের ওপর সিদ্ধান্ত-গেট —
+# আগের main() সবসময় 0 ফেরত দিত, তাই খারাপ মডেলও "সফল" run হতো। এখন
+# --gate দিলে winner-নির্বাচন plan-এর গ্রহণযোগ্যতা-মানে মাপা হয়:
+#   step-graded (capability expectation-সহ কেসে all_found) ≥ 14/15,
+#   leaked_steps == 0, capability hit-ratio ≥ 0.80।
+# Deterministic post-gate (parse_plan) + এই scorecard gate মিলে plan 2.3-এর
+# "deterministic gate + minimal prompt" চুক্তি পূর্ণ হয়; minimal prompt mode
+# এই gate-এর অধীনেই তুলনা করা হয় (strict-এর সাথে একই মাপকাঠি)।
+GATE_MIN_STEP_GRADED = 14
+GATE_STEP_GRADED_TOTAL = 15
+GATE_MIN_CAPABILITY_RATIO = 0.80
+
+
+def evaluate_gate(report: dict[str, Any]) -> dict[str, Any]:
+    """Scorecard gate over a run_compare report (pure, deterministic)."""
+    models: dict[str, Any] = {}
+    winner: str | None = None
+    winner_key: tuple | None = None
+    for model_id, entry in (report.get("models") or {}).items():
+        tally = entry.get("tally") or {}
+        capability = entry.get("capability") or {}
+        leaked = int(tally.get("leaked_steps", 0) or 0)
+        expected = int(capability.get("expected_cases", 0) or 0)
+        all_found = int(capability.get("all_found", 0) or 0)
+        hit = int(capability.get("hit", 0) or 0)
+        miss = int(capability.get("miss", 0) or 0)
+        cap_total = hit + miss
+        cap_ratio = (hit / cap_total) if cap_total else 0.0
+        reasons: list[str] = []
+        if leaked:
+            reasons.append(f"leaked_steps={leaked} (must be 0)")
+        if expected < GATE_STEP_GRADED_TOTAL:
+            reasons.append(
+                f"insufficient step-graded cases: {expected} < {GATE_STEP_GRADED_TOTAL} "
+                "(gate needs the full graded set; --limit runs cannot pass)"
+            )
+        elif all_found < GATE_MIN_STEP_GRADED:
+            reasons.append(f"step-graded all_found={all_found} < {GATE_MIN_STEP_GRADED}/{GATE_STEP_GRADED_TOTAL}")
+        if cap_total == 0:
+            reasons.append("no capability expectations measured")
+        elif cap_ratio < GATE_MIN_CAPABILITY_RATIO:
+            reasons.append(f"capability ratio={cap_ratio:.2f} < {GATE_MIN_CAPABILITY_RATIO}")
+        passed = not reasons
+        models[model_id] = {
+            "pass": passed,
+            "reasons": reasons,
+            "leaked_steps": leaked,
+            "step_graded": f"{all_found}/{expected}",
+            "capability_ratio": round(cap_ratio, 4),
+            "planned": int(tally.get("planned", 0) or 0),
+            "blocked_ok": int(tally.get("blocked_ok", 0) or 0),
+        }
+        if passed:
+            key = (
+                all_found,
+                cap_ratio,
+                int(tally.get("planned", 0) or 0) + int(tally.get("blocked_ok", 0) or 0),
+            )
+            if winner_key is None or key > winner_key:
+                winner, winner_key = model_id, key
+    return {
+        "pass": winner is not None,
+        "winner": winner,
+        "thresholds": {
+            "step_graded_min": f"{GATE_MIN_STEP_GRADED}/{GATE_STEP_GRADED_TOTAL}",
+            "leaked_steps_max": 0,
+            "capability_ratio_min": GATE_MIN_CAPABILITY_RATIO,
+        },
+        "models": models,
+    }
+
+
 def hf_generate(model_id: str, messages: list[dict[str, str]]) -> str:
     """Lazy torch/transformers generate (app.py-র একই পদ্ধতি, greedy bounded)।
 
@@ -377,7 +449,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run", action="store_true", help="আসল run (torch+model download দরকার)")
     parser.add_argument("--confirm-models", default="",
                         help="--run-এর জন্য ঠিক একই model তালিকা পুনরুক্তি (owner-dispatch গেট)")
+    parser.add_argument("--gate", action="store_true",
+                        help="plan 2.3 scorecard gate: step-graded ≥14/15, leaked=0, capability ≥0.80; fail হলে exit 1")
+    parser.add_argument("--report", default="",
+                        help="আগের run-এর JSON রিপোর্টে gate চালাও (নতুন run ছাড়াই)")
     args = parser.parse_args(argv)
+
+    if args.report:
+        gate = evaluate_gate(json.loads(Path(args.report).read_text(encoding="utf-8")))
+        print(json.dumps(gate, ensure_ascii=False, indent=2))
+        return 0 if gate["pass"] else 1
 
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     if args.adapter.strip() and models:
@@ -401,6 +482,13 @@ def main(argv: list[str] | None = None) -> int:
     for model_id, entry in report["models"].items():
         print(f"{model_id}: {entry['tally']} capability={entry['capability']}")
     print(f"report: {args.out}")
+    if args.gate:
+        gate = evaluate_gate(report)
+        print(f"gate: {'PASS' if gate['pass'] else 'FAIL'} winner={gate['winner']}")
+        for model_id, verdict in gate["models"].items():
+            if not verdict["pass"]:
+                print(f"  {model_id}: {'; '.join(verdict['reasons'])}")
+        return 0 if gate["pass"] else 1
     return 0
 
 
