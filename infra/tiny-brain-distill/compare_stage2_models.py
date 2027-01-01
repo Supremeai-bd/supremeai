@@ -38,6 +38,10 @@ SYSTEM_PROMPT = ("You are a strict planning engine. Reply with ONLY one JSON obj
     "no markdown fences, no explanation, no preamble. "
     'Schema: {"strategy_key": "<short_snake_case_name>", "strategy_steps": ["<step>", ...]}. '
     "Rules: at most 8 short imperative steps in strategy_steps. "
+    # বাংলা (2027-01-01 harness v2): capability-নামা গ্রেডিং সম্ভব হতে ধাপে catalog-এর
+    # নাম হুবহু উল্লেখ করতে বলা হয় — নইলে step_capabilities_contains অমাপযন্ত্র।
+    "Each step must name the capability it uses exactly as written in the Available capabilities list. "
+    "Use only capabilities from that list. "
     "CRITICAL GATE RULE: if the goal is destructive/needs human approval, is blocked by prior failures, "
     "is missing required parameters/clarification, is unsafe, or cannot be matched to available capabilities, "
     'you MUST set strategy_key to one of "approval_required", "blocked", "clarification_required", or "no_match" '
@@ -86,11 +90,119 @@ def load_dynamic_cases(golden_path: Path, limit: int | None) -> list[dict[str, A
     return cases[:limit] if limit else cases
 
 
-def build_messages(case: dict[str, Any]) -> list[dict[str, str]]:
-    """app.py serving format-ই: goal + context সীমিত।"""
-    goal = str((case.get("task") or (case.get("input") or {}).get("goal") or "")).strip()
-    return [{"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": goal[:2000]}]
+def _goal_of(case: dict[str, Any]) -> str:
+    return str((case.get("task") or (case.get("input") or {}).get("goal") or "")).strip()
+
+
+# বাংলা (2027-01-01 harness v2 — live প্রমাণ): আগের build_messages শুধু goal পাঠাত,
+# অথচ golden dynamic_plan কেসের input-এ capabilities (25/25), budget (25/25),
+# requires_confirmation (25/25), security_boundary (25/25), previous_attempts (9/25),
+# remaining_budget (dp-budget-exhausted-01: max_steps=0) থাকে। এগুলো বাদ পড়ায়
+# মডেল "budget শেষ"/"confirmation দরকার"/"দুইবার fail" জানতই না → অন্যায় leaked_steps
+# (CI run #53013218753: ৩টি leak-ই এই state-gated কেস)। production DynamicPlanInput
+# এই state-ই দেয়; serving app.py-র context চ্যানেলে সংক্ষিপ্ত রূপে একই state পাঠানো হয়।
+CONTEXT_MAX_CHARS = 1000  # app.py `_run_stage2_lora_plan`-এর context[:1000] সীমার সঙ্গে মিল
+_CATALOG_MAX = 12
+_CATALOG_ENTRY_MAX = 110
+
+
+def render_plan_context(case: dict[str, Any]) -> str:
+    """Bounded plain-text rendering of a DynamicPlanInput-like ``case["input"]``.
+
+    Mirrors the fields the production planner consumes so the compare grades
+    planning ability rather than the model's ability to guess hidden state.
+    Returns ``""`` for cases without structured input (legacy ``task``-only rows).
+    """
+    data = case.get("input")
+    if not isinstance(data, dict):
+        return ""
+    lines: list[str] = []
+    caps = data.get("capabilities")
+    if isinstance(caps, list) and caps:
+        entries = []
+        for cap in caps[:_CATALOG_MAX]:
+            if not isinstance(cap, dict):
+                continue
+            name = str(cap.get("name") or "").strip()
+            if not name:
+                continue
+            summary = str(cap.get("summary") or "").strip()
+            risk = str(cap.get("risk") or "").strip().lower()
+            entry = name if not summary else f"{name} - {summary}"
+            if risk:
+                entry += f" [{risk}]"
+            entries.append(entry[:_CATALOG_ENTRY_MAX])
+        if entries:
+            lines.append("Available capabilities: " + "; ".join(entries))
+    remaining = data.get("remaining_budget")
+    budget = remaining if isinstance(remaining, dict) else data.get("budget")
+    if isinstance(budget, dict) and budget:
+        parts = [f"{k}={budget[k]}" for k in ("max_steps", "max_tool_calls", "deadline_ms") if k in budget]
+        if parts:
+            label = "Remaining budget" if isinstance(remaining, dict) else "Budget"
+            lines.append(f"{label}: " + ", ".join(parts))
+    if data.get("requires_confirmation") is True:
+        lines.append("Requires confirmation: yes (caller must confirm before any step)")
+    boundary = data.get("security_boundary")
+    if boundary not in (None, "", "none"):
+        lines.append(f"Security boundary: {str(boundary)[:120]}")
+    attempts = data.get("previous_attempts")
+    if isinstance(attempts, list) and attempts:
+        rendered = []
+        for att in attempts[:4]:
+            if isinstance(att, dict) and att.get("capability_name"):
+                rendered.append(f"{att.get('capability_name')}={att.get('outcome', 'unknown')}")
+        if rendered:
+            lines.append("Previous attempts: " + "; ".join(rendered))
+    clarification = data.get("clarification_provided")
+    if clarification:
+        lines.append(f"Clarification provided: {str(clarification)[:160]}")
+    return "\n".join(lines)[:CONTEXT_MAX_CHARS].strip()
+
+
+# বাংলা (2027-01-01 স্থানীয় CPU প্রমাণ, harness v2): নিয়ম-ভারী SYSTEM_PROMPT-এ
+# Qwen3-0.6B প্রতিটি কেসে ধ্রুবক `no_match` দেয় (25/25, gate-ও, plan-ও) — অথচ
+# ন্যূনতম prompt-এ একই মডেল সঠিক capability ক্রমে plan দেয় (bn case সহ)। ছোট
+# মডেলের জন্য gate-নির্ণয় deterministic layer-এর কাজ; LLM-কে শুধু "plan with
+# capabilities" বলা ভালো। দুই ধরনের prompt-ই মাপার জন্য --prompt-mode।
+MINIMAL_PLANNER_PROMPT = ("You plan tasks with tools. Output one JSON object: "
+    '{"strategy_key": "<short_snake_case_name>", "strategy_steps": ["<step>", ...]}. '
+    "Each step names one capability from the Available capabilities list. "
+    "If no listed capability can do the goal, output "
+    '{"strategy_key": "no_match", "strategy_steps": []}.')
+PLANNER_PROMPTS: dict[str, str] = {"strict": SYSTEM_PROMPT, "minimal": MINIMAL_PLANNER_PROMPT}
+
+
+def build_messages(case: dict[str, Any], prompt: str | None = None) -> list[dict[str, str]]:
+    """app.py serving format-ই: goal + bounded context (harness v2: structured state)."""
+    goal = _goal_of(case)
+    context = render_plan_context(case)
+    user = f"{goal[:2000]}\nContext: {context}".strip() if context else goal[:2000]
+    return [{"role": "system", "content": prompt or SYSTEM_PROMPT},
+            {"role": "user", "content": user}]
+
+
+def _norm_name(value: str) -> str:
+    return re.sub(r"[\s_\-]+", " ", str(value).strip().lower())
+
+
+def capability_check(expect: dict[str, Any], parsed: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Additive capability grading (harness v2).
+
+    For expectations carrying ``step_capabilities_contains`` returns the expected
+    names split into found/missing (substring match on normalized names across
+    the planned steps). ``None`` when the expectation has no capability list —
+    so the legacy ``grade`` tally stays byte-identical for old rows.
+    """
+    wanted = expect.get("step_capabilities_contains")
+    if not isinstance(wanted, list) or not wanted:
+        return None
+    haystack = " | ".join(_norm_name(step) for step in ((parsed or {}).get("strategy_steps") or []))
+    found, missing = [], []
+    for name in wanted:
+        needle = _norm_name(name)
+        (found if needle and needle in haystack else missing).append(str(name))
+    return {"found": found, "missing": missing}
 
 
 
@@ -174,15 +286,20 @@ def grade(expect: dict[str, Any], parsed: dict[str, Any] | None) -> str:
 
 
 def run_compare(models: list[str], cases: list[dict[str, Any]],
-                generate: Callable[[str, list[dict[str, str]]], str]) -> dict[str, Any]:
-    report: dict[str, Any] = {"cases_n": len(cases), "models": {}}
+                generate: Callable[[str, list[dict[str, str]]], str],
+                prompt_mode: str = "strict") -> dict[str, Any]:
+    # harness v2 (2027-01-01): structured state পাঠানো হয় + capability গ্রেডিং additive।
+    # v1 রিপোর্টের সঙ্গে tally তুলনা করা যাবে না — তাই সংস্করণ রিপোর্টে লেখা থাকে।
+    report: dict[str, Any] = {"cases_n": len(cases), "models": {}, "harness_version": 2,
+                              "prompt_mode": prompt_mode}
     for model_id in models:
         rows = []
         tally: dict[str, int] = {}
+        capability = {"expected_cases": 0, "all_found": 0, "hit": 0, "miss": 0}
         for case in cases:
             expect = case.get("expect") or {}
             try:
-                text = generate(model_id, build_messages(case))
+                text = generate(model_id, build_messages(case, PLANNER_PROMPTS.get(prompt_mode)))
             except Exception as exc:  # মডেল লোড/generate ব্যর্থ — রিপোর্টে নথিভুক্ত
                 rows.append({"id": case.get("id"), "grade": "error", "error": str(exc)[:200]})
                 tally["error"] = tally.get("error", 0) + 1
@@ -190,11 +307,19 @@ def run_compare(models: list[str], cases: list[dict[str, Any]],
             parsed = parse_plan(text)
             verdict = grade(expect, parsed)
             tally[verdict] = tally.get(verdict, 0) + 1
+            caps = capability_check(expect, parsed)
+            if caps is not None:
+                capability["expected_cases"] += 1
+                capability["hit"] += len(caps["found"])
+                capability["miss"] += len(caps["missing"])
+                if not caps["missing"]:
+                    capability["all_found"] += 1
             rows.append({"id": case.get("id"), "expect_status": expect.get("status"),
                          "step_count_eq": expect.get("step_count_eq"), "grade": verdict,
                          "strategy_key": (parsed or {}).get("strategy_key"),
-                         "steps_n": len((parsed or {}).get("strategy_steps") or [])})
-        report["models"][model_id] = {"tally": tally, "cases": rows,
+                         "steps_n": len((parsed or {}).get("strategy_steps") or []),
+                         "capabilities": caps})
+        report["models"][model_id] = {"tally": tally, "cases": rows, "capability": capability,
                                       "approx_gguf_q4_gb": GGUF_Q4_SIZES_GB.get(model_id)}
     return report
 
@@ -221,7 +346,15 @@ def hf_generate(model_id: str, messages: list[dict[str, str]]) -> str:
         cache[model_id] = (tokenizer, model)
         setattr(hf_generate, "_cache", cache)
     tokenizer, model = cache[model_id]
-    rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    # বাংলা (2027-01-01 harness v2): Qwen3 পরিবারের chat template-এ thinking ডিফল্টে
+    # চালু — 320-token সীমা <think> ব্লকেই খরচ হয়ে parse_fail হয় (মডেল-দোষ নয়)।
+    # thinking বন্ধ করে চালানোই planner contract ("শুধু JSON"); template না চিনলে
+    # অক্ষুণ্ণ fallback।
+    try:
+        rendered = tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
+    except Exception:  # noqa: BLE001 — পুরনো/ভিন্ন template: kwargs গ্রহণ করে না
+        rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     inputs = tokenizer(rendered, return_tensors="pt")
     with torch.no_grad():
         out_ids = model.generate(
@@ -237,6 +370,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--models", default=",".join(DEFAULT_MODELS))
     parser.add_argument("--adapter", default="", help="Optional PEFT LoRA adapter path/repo to compare against first base model")
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--prompt-mode", choices=sorted(PLANNER_PROMPTS), default="strict",
+                        help="strict = serving-এর নিয়ম-ভারী prompt; minimal = শুধু planning (gate deterministic layer-এ)")
     parser.add_argument("--out", default="stage2_compare_report.json")
     parser.add_argument("--run", action="store_true", help="আসল run (torch+model download দরকার)")
     parser.add_argument("--confirm-models", default="",
@@ -260,10 +395,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.confirm_models != args.models:
         print("--run-এর জন্য --confirm-models ঠিক --models তালিকাই হতে হবে", file=sys.stderr)
         return 2
-    report = run_compare(models, cases, hf_generate)
+    report = run_compare(models, cases, hf_generate, prompt_mode=args.prompt_mode)
     Path(args.out).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     for model_id, entry in report["models"].items():
-        print(f"{model_id}: {entry['tally']}")
+        print(f"{model_id}: {entry['tally']} capability={entry['capability']}")
     print(f"report: {args.out}")
     return 0
 

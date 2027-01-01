@@ -318,6 +318,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BRAIN_REPORT_WRITER_KEY: ${{ secrets.BRAIN_REPORT_WRITER_KEY }}
         run: |
           python3 ops/ci/brain_report_writer.py \
             --kind compare \
@@ -384,6 +385,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BRAIN_REPORT_WRITER_KEY: ${{ secrets.BRAIN_REPORT_WRITER_KEY }}
         run: |
           python3 ops/ci/brain_report_writer.py \
             --kind colab \

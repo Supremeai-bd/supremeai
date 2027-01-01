@@ -19,7 +19,11 @@ def _post_row(table: str, row: dict[str, Any]) -> bool:
     url_base = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
     # Plan Phase 2: public brain pipeline uses the insert-only writer key
     # (BRAIN_REPORT_WRITER_KEY) — never the service-role key outside core.
-    key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("BRAIN_REPORT_WRITER_KEY") or "").strip()
+    # বাংলা (2027-01-01): সংকীর্ণ writer key-কে অগ্রাধিকার — আগে service-role আগে পড়া হত,
+    # কিন্তু মন্তব্যের নীতির বিপরীতে কোনো (stale) org-level SUPABASE_SERVICE_ROLE_KEY
+    # থাকলে সেটাই বেছে নিত (public run #53013218753 → 401, compare report হারায়)।
+    # Insert-only key থাকলে সেটাই ব্যবহার; না থাকলে core-এর service-role fallback।
+    key = (os.getenv("BRAIN_REPORT_WRITER_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
     if not (url_base and key):
         print(f"[brain_report_writer] skipped {table}: SUPABASE_URL/KEY not set")
         return False

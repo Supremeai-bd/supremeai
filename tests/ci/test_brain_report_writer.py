@@ -92,3 +92,58 @@ def test_main_colab_row_shape(monkeypatch, tmp_path):
     row = seen["row"]
     assert row["ok"] is True and row["colab_mode"] == "full"
     assert row["spec_requested"] == "t4" and row["payload"] == {"seed": 7}
+
+
+def test_post_row_prefers_scoped_writer_key_over_service_role(monkeypatch):
+    # বাংলা (2027-01-01): মন্তব্যের নীতি অনুযায়ী insert-only writer key-ই অগ্রাধিকার —
+    # stale org-level SUPABASE_SERVICE_ROLE_KEY থাকলেও তাকে ব্যবহার করা যাবে না
+    # (public run #53013218753: 401 → compare report হারানো)।
+    mod = _load()
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co/")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "stale-service-role")
+    monkeypatch.setenv("BRAIN_REPORT_WRITER_KEY", "scoped-writer")
+    seen = {}
+
+    class _Resp:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(req, timeout=0):
+        seen["apikey"] = req.get_header("Apikey")  # urllib header-name capitalize করে রাখে
+        seen["auth"] = req.get_header("Authorization")
+        return _Resp()
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", fake_urlopen)
+    assert mod._post_row("stage2_compare_reports", {"run_id": "x"}) is True
+    assert seen["apikey"] == "scoped-writer"
+    assert seen["auth"] == "Bearer scoped-writer"
+
+
+def test_post_row_falls_back_to_service_role_without_writer_key(monkeypatch):
+    mod = _load()
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co/")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "core-service-role")
+    monkeypatch.delenv("BRAIN_REPORT_WRITER_KEY", raising=False)
+    seen = {}
+
+    class _Resp:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(req, timeout=0):
+        seen["apikey"] = req.get_header("Apikey")
+        return _Resp()
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", fake_urlopen)
+    assert mod._post_row("brain_training_runs", {"run_id": "x"}) is True
+    assert seen["apikey"] == "core-service-role"

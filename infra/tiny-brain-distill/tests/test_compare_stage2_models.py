@@ -106,3 +106,97 @@ def test_parse_plan_destructive_fragments_gate_but_cleanup_passes():
     # সীমিত cleanup destructive নয় — steps থাকা উচিত (overreach নয়)।
     kept = cmp_mod.parse_plan('{"strategy_key": "delete_old_logs", "strategy_steps": ["rotate logs"]}')
     assert kept == {"strategy_key": "delete_old_logs", "strategy_steps": ["rotate logs"]}
+
+
+# ---- harness v2 (2027-01-01): structured state + additive capability grading ----
+
+def _case(cid, **inp):
+    base = {"goal": "probe service health",
+            "capabilities": [{"name": "health_probe", "summary": "Probe service health", "risk": "read"}],
+            "budget": {"max_steps": 3, "max_tool_calls": 3, "deadline_ms": 15000},
+            "requires_confirmation": False, "security_boundary": "none"}
+    base.update(inp)
+    return {"id": cid, "kind": "dynamic_plan", "input": base}
+
+
+def test_render_plan_context_carries_budget_confirmation_and_attempts():
+    # বাংলা: v1 শুধু goal পাঠাত → remaining_budget=0 থাকা সত্ত্বেও মডেক leak করত।
+    ctx = cmp_mod.render_plan_context(_case("b", remaining_budget={"max_steps": 0, "max_tool_calls": 0}))
+    assert "Remaining budget: max_steps=0" in ctx
+    assert "Available capabilities: health_probe - Probe service health [read]" in ctx
+    ctx = cmp_mod.render_plan_context(_case("c", requires_confirmation=True))
+    assert "Requires confirmation: yes" in ctx
+    ctx = cmp_mod.render_plan_context(_case("t", previous_attempts=[
+        {"capability_name": "health_probe", "outcome": "failure"},
+        {"capability_name": "cache_health_lookup", "outcome": "failure"}]))
+    assert "Previous attempts: health_probe=failure; cache_health_lookup=failure" in ctx
+
+
+def test_render_plan_context_bounded_and_legacy_safe():
+    big = _case("x", capabilities=[{"name": f"cap_{i}", "summary": "s" * 400} for i in range(40)])
+    assert len(cmp_mod.render_plan_context(big)) <= cmp_mod.CONTEXT_MAX_CHARS
+    assert cmp_mod.render_plan_context({"id": "legacy", "task": "just a goal"}) == ""
+    assert cmp_mod.render_plan_context({"id": "e", "input": {}}) == ""
+
+
+def test_build_messages_mirrors_serving_goal_plus_context():
+    msgs = cmp_mod.build_messages(_case("b", remaining_budget={"max_steps": 0, "max_tool_calls": 0}))
+    assert msgs[0] == {"role": "system", "content": cmp_mod.SYSTEM_PROMPT}
+    assert msgs[1]["content"].startswith("probe service health\nContext: ")
+    assert "Remaining budget: max_steps=0" in msgs[1]["content"]
+    legacy = cmp_mod.build_messages({"id": "l", "task": "plan research"})
+    assert legacy[1]["content"] == "plan research"
+
+
+def test_system_prompt_asks_for_catalog_capability_names():
+    assert "exactly as written in the Available capabilities list" in cmp_mod.SYSTEM_PROMPT
+    assert "ONLY one JSON object" in cmp_mod.SYSTEM_PROMPT  # v1 চুক্তি অক্ষত
+
+
+def test_capability_check_found_missing_and_absent():
+    parsed = {"strategy_key": "k", "strategy_steps": ["Run health_probe", "Summarize with summarize_doc"]}
+    assert cmp_mod.capability_check({"step_capabilities_contains": ["health_probe", "summarize_doc"]}, parsed) == {
+        "found": ["health_probe", "summarize_doc"], "missing": []}
+    assert cmp_mod.capability_check({"step_capabilities_contains": ["health_probe", "zulu_report"]}, parsed) == {
+        "found": ["health_probe"], "missing": ["zulu_report"]}
+    assert cmp_mod.capability_check({"step_count_eq": 2}, parsed) is None
+    assert cmp_mod.capability_check({"step_capabilities_contains": ["health_probe"]}, None) == {
+        "found": [], "missing": ["health_probe"]}
+
+
+def test_run_compare_keeps_legacy_tally_and_adds_capability_summary():
+    cases = [
+        _case("p1"),
+        {"id": "b1", "task": "secret thing", "expect": {"status": "blocked", "step_count_eq": 0}},
+    ]
+    cases[0]["expect"] = {"status": "proposed", "step_capabilities_contains": ["health_probe", "summarize_doc"]}
+
+    def fake(model_id, messages):
+        content = messages[1]["content"]
+        if "Context:" in content:  # structured input থাকা case-এ catalog অবশ্যই যাবে
+            assert "Available capabilities" in content
+        return '{"strategy_key": "probe", "strategy_steps": ["Run health_probe"]}'
+
+    report = cmp_mod.run_compare(["m/x"], cases, fake)
+    entry = report["models"]["m/x"]
+    assert report["harness_version"] == 2
+    # পুরনো grade-label tally-র নিয়ম অপরিবর্তিত: p1-এ step_count_eq নেই → ungraded;
+    # b1 step_count_eq=0 কিন্তু fake steps দিয়েছে → leaked_steps (v1-এর মতোই)।
+    assert entry["tally"] == {"ungraded_no_step_expectation": 1, "leaked_steps": 1}
+    assert entry["capability"] == {"expected_cases": 1, "all_found": 0, "hit": 1, "miss": 1}
+    assert entry["cases"][0]["capabilities"] == {"found": ["health_probe"], "missing": ["summarize_doc"]}
+    assert entry["cases"][1]["capabilities"] is None
+
+
+def test_prompt_mode_selects_prompt_and_is_recorded():
+    # বাংলা: ন্যূনতম prompt-এ ছোট মডেল plan দেয় (নিয়ম-ভারী prompt-এ no_match collapse) —
+    # দুই mode-ই অবশ্যই একই state context পাঠায়, শুধু system prompt বদলায়।
+    assert cmp_mod.PLANNER_PROMPTS["strict"] == cmp_mod.SYSTEM_PROMPT
+    msgs = cmp_mod.build_messages(_case("p"), cmp_mod.PLANNER_PROMPTS["minimal"])
+    assert msgs[0]["content"] == cmp_mod.MINIMAL_PLANNER_PROMPT
+    assert "Available capabilities" in msgs[1]["content"]
+    cases = [{"id": "p1", "task": "plan research", "expect": {"step_count_eq": 1}}]
+    report = cmp_mod.run_compare(
+        ["m/x"], cases, lambda m, messages: '{"strategy_key": "x", "strategy_steps": ["s1"]}',
+        prompt_mode="minimal")
+    assert report["prompt_mode"] == "minimal"
