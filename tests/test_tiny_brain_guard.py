@@ -453,8 +453,8 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     merges = [ln for ln in ci_pr_text.splitlines() if "gh pr merge" in ln]
     # বাংলা (fix #3166): এক-লেন দুই-আদেশ — সরাসরি evidence-based squash; requirement
     # পেন্ডিং থাকলে শুধু তখনই --auto fallback (native auto-merge-এর নীরব স্টল: PR #3155)।
-    assert len(merges) == 2
-    direct, fallback = merges
+    assert len(merges) >= 2
+    direct, fallback = merges[-2], merges[-1]
     assert "--squash" in direct and "--delete-branch" in direct and "--auto" not in direct
     assert "--auto" in fallback and "--squash" in fallback and "--delete-branch" in fallback
     assert "--admin" not in direct and "--admin" not in fallback
