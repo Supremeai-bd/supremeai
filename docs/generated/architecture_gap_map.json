@@ -405,11 +405,11 @@
   },
   "graph": {
     "modules": 2239,
-    "edges": 5963,
+    "edges": 5964,
     "edge_kinds": {
       "dispatch": 406,
       "dynamic": 61,
-      "import": 4573,
+      "import": 4574,
       "shell": 18,
       "string": 901,
       "type_checking": 4
@@ -47987,6 +47987,7 @@
       ],
       "via": [
         "apps.core",
+        "apps.core.agents.framework.capability_receipts",
         "apps.core.memory.pii_sanitizer",
         "apps.core.plugins.mcp_security",
         "apps.core.security"
