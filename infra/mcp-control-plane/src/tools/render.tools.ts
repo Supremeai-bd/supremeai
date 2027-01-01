@@ -56,7 +56,7 @@ const renderLogFiltersSchema = {
   cursor: z.string().optional().describe("Pagination cursor returned by a previous call"),
 };
 
-// বাংলা মন্তব্য (#tower-account-hint): agent-রা raw owner id (tea-…) বা ভুল alias দিলে আগে
+// বাংলা মন্তব্য (#3285): agent-রা raw owner id (tea-…) বা ভুল alias দিলে আগে
 // অস্পষ্ট "account not found" / ভুল account-এর misleading "service not found" আসত।
 const RENDER_ACCOUNT_HINT = "Configured Render account alias (render-primary, render-worker, render-scraper, render-mcp, render-api, render-brain, render-mcp-green, render-browser). Optional when serviceId is given: the account owning that service is used automatically.";
 const RENDER_ACCOUNT_REQUIRED = "Configured Render account alias (render-primary, render-worker, render-scraper, render-mcp, render-api, render-brain, render-mcp-green, render-browser). Required.";
