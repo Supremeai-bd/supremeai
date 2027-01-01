@@ -1,15 +1,18 @@
 {
+  "by_category": {
+    "uncategorized": 346
+  },
   "by_outcome": {
-    "success": 334
+    "success": 346
   },
   "by_source_kind": {
     "dynamic_plan": 25,
-    "route": 309
+    "route": 321
   },
   "by_split_traces": {
-    "test": 34,
-    "train": 268,
-    "val": 32
+    "test": 35,
+    "train": 277,
+    "val": 34
   },
   "note": "Validation + grouped-split pass completed; the five-row preview is for human review before any SFT/LoRA run. This is not a claim of human review.",
   "review_status": "pending_owner_review",
@@ -48,8 +51,9 @@
   ],
   "schema_version": 1,
   "seed": "traces_seed.jsonl",
+  "teacher_rejected": 0,
   "validation": {
-    "traces_accepted": 334,
+    "traces_accepted": 346,
     "traces_rejected": 0
   }
 }
