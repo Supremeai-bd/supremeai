@@ -34,7 +34,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',tracker-freshness,')))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',tracker-freshness,')))
+      )
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -50,7 +52,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',run-guards-registry-check,')))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',run-guards-registry-check,')))
+      )
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -68,7 +72,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',rate-limit-inventory,')))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',rate-limit-inventory,')))
+      )
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -84,7 +90,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',memory-backend-census,')))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',memory-backend-census,')))
+      )
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -366,7 +374,9 @@ jobs:
   golden-eval-harness:
     name: "G-GoldenEval harness — scorer self-test + fixture mechanics (#1362)"
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',golden-eval,')))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',golden-eval,')))
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
