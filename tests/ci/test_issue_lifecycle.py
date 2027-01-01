@@ -165,6 +165,80 @@ class ClockTests(unittest.TestCase):
             life.stamp("2026-12-02T12:00:00")
 
 
+class VerifiedFixTests(unittest.TestCase):
+    """#3281: verified-fix মার্কার গ্রেস-পার হলে advisory লেবেল — লেবেল-কেবল, কখনো close নয়।"""
+
+    def marker(self, number=1435, commit="abc1234", created="2026-12-02T12:00:00Z"):
+        return {"body": f"<!-- verified-fix:issue={number},commit={commit} -->", "created_at": created}
+
+    def test_note_added_after_grace_on_unclaimed_no_pr(self):
+        result = life.plan(issue(["status:unclaimed", "no-pr"]), REPO, set(), None, NOW, verified=True)
+        self.assertIn(life.VERIFIED_NOTE, result["labels"])
+
+    def test_note_requires_no_open_pr(self):
+        result = life.plan(issue(["status:unclaimed", "no-pr"]), REPO, {42}, None, NOW, verified=True)
+        self.assertNotIn(life.VERIFIED_NOTE, result["labels"])
+
+    def test_note_discarded_when_claimed(self):
+        result = life.plan(issue(["status:claimed", "no-pr", life.VERIFIED_NOTE]), REPO, set(), None, NOW)
+        self.assertNotIn(life.VERIFIED_NOTE, result["labels"])
+        self.assertIn("status:claimed", result["labels"])
+
+    def test_note_discarded_when_open_pr_exists(self):
+        result = life.plan(issue(["status:unclaimed", "has-pr", life.VERIFIED_NOTE]), REPO, {42}, None, NOW)
+        self.assertNotIn(life.VERIFIED_NOTE, result["labels"])
+
+    def test_note_stripped_from_closed_and_settling_issues(self):
+        closed = life.plan(issue(["status:unclaimed", life.VERIFIED_NOTE], state="closed"), REPO, set(), None, NOW)
+        settling = life.plan(issue(["status:unclaimed", life.VERIFIED_NOTE]), REPO, set(), None, NOW, merged_refs={7})
+        self.assertNotIn(life.VERIFIED_NOTE, closed["labels"])
+        self.assertNotIn(life.VERIFIED_NOTE, settling["labels"])
+        self.assertTrue(settling["close"])
+
+    def test_plan_is_idempotent_with_note(self):
+        first = life.plan(issue(["status:unclaimed", "no-pr"]), REPO, set(), None, NOW, verified=True)
+        again = life.plan(issue(first["labels"]), REPO, set(), None, NOW, verified=True)
+        self.assertEqual(again["labels"], first["labels"])
+
+    def test_verified_age_uses_newest_server_clock_and_issue_number(self):
+        old = self.marker(created=life.iso(NOW - life.VERIFIED_GRACE - life.timedelta(hours=2)))
+        new = self.marker(created=life.iso(NOW - life.timedelta(hours=1)))
+        age = life.verified_age([old, new, self.marker(number=999)], 1435, NOW)
+        self.assertEqual(age, life.timedelta(hours=1))
+
+    def test_verified_age_ignores_other_issue_future_and_missing(self):
+        self.assertIsNone(life.verified_age([self.marker(number=999)], 1435, NOW))
+        future = self.marker(created=life.iso(NOW + life.timedelta(hours=1)))
+        self.assertIsNone(life.verified_age([future], 1435, NOW))
+        self.assertIsNone(life.verified_age([], 1435, NOW))
+
+    def test_marker_regex_shape(self):
+        self.assertIsNotNone(life.VERIFIED.search("x <!-- verified-fix:issue=3279,commit=fc0b3acb123 --> y"))
+        self.assertIsNone(life.VERIFIED.search("<!-- verified-fix:issue=3279,commit=NOTHEX -->"))
+        self.assertIsNone(life.VERIFIED.search("<!-- verified-fix:issue=3279 -->"))
+
+    def test_reconcile_applies_note_only_after_grace(self):
+        api = FakeAPI(value=issue(["status:unclaimed", "no-pr"]))
+        api.comments = [self.marker(created=life.iso(NOW - life.VERIFIED_GRACE - life.timedelta(minutes=1)))]
+        life.reconcile(api, REPO, NOW, True)
+        patched = [w for w in api.writes if w[0] == "PATCH"]
+        self.assertTrue(patched and life.VERIFIED_NOTE in patched[0][2]["labels"])
+        # বাংলা মন্তব্য: গ্রেস-ভেতরে কোনো পরিবর্তন নেই — কোনো PATCH নয় (zero-noise)।
+        api2 = FakeAPI(value=issue(["status:unclaimed", "no-pr"]))
+        api2.comments = [self.marker(created=life.iso(NOW - life.timedelta(hours=1)))]
+        life.reconcile(api2, REPO, NOW, True)
+        self.assertFalse([w for w in api2.writes if w[0] == "PATCH"])
+
+    def test_reconcile_does_not_fetch_comments_for_claimed_or_settling(self):
+        api = FakeAPI()  # claimed default — comment পাঠই হবে না
+        life.reconcile(api, REPO, NOW, True)
+        patched = [w for w in api.writes if w[0] == "PATCH"]
+        self.assertTrue(patched and life.VERIFIED_NOTE not in patched[0][2]["labels"])
+        settling = FakeAPI(value=issue(["status:unclaimed", "no-pr"]), merged={1435: {7}})
+        life.reconcile(settling, REPO, NOW, True)
+        self.assertTrue(all(w[0] != "PATCH" or life.VERIFIED_NOTE not in w[2]["labels"] for w in settling.writes))
+
+
 class ApplyTests(unittest.TestCase):
     def test_dry_run_never_writes(self):
         api = FakeAPI()
@@ -464,8 +538,11 @@ class ReferenceAndTransportTests(unittest.TestCase):
                 calls.append((endpoint, kwargs))
                 return [{"name": name} for name in life.MANAGED] if kwargs.get("pages") else {}
         API().ensure_labels(REPO)
-        self.assertEqual(len(calls), 2)
+        # বাংলা মন্তব্য (#3281): মেশিন-শব্দভাণ্ডার এখন PENDING_NOTE সহ verified-fix প্রস্তাব-লেবেলও
+        # বুটস্ট্র্যাপ করে — কেবল অনুপস্থিত নাম তৈরি হয়, বিদ্যমান রঙ/বর্ণনা কখনো রিরাইট নয়।
+        self.assertEqual(len(calls), 3)
         self.assertEqual(calls[1][1]["payload"]["name"], life.PENDING_NOTE)
+        self.assertEqual(calls[2][1]["payload"]["name"], life.VERIFIED_NOTE)
 
     def test_repository_allowlist_is_enforced_before_any_api_call(self):
         with self.assertRaises(ValueError):
