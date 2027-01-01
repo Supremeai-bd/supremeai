@@ -19,7 +19,7 @@ from gateway.config import (
     provider_has_credentials,
 )
 
-GROQ_EP = Endpoint(provider="groq", model="llama-3.1-8b-instant")
+GROQ_EP = Endpoint(provider="groq", model="openai/gpt-oss-20b")  # #3292: মৃত llama-3.1-8b-instant নয়
 OPENAI_EP = Endpoint(provider="openai", model="gpt-4o-mini")
 ANTHROPIC_EP = Endpoint(provider="anthropic", model="claude-sonnet-4-5")
 
@@ -66,7 +66,7 @@ def test_web_provider_always_credentialed():
     chains = {
         "auto": [
             {"provider": "web", "model": "gemini"},
-            {"provider": "groq", "model": "llama-3.1-8b-instant"},
+            {"provider": "groq", "model": "openai/gpt-oss-20b"},
         ]
     }
     cfg = _parse({}, chains=chains)
