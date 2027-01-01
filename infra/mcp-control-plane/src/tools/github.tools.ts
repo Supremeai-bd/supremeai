@@ -456,7 +456,8 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
         runId: z.string().regex(/^[1-9][0-9]{0,15}$/).optional().describe("Only artifacts of this run"),
         run_id: z.union([z.string(), z.number()]).optional().describe("Snake_case alias for runId"),
         name_contains: z.string().max(120).optional().describe("Case-insensitive substring filter on artifact name"),
-        per_page: z.number().int().min(1).max(100).optional().describe("Page size (default 50, max 100)"),
+        per_page: z.number().int().min(1).max(100).optional().describe(
+          "Artifacts page size — GitHub-REST page-size, fully honored (#2614): precedence per_page ?? default 50, clamped to GitHub's 1..100 envelope"),
       },
       outputSchema: targetEchoSchema,
     },
@@ -467,7 +468,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
       try {
         const resolved = runId ?? (run_id !== undefined ? String(run_id) : undefined);
-        const out = await listArtifacts(target, { runId: resolved, nameContains: name_contains, perPage: per_page });
+        const out = await listArtifacts(target, { runId: resolved, nameContains: name_contains, perPage: resolvePerPage(per_page, undefined, 50) });
         return { content: [{ type: "text", text: JSON.stringify(out, null, 2) }], structuredContent: describeTarget(targetUrl) };
       } catch (err) {
         return { isError: true, content: [{ type: "text", text: `Error: ${(err as Error).message}` }], structuredContent: describeTarget(targetUrl) };
