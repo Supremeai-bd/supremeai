@@ -259,3 +259,40 @@ it("does not perform paid generation on a cookie-only GET", async () => {
   });
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+// বাংলা মন্তব্য (#3239): /languages DB অনুপলব্ধ হলেও 503 নয় — bundled তালিকা।
+describe("languages list bundled fallback (#3239)", () => {
+  it("returns the bundled list when Supabase admin config is absent", async () => {
+    const app = createI18nRoutes({ fetch: vi.fn() });
+    const response = await app.request("/api/i18n/languages", {}, {});
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.source).toBe("bundled");
+    expect(body.languages).toContain("en");
+    expect(body.languages).toContain("bn");
+    expect(response.headers.get("Cache-Control")).toContain("max-age=60");
+  });
+
+  it("returns the bundled list when the dictionary query fails", async () => {
+    const fetcher = vi.fn(async () => new Response("", { status: 503 }));
+    const app = createI18nRoutes({ fetch: fetcher });
+    const response = await app.request("/api/i18n/languages", {}, env);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.source).toBe("bundled");
+    expect(body.languages).toContain("en");
+  });
+
+  it("keeps the database source when the query succeeds", async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json([{ lang_code: "en" }, { lang_code: "bn" }]),
+    );
+    const app = createI18nRoutes({ fetch: fetcher });
+    const response = await app.request("/api/i18n/languages", {}, env);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      source: "database",
+      languages: ["en", "bn"],
+    });
+  });
+});

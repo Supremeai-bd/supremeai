@@ -69,6 +69,10 @@ OPERATOR_ONLY_FIELDS: tuple[str, ...] = (
     "webhook_scout",
     "telegram_webhook_configured",
     "active_providers",
+    # Per-provider fleet map incl. per-slot bench forensics (#3246): lives ONLY
+    # on the key-gated /internal/status; listed here so assert_no_operator_fields
+    # structurally blocks it from ever drifting back to the public probes.
+    "provider_detail",
     # Where the web engines dispatch, and which env var said so: a relay base
     # URL is infrastructure, not something a public liveness probe may name.
     "web_transport",

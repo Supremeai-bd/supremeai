@@ -81,10 +81,25 @@ export interface RenderLogsResult {
  * - unknown account id  → "Render account not found: …"
  * - no key configured   → "… is not configured/available (checked: …)"
  */
-export function resolveRenderApiKey(accountId: string): string {
-  const accounts = buildAccountRegistry();
-  const account = accounts.find((a) => a.id === accountId && a.provider === "render");
-  if (!account) throw new Error(`Render account not found: ${accountId}`);
+export function resolveRenderApiKey(accountId: string, serviceId?: string): string {
+  const accounts = buildAccountRegistry().filter((a) => a.provider === "render");
+  // বাংলা মন্তব্য (#3285): agent-রা প্রায়ই Render-এর raw owner id (tea-…) বা ভুল alias দেয়।
+  // আগে error ছিল অস্পষ্ট ("account not found"), আর ভুল account-এর key দিয়ে বাকি সব
+  // "service not found/forbidden" জাতীয় misleading ফল দিত। serviceId থাকলে registry-র
+  // serviceId → account ম্যাপিং (SSOT defaults) নিজেই সঠিক account বেছে নেয়।
+  const byService = serviceId
+    ? accounts.find((a) => a.serviceId === serviceId && a.available)
+    : undefined;
+  const account = byService ?? accounts.find((a) => a.id === accountId);
+  if (!account) {
+    const known = accounts.map((a) => a.id).join(", ");
+    const ownerHint = serviceId
+      ? ` (no configured Render account owns service ${serviceId})`
+      : "";
+    throw new Error(
+      `Render account not found: ${accountId}. Known render accounts: ${known}.${ownerHint}`
+    );
+  }
   if (!account.available) {
     throw new Error(`Render account is not configured/available: ${accountId}`);
   }
@@ -98,8 +113,8 @@ export function resolveRenderApiKey(accountId: string): string {
   throw new Error(`Missing Render API Key in env for account: ${accountId}`);
 }
 
-function getApiKey(accountId: string): string {
-  return resolveRenderApiKey(accountId);
+function getApiKey(accountId: string, serviceId?: string): string {
+  return resolveRenderApiKey(accountId, serviceId);
 }
 
 // বাংলা মন্তব্য (#1207): serviceId -> ownerId ম্যাপিং Render-এ অপরিবর্তনীয় (স্থায়ী)।
@@ -218,7 +233,7 @@ export async function listLogs(
   serviceId: string,
   filters: RenderLogFilters = {}
 ): Promise<RenderLogsResult> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
   const ownerId = await resolveOwnerId(apiKey, serviceId);
 
   const params = buildRenderLogQuery(ownerId, serviceId, filters);
@@ -289,7 +304,7 @@ export async function listServiceDeploys(
   serviceId: string,
   limit: number = 10,
 ): Promise<unknown> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
   const clamped = Math.min(Math.max(Math.trunc(limit) || 10, 1), 100);
   const res = await httpRequest(
     `${BASE_URL}/services/${serviceId}/deploys?limit=${clamped}`,
@@ -315,7 +330,7 @@ export async function rollbackServiceDeploy(
   serviceId: string,
   deployId: string,
 ): Promise<unknown> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
   const res = await httpRequest(`${BASE_URL}/services/${serviceId}/rollback`, {
     method: "POST",
     headers: bearerAuth(apiKey),
@@ -330,7 +345,7 @@ export async function rollbackServiceDeploy(
 }
 
 export async function getServiceHealth(accountId: string, serviceId: string): Promise<unknown> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
   const res = await httpRequest(`${BASE_URL}/services/${serviceId}`, {
     headers: bearerAuth(apiKey),
   });
@@ -416,7 +431,7 @@ export async function getServiceHealth(accountId: string, serviceId: string): Pr
  * remains available (deploy status must never be hidden by a log failure).
  */
 export async function getDeployLogs(accountId: string, serviceId: string): Promise<unknown> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
 
   // First, get the latest deploy
   const deploysRes = await httpRequest(`${BASE_URL}/services/${serviceId}/deploys?limit=1`, {
@@ -475,7 +490,7 @@ export async function getLatestDeploy(
   createdAt: string | null;
   finishedAt: string | null;
 }> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
   const res = await httpRequest(`${BASE_URL}/services/${encodeURIComponent(serviceId)}/deploys?limit=1`, {
     headers: bearerAuth(apiKey),
   });
@@ -526,7 +541,7 @@ export async function getServiceEnvVars(
   serviceId: string,
   keysOnly: boolean = false,
 ): Promise<RenderEnvVarName[] | string[]> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
   // Render caps `limit` at 100; 50 silently truncated larger services.
   const res = await httpRequest(`${BASE_URL}/services/${encodeURIComponent(serviceId)}/env-vars?limit=100`, {
     headers: bearerAuth(apiKey),
@@ -558,7 +573,7 @@ export async function getServiceEnvVarValue(
   serviceId: string,
   key: string,
 ): Promise<string | undefined> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
   const res = await httpRequest(`${BASE_URL}/services/${encodeURIComponent(serviceId)}/env-vars?limit=100`, {
     headers: bearerAuth(apiKey),
   });
@@ -580,7 +595,7 @@ export async function setServiceEnvVar(
   key: string,
   value: string,
 ): Promise<void> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
   const res = await httpRequest(
     `${BASE_URL}/services/${encodeURIComponent(serviceId)}/env-vars/${encodeURIComponent(key)}`,
     { method: "PUT", headers: bearerAuth(apiKey), body: { value } },
@@ -600,7 +615,7 @@ export async function deleteServiceEnvVar(
   serviceId: string,
   key: string,
 ): Promise<void> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
   const res = await httpRequest(
     `${BASE_URL}/services/${encodeURIComponent(serviceId)}/env-vars/${encodeURIComponent(key)}`,
     { method: "DELETE", headers: bearerAuth(apiKey) },
@@ -619,7 +634,7 @@ export async function getServiceSummary(
   accountId: string,
   serviceId: string,
 ): Promise<{ id: string; name: string | null; type: string | null; branch: string | null; repo: string | null; autoDeploy: string | null }> {
-  const apiKey = getApiKey(accountId);
+  const apiKey = getApiKey(accountId, serviceId);
   const res = await httpRequest(`${BASE_URL}/services/${encodeURIComponent(serviceId)}`, {
     headers: bearerAuth(apiKey),
   });

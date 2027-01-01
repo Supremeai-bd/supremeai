@@ -54,6 +54,10 @@ _RETIRED_MODELS = {
     "gemini/gemini-2.0-flash",
     "gemini/gemini-1.5-pro",
     "gemini/gemini-1.5-flash",
+    # বাংলা: Groq-এর মৃত free-tier মডেল (#3292) — Groq deprecations: 8b-instant বন্ধ 2026-08-16,
+    # 70b-versatile বন্ধ 2025-01-24 (free/developer tier)। নেটওয়ার্ক কল ছাড়াই fail-fast।
+    "groq/llama-3.1-8b-instant",
+    "groq/llama-3.1-70b-versatile",
 }
 
 

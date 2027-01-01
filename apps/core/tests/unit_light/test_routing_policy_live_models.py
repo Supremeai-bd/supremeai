@@ -28,7 +28,7 @@ VISION_SERVICE = BACKEND_DIR / "services" / "vision_service.py"
 VOICE_SERVICE = BACKEND_DIR / "services" / "voice_service.py"
 
 # Layer-1 substrings: retired Gemini ids (also matches the "-exp" alias).
-_RETIRED_SUBSTRINGS = ("gemini-2.0-flash", "gemini-1.5-pro", "gemini-1.5-flash")
+_RETIRED_SUBSTRINGS = ("gemini-2.0-flash", "gemini-1.5-pro", "gemini-1.5-flash", "llama-3.1-8b-instant")
 _POLICY_MODEL_KEYS = ("complexity_rules", "task_overrides", "fallback_chain")
 
 
@@ -100,6 +100,7 @@ def test_policy_entries_exist_in_registry_retirement_set():
     retired = _registry()._RETIRED_MODELS
     assert "gemini/gemini-2.0-flash" in retired
     assert "gemini/gemini-1.5-pro" in retired
+    assert "groq/llama-3.1-8b-instant" in retired  # #3292: Groq free-tier shutdown 2026-08-16
 
 
 def test_parsed_policy_has_zero_retired_models():
