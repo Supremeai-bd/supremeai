@@ -440,9 +440,17 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
         />
       )}
 
-      {/* Main Messages Viewport */}
+      {/*
+        Main Messages Viewport (plan 3.3 aria-live): role="log" + aria-live="polite"
+        — WCAG 4.1.3 Status Messages: নতুন assistant বার্তা screen reader-এ ঘোষিত
+        হবে DOM পরিবর্তনেই। (virtualization ছাড়াই — শতাধিক বার্তায় measurable
+        lag হলে @tanstack/react-virtual বিচার্য; snapshot-এ কোনো lag প্রমাণ নেই।)
+      */}
       <div
         ref={containerRef}
+        role="log"
+        aria-live="polite"
+        aria-label="Chat messages"
         onScroll={handleScroll}
         onClick={handleContainerClick}
         className="flex-1 min-h-0 overflow-y-auto chat-scroll-clean p-4 sm:p-6 space-y-4"
