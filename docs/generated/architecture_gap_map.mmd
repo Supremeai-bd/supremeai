@@ -71,7 +71,7 @@ flowchart TD
     subgraph Subsystems [Reachable Subsystems (module counts)]
         apps["apps · 1 modules"]
         apps__browser["apps.browser · 50 modules"]
-        apps__core["apps.core · 1549 modules"]
+        apps__core["apps.core · 1550 modules"]
         apps__gateway["apps.gateway · 129 modules"]
         infra__hf-tiny-brain-space["infra.hf-tiny-brain-space · 1 modules"]
         infra__mcp-control-plane["infra.mcp-control-plane · 3 modules"]
@@ -185,6 +185,7 @@ flowchart TD
         infra__mcp-control-plane__sidecars__memory__graph_store["infra.mcp-control-plane.sidecars.memory.graph_store"]
         infra__mcp-control-plane__sidecars__memory__mcp_server["infra.mcp-control-plane.sidecars.memory.mcp_server"]
         infra__tiny-brain-distill__evaluate_adapter["infra.tiny-brain-distill.evaluate_adapter"]
+        infra__tiny-brain-distill__export_teach_packets["infra.tiny-brain-distill.export_teach_packets"]
         infra__tiny-brain-distill__make_seed_traces["infra.tiny-brain-distill.make_seed_traces"]
         infra__tiny-brain-distill__train_lora["infra.tiny-brain-distill.train_lora"]
         infra__zero_cost["infra.zero_cost"]
@@ -303,6 +304,7 @@ flowchart TD
     class infra__mcp-control-plane__sidecars__memory__graph_store dead;
     class infra__mcp-control-plane__sidecars__memory__mcp_server dead;
     class infra__tiny-brain-distill__evaluate_adapter dead;
+    class infra__tiny-brain-distill__export_teach_packets dead;
     class infra__tiny-brain-distill__make_seed_traces dead;
     class infra__tiny-brain-distill__train_lora dead;
     class infra__zero_cost dead;
