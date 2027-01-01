@@ -275,6 +275,7 @@
       "apps.gateway.tests.routes.",
       "apps.gateway.tests.routes.commandcenter.",
       "infra.hf-tiny-brain-space.",
+      "infra.hf-tiny-brain-space.tests.",
       "infra.mcp-control-plane.sidecars.",
       "infra.mcp-control-plane.sidecars.memory.",
       "infra.tiny-brain-distill.",

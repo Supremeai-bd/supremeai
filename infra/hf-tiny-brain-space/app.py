@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 from typing import Any
 
@@ -32,48 +33,110 @@ PROBE_ENDPOINTS: dict[str, tuple[str, str]] = {
 _STATE: dict[str, Any] = {"last_probe": 0.0, "providers": {}}
 
 # বাংলা মন্তব্য: Stage-2 LoRA adapter (Hugging Face Private Repo থেকে lazy-load; fail-safe)
+# Multi-adapter (2026-12-31 plan): TINY_BRAIN_ADAPTERS="planner=<repo>,security=<repo>"
+# দিয়ে কাজভেদে আলাদা adapter allowlist করা যায়; request-এর adapter নাম শুধু এই
+# allowlist থেকে নেওয়া হয় (ব্যবহারকারীর দেওয়া repo কখনো সরাসরি load হয় না)।
+# Space এখন zero-a10g (ZeroGPU A10G) — এক base-এর ওপর PeftModel.load_adapter দিয়ে
+# adapter বদলানো হয়, base পুনরায় load লাগে না। (512MB সীমা শুধু Render-এর
+# apps/core brain service-এর; HF Space-এর নয়।)
 DEFAULT_BASE_MODEL = os.getenv("TINY_BRAIN_BASE_MODEL", "Qwen/Qwen2.5-0.5B-Instruct").strip()
 DEFAULT_ADAPTER_REPO = os.getenv("TINY_BRAIN_ADAPTER_REPO", "njelitltd/tiny-brain-adapter").strip()
 ENABLE_LORA_STAGE2 = os.getenv("TINY_BRAIN_ENABLE_LORA", "0").strip().lower() in {"1", "true", "yes"}
+
+
+def _parse_adapters_env(value: str, default_repo: str) -> dict[str, str]:
+    """TINY_BRAIN_ADAPTERS ("name=repo,name2=repo2") → allowlist; "default" সবসময় থাকে।"""
+    adapters: dict[str, str] = {}
+    for part in (value or "").split(","):
+        part = part.strip()
+        if not part or "=" not in part:
+            continue
+        name, _, repo = part.partition("=")
+        name, repo = name.strip(), repo.strip()
+        if name and repo:
+            adapters[name] = repo
+    if default_repo and "default" not in adapters:
+        adapters["default"] = default_repo
+    return adapters
+
+
+ADAPTERS: dict[str, str] = _parse_adapters_env(
+    os.getenv("TINY_BRAIN_ADAPTERS", ""), DEFAULT_ADAPTER_REPO
+)
+_LORA_LOCK = threading.Lock()
 _LORA_STATE: dict[str, Any] = {
     "enabled": ENABLE_LORA_STAGE2,
     "adapter_repo": DEFAULT_ADAPTER_REPO,
+    "adapters": ADAPTERS,
+    "loaded_adapter": None,
     "base_model": DEFAULT_BASE_MODEL,
     "loaded": False,
     "error": None,
+    "errors": {},
     "model": None,
     "tokenizer": None,
 }
 
 
-def _ensure_lora_loaded() -> bool:
-    """Lazy-load Qwen base + HF LoRA adapter when TINY_BRAIN_ENABLE_LORA=1."""
+def _resolve_adapter(name: str | None) -> tuple[str, str]:
+    """(adapter_name, repo) — allowlist-এর বাইরের নাম হলে fail-safe default।"""
+    resolved = str(name or "default").strip() or "default"
+    if resolved not in ADAPTERS:
+        resolved = "default"
+    return resolved, ADAPTERS.get(resolved, DEFAULT_ADAPTER_REPO)
+
+
+def _ensure_lora_loaded(adapter: str | None = None) -> bool:
+    """Lazy-load base + requested LoRA adapter when TINY_BRAIN_ENABLE_LORA=1.
+
+    একই base-এর ওপর adapter switch হয় (PeftModel.load_adapter/set_adapter);
+    অন্য adapter-এ গেলে আগের adapter-এর sticky error reset হয় যাতে ফিরে
+    এলে আবার চেষ্টা হয়। Lock দিয়ে concurrent switch আটকানো হয়।
+    """
     if not _LORA_STATE["enabled"]:
         return False
-    if _LORA_STATE["loaded"]:
-        return True
-    if _LORA_STATE["error"] is not None:
-        return False
-    try:
-        import torch
-        from peft import PeftModel
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+    name, repo = _resolve_adapter(adapter)
+    with _LORA_LOCK:
+        if _LORA_STATE["loaded"] and _LORA_STATE["loaded_adapter"] == name:
+            return True
+        if _LORA_STATE["loaded_adapter"] != name:
+            _LORA_STATE["errors"].pop(name, None)
+        if name in _LORA_STATE["errors"]:
+            return False
+        try:
+            import torch
+            from peft import PeftModel
+            from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        token = (os.getenv("HF_TOKEN") or "").strip() or None
-        tokenizer = AutoTokenizer.from_pretrained(_LORA_STATE["base_model"], token=token)
-        if tokenizer.pad_token is None:
-            tokenizer.pad_token = tokenizer.eos_token
-        model_kwargs: dict[str, Any] = {"device_map": "auto"} if torch.cuda.is_available() else {}
-        base = AutoModelForCausalLM.from_pretrained(_LORA_STATE["base_model"], token=token, **model_kwargs)
-        model = PeftModel.from_pretrained(base, _LORA_STATE["adapter_repo"], token=token)
-        model.eval()
-        _LORA_STATE["tokenizer"] = tokenizer
-        _LORA_STATE["model"] = model
-        _LORA_STATE["loaded"] = True
-        return True
-    except Exception as exc:
-        _LORA_STATE["error"] = f"{type(exc).__name__}: {exc}"
-        return False
+            token = (os.getenv("HF_TOKEN") or "").strip() or None
+            if _LORA_STATE["tokenizer"] is None:
+                tokenizer = AutoTokenizer.from_pretrained(_LORA_STATE["base_model"], token=token)
+                if tokenizer.pad_token is None:
+                    tokenizer.pad_token = tokenizer.eos_token
+                _LORA_STATE["tokenizer"] = tokenizer
+            if _LORA_STATE["model"] is None:
+                model_kwargs: dict[str, Any] = (
+                    {"device_map": "auto", "torch_dtype": "bfloat16"} if torch.cuda.is_available() else {}
+                )
+                base = AutoModelForCausalLM.from_pretrained(_LORA_STATE["base_model"], token=token, **model_kwargs)
+                model = PeftModel.from_pretrained(base, repo, adapter_name=name, token=token)
+            else:
+                model = _LORA_STATE["model"]
+                if name not in getattr(model, "peft_config", {}):
+                    model.load_adapter(repo, adapter_name=name, token=token)
+                model.set_adapter(name)
+            model.eval()
+            _LORA_STATE["model"] = model
+            _LORA_STATE["loaded"] = True
+            _LORA_STATE["loaded_adapter"] = name
+            _LORA_STATE["adapter_repo"] = repo
+            _LORA_STATE["error"] = None
+            return True
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            _LORA_STATE["errors"][name] = message
+            _LORA_STATE["error"] = message
+            return False
 
 
 # বাংলা মন্তব্য: ZeroGPU (zero-a10g) Space-এ startup-এ অন্তত একটি @spaces.GPU ডেকোরেটেড ফাংশন থাকা বাধ্যতামূলক
@@ -112,9 +175,9 @@ def _loads_json_object(text: str) -> Any:
     return None
 
 @_gpu_decorator
-def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | None:
+def _run_stage2_lora_plan(prompt: str, context: str = "", adapter: str | None = None) -> dict[str, Any] | None:
     """Generate a bounded JSON strategy plan using the loaded HF LoRA adapter."""
-    if not _ensure_lora_loaded():
+    if not _ensure_lora_loaded(adapter):
         return None
     try:
         import torch
@@ -163,6 +226,7 @@ def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | No
             return {
                 "strategy_key": skey,
                 "strategy_steps": ssteps,
+                "adapter": _LORA_STATE["loaded_adapter"],
                 "adapter_repo": _LORA_STATE["adapter_repo"],
             }
     except Exception:
@@ -255,6 +319,8 @@ def route_stage1_fast(prompt: str, context: str = "") -> dict[str, Any]:
 class RouteRequest(BaseModel):
     prompt: str = Field(..., min_length=1, max_length=4_000)
     context: str = Field("", max_length=4_000)
+    # Allowlist-এর নামমাত্র (TINY_BRAIN_ADAPTERS); অজানা নাম default-এ fallback করে।
+    adapter: str | None = Field(default=None, max_length=64)
 
 
 app = FastAPI(title="SupremeAI Tiny Brain + Top AI Detector")
@@ -277,7 +343,7 @@ async def route_api(req: RouteRequest):
     if decision.get("stage") == "stage1_trained_security_intent":
         return decision
     if decision.get("stage") == "stage2_tiny_brain_pending":
-        plan = _run_stage2_lora_plan(req.prompt, req.context)
+        plan = _run_stage2_lora_plan(req.prompt, req.context, adapter=req.adapter)
         if plan is not None:
             decision["stage"] = "stage2_lora_plan"
             decision["stage2_plan"] = plan
@@ -294,16 +360,24 @@ async def model_status_api():
         "enabled": _LORA_STATE["enabled"],
         "loaded": _LORA_STATE["loaded"],
         "adapter_repo": _LORA_STATE["adapter_repo"],
+        "loaded_adapter": _LORA_STATE["loaded_adapter"],
+        "adapters": _LORA_STATE["adapters"],
         "base_model": _LORA_STATE["base_model"],
         "error": _LORA_STATE["error"],
+        "errors": _LORA_STATE["errors"],
     }
     return status
 
 
-async def gradio_route(prompt: str, context: str) -> dict[str, Any]:
+async def gradio_route(prompt: str, context: str, adapter: str = "default") -> dict[str, Any]:
     decision = route_stage1_fast(prompt, context)
     if decision.get("stage") == "stage1_trained_security_intent":
         return decision
+    if decision.get("stage") == "stage2_tiny_brain_pending":
+        plan = _run_stage2_lora_plan(prompt, context, adapter=adapter)
+        if plan is not None:
+            decision["stage"] = "stage2_lora_plan"
+            decision["stage2_plan"] = plan
     top = await refresh_top_ai()
     decision["top_available_ai"] = top
     return decision
@@ -314,6 +388,11 @@ demo = gr.Interface(
     inputs=[
         gr.Textbox(label="User Prompt (Bangla / Banglish / English)", placeholder="bhai server down hoye gese check koro"),
         gr.Textbox(label="Short Context (Optional)", placeholder="Previous turn summary..."),
+        gr.Dropdown(
+            choices=sorted(ADAPTERS.keys()),
+            value="default",
+            label="LoRA Adapter (TINY_BRAIN_ADAPTERS allowlist)",
+        ),
     ],
     outputs=gr.JSON(label="Tiny Brain Routing + Top AI Decision"),
     title="SupremeAI Tiny Brain + Hybrid Top AI Detector",

@@ -23,6 +23,35 @@ python infra/tiny-brain-distill/train_lora.py            # plan + gate status
 python infra/tiny-brain-distill/train_lora.py --run      # refuses until review_status=approved
 ```
 
+## Multi-teacher traces (2026-12-31 plan)
+
+`generate_teacher_traces.py` এখন category group অনুযায়ী goal mine করে —
+`planning` (built-in seeds) / `multilingual_bn` (golden eval bn+bn-Latn tasks,
+default cap 40) / `security` (`security_knowledge.json` surfaces-এর task)।
+প্রতি group-এর gateway model alias আলাদা দেওয়া যায়:
+`SUPREMEAI_TEACHER_MODEL_PLANNING` / `_MULTILINGUAL_BN` / `_SECURITY`
+(default `auto` = gateway cascade); `--model <alias>` দিলে সব group-এ সেটাই।
+প্রতি record-এ `category` + `provenance=gateway_teacher:<alias>` থাকে।
+
+```bash
+# কোন teacher কোন group-এ কয়টা goal চালাবে — key ছাড়াই দেখা যায়:
+python3 infra/tiny-brain-distill/generate_teacher_traces.py --dry-run
+SUPREMEAI_TEACHER_MODEL_SECURITY=<alias> \
+python3 infra/tiny-brain-distill/generate_teacher_traces.py --group security
+```
+
+`build_trace_dataset.py` flat teacher record গুলো F2 schema-তে normalize করে
+(phrase step slugify; অবৈধ record বাদ + `teacher_rejected` গুনে report-এ) —
+seed traces-এর সাথে merge হয়ে একই SFT dataset হয় (`by_category` report-এ)।
+
+Student base বাছাই: Stage-2 compare (`brain-dataset-refresh.yml`
+workflow_dispatch, `run_stage2_compare=true`,
+`candidate_models="Qwen/Qwen3-0.6B,Qwen/Qwen3.5-0.8B"`); winner দিয়ে
+`train_lora.py --model <winner>`। Serving: HF Space (`zero-a10g`) এখন
+`TINY_BRAIN_ADAPTERS="planner=<repo>,security=<repo>"` allowlist-এ একাধিক
+adapter রাখে, request-এ `adapter` নামে বদলানো যায় (অজানা নাম → default;
+512MB সীমা শুধু Render-এর `apps/core` brain service-এর, Space-এর নয়)।
+
 ## LoRA/SFT run (Colab/Kaggle free GPU — after owner review)
 
 `train_lora.py --run` **refuses to start** while `review_report.json` says

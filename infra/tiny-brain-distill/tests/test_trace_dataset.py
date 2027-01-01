@@ -317,3 +317,63 @@ def test_golden_preflight_is_green() -> None:
     import evaluate_adapter as ev
 
     assert ev.golden_preflight() == "pass"
+
+
+def _teacher_record(**overrides):
+    rec = {
+        "trace_id": "teacher:abc123",
+        "goal": "সার্ভার health check করে সারাংশ দাও",
+        "strategy_key": "ops:health_check",
+        "strategy_steps": ["probe health endpoint", "summarize findings"],
+        "source_kind": "route",
+        "outcome": "success",
+        "provenance": "gateway_teacher:auto",
+        "category": "multilingual_bn",
+    }
+    rec.update(overrides)
+    return rec
+
+
+def test_normalize_teacher_trace_slugifies_phrase_steps():
+    normalized = btd.normalize_teacher_trace(_teacher_record(), "test")
+    assert normalized is not None
+    assert normalized["strategy"]["steps"] == ["probe_health_endpoint", "summarize_findings"]
+    assert normalized["consent_to_learn"] is True
+    assert normalized["verified"] is False
+    assert normalized["category"] == "multilingual_bn"
+    btd.validate_trace(normalized, "test")
+
+
+def test_normalize_teacher_trace_rejects_unusable_records():
+    assert btd.normalize_teacher_trace(_teacher_record(strategy_steps=["সব চেক করো"]), "t") is None
+    assert btd.normalize_teacher_trace(_teacher_record(strategy_key=""), "t") is None
+    assert btd.normalize_teacher_trace(_teacher_record(goal="  "), "t") is None
+    assert btd.normalize_teacher_trace("not-a-dict", "t") is None
+
+
+def test_build_merges_flat_teacher_traces_with_reject_count(tmp_path):
+    seed = tmp_path / "seed.jsonl"
+    rows = [
+        _trace(trace_id=f"golden:sample-{i:02d}", goal=f"goal number {i}")
+        for i in range(60)
+    ]
+    seed.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
+    teacher = tmp_path / "teacher_traces.jsonl"
+    teacher.write_text(
+        "\n".join(
+            [
+                json.dumps(_teacher_record(), ensure_ascii=False),
+                json.dumps(_teacher_record(trace_id="teacher:bad1", strategy_steps=["সব চেক করো"]), ensure_ascii=False),
+                json.dumps(_teacher_record(), ensure_ascii=False),  # duplicate trace_id
+            ]
+        ),
+        encoding="utf-8",
+    )
+    report = btd.build(seed, tmp_path / "out", "test-salt", teacher=teacher)
+    assert report["validation"]["traces_accepted"] == 61
+    assert report["teacher_rejected"] == 1
+    assert report["by_category"]["multilingual_bn"] == 1
+    samples = [json.loads(line) for line in (tmp_path / "out" / "problem_solving_sft.jsonl").read_text(encoding="utf-8").splitlines()]
+    teacher_samples = [s for s in samples if s["trace_id"].startswith("teacher:")]
+    assert len(teacher_samples) == 1
+    assert teacher_samples[0]["category"] == "multilingual_bn"
