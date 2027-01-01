@@ -57,7 +57,9 @@ jobs:
   constitution:
     # #67 Tier 2: weekly Sun off-peak (was Mon)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_constitution == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,'))))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        (github.event_name == 'workflow_dispatch' && (inputs.run_constitution == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,'))))
+      )
     concurrency:
       group: nightly-ops-constitution
       cancel-in-progress: true
@@ -87,7 +89,9 @@ jobs:
 
   self-audit:
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_self_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,'))))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        (github.event_name == 'workflow_dispatch' && (inputs.run_self_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,'))))
+      )
     name: 🔍 Weekly Self-Audit Scan
     runs-on: ubuntu-24.04
     steps:
@@ -127,7 +131,9 @@ jobs:
     # 9h late and the 30-min redis cron went silent for 12+ hours). The
     # watchdog now rides the daily bundle and self-heals the schedule.
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))) || ((github.event_name == 'schedule') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))) || ((github.event_name == 'schedule') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))))
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -176,7 +182,9 @@ jobs:
   failure-register:
     name: "📋 Pipeline Failure Register (auto-maintained ledger)"
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',failure-register,')))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',failure-register,')))
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -222,7 +230,9 @@ jobs:
   template-validate:
     name: "📝 Issue Template Conformance"
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',template-validate,')))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',template-validate,')))
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

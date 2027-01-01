@@ -51,7 +51,9 @@ jobs:
     # --report-only: finding → ::warning:: + step summary, exit 0 (nightly লাল করে না, issue বানায় না)।
     name: 🐕 Automation Watchdog (weekly, report-only)
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',automation-watchdog,')))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',automation-watchdog,')))
+      )
     concurrency:
       group: automation-watchdog
       cancel-in-progress: false
@@ -121,7 +123,9 @@ jobs:
     # Read-only: no privileged runner probe is needed for candidate rehearsals.
     name: "Secret and Naming Hygiene Guards"
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',secret-hygiene-guards,'))) || github.event_name == 'schedule'
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',secret-hygiene-guards,'))) || github.event_name == 'schedule'
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -412,8 +416,9 @@ jobs:
   ecosystem-scout:
     name: "Ecosystem Scout (GitHub discovery, report-only)"
     if: >-
-      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') ||
-      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',ecosystem-scout,'))))
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',ecosystem-scout,'))))
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -461,7 +466,9 @@ jobs:
     name: "Weekly LLM red-team lane (garak toolchain + probe inventory)"
     # hierarchy-exception: weekly garak red-team schedule lane (isolated toolchain validation)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_garak_redteam == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',garak-redteam,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6')
+      vars.CORE_NIGHTLY_OFFLOAD_MODE != 'offload' && (
+        (github.event_name == 'workflow_dispatch' && (inputs.run_garak_redteam == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',garak-redteam,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6')
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
