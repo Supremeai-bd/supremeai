@@ -7,6 +7,9 @@ core/embeddings.py (SSOT, 384-dim pgvector) আগে থেকেই একই 
 - Provider chain (core/embeddings.py ধরনেই, স্পষ্ট DEGRADED ঘোষণা সহ):
   1. semantic provider (opt-in): Gemini `text-embedding-004` — আসল সেমান্টিক
      এমবেডিং; `SUPREMEAI_EMBEDDINGS_PROVIDER=gemini` + key ছাড়া চালু হয় না।
+     অথবা brain provider (plan 2.2): `SUPREMEAI_EMBEDDINGS_PROVIDER=brain` —
+     core brain service-এর `/v1/brain/embed` (fastembed INT8, e5-small
+     configure করা যায়)।
   2. local deterministic fallback: hashed bag-of-words (stopword-filtered,
      sublinear TF, multi-probe signed hashing) → 384-dim L2-normalized।
      সম্পূর্ণ offline, শূন্য-খরচ, পুনরুৎপাদনযোগ্য।
@@ -68,7 +71,7 @@ class EmbeddingOutcome:
     vectors: list[list[float]]
     model: str  # যে ইঞ্জিন সত্যিই সামলালো (wire honesty)
     prompt_tokens: int
-    provider: str  # "local" | "gemini"
+    provider: str  # "local" | "gemini" | "brain"
     degraded: bool = False  # local fallback = DEGRADED, ঘোষিত
     warnings: list[str] = field(default_factory=list)
 
@@ -118,24 +121,81 @@ def _validate_inputs(inputs: object) -> list[str]:
     return texts
 
 
+def _brain_embed_url() -> str:
+    """Brain embed endpoint URL (plan 2.2): explicit URL wins, else core origin."""
+    explicit = (os.getenv("SUPREMEAI_BRAIN_EMBED_URL") or "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    core_url = (os.getenv("SUPREMEAI_CORE_URL") or "").strip().rstrip("/")
+    return f"{core_url}/v1/brain/embed" if core_url else ""
+
+
+async def _brain_embed(texts: list[str], kind: str = "passage") -> tuple[list[list[float]], str]:
+    """Brain-service embeddings (fastembed INT8) — failure = EmbeddingProviderError.
+
+    Wire honesty: returned model is whatever the brain service actually
+    served; no mixing with the hashed-local vector space on failure.
+    """
+    import httpx  # lazy: local path চাইলে httpx ছাড়াই চলে
+
+    url = _brain_embed_url()
+    if not url:
+        raise EmbeddingProviderError(
+            "brain embeddings provider requested but "
+            "SUPREMEAI_BRAIN_EMBED_URL/SUPREMEAI_CORE_URL is not configured"
+        )
+    headers = {"Content-Type": "application/json"}
+    internal_key = (
+        os.getenv("SUPREMEAI_BRAIN_EMBED_KEY") or os.getenv("INTERNAL_API_KEY") or ""
+    ).strip()
+    if internal_key:
+        headers["X-Internal-Api-Key"] = internal_key
+    try:
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            response = await client.post(url, json={"texts": texts, "kind": kind}, headers=headers)
+            if response.status_code != 200:
+                raise EmbeddingProviderError(
+                    f"brain embedding service returned status {response.status_code}"
+                )
+            data = response.json()
+    except EmbeddingProviderError:
+        raise
+    except Exception as exc:
+        raise EmbeddingProviderError(f"brain embedding call failed: {exc}") from exc
+    try:
+        rows = data["embeddings"]
+        vectors = [list(map(float, row)) for row in rows]
+        served_model = str(data.get("model") or "brain")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise EmbeddingProviderError("brain embedding service returned a malformed payload") from exc
+    if len(vectors) != len(texts) or any(not v for v in vectors):
+        raise EmbeddingProviderError("brain embedding service returned a wrong batch size")
+    return vectors, served_model
+
+
 def _resolve_provider(model: str | None) -> tuple[str, str]:
     """(provider, model_name) — caller-এর model বা env default থেকে।
 
-    বাংলা: `SUPREMEAI_EMBEDDINGS_PROVIDER` = "local" (ডিফল্ট) | "gemini"।
+    বাংলা: `SUPREMEAI_EMBEDDINGS_PROVIDER` = "local" (ডিফল্ট) | "gemini" | "brain" (plan 2.2)।
     semantic provider স্পষ্ট opt-in; নাহলে সর্বদা local (শূন্য-খরচ, offline)।
     """
     requested = (model or "").strip()
     env_provider = os.getenv("SUPREMEAI_EMBEDDINGS_PROVIDER", "local").strip().lower()
     if requested.lower() in ("", LOCAL_MODEL, "local", "supremeai-embed"):
+        if env_provider == "brain":
+            return "brain", requested or "brain"
         return ("gemini" if env_provider == "gemini" else "local"), (
             GEMINI_DEFAULT_MODEL if env_provider == "gemini" else LOCAL_MODEL
         )
     # caller স্পষ্ট semantic মডেল চেয়েছে।
-    if "embed" in requested.lower():
+    if "embed" in requested.lower() or "e5" in requested.lower() or "minilm" in requested.lower():
+        if env_provider == "brain":
+            return "brain", requested
         if env_provider != "gemini":
             err = ValueError(
                 f"model '{requested}' requires the semantic embeddings provider; "
-                f"set SUPREMEAI_EMBEDDINGS_PROVIDER=gemini and {primary_key_env('gemini')}"
+                f"set SUPREMEAI_EMBEDDINGS_PROVIDER=gemini and {primary_key_env('gemini')} "
+                f"(or =brain for the brain-service embedder)"
             )
             # বাংলা মন্তব্য: echo কেবল caller-এর নিজের model নাম (stack-trace/internal লিক নয়);
             # explicit client_message contract — handler এটিই body-তে পাঠাবে (issue #1840)।
@@ -145,7 +205,8 @@ def _resolve_provider(model: str | None) -> tuple[str, str]:
     # অচেনা মডেল-নাম: বানানো সাফল্য নয় — স্পষ্ট অস্বীকৃতি।
     err = ValueError(
         f"unknown embeddings model '{requested}'; served models: "
-        f"'{LOCAL_MODEL}' (local) or semantic models via SUPREMEAI_EMBEDDINGS_PROVIDER=gemini"
+        f"'{LOCAL_MODEL}' (local) or semantic models via "
+        f"SUPREMEAI_EMBEDDINGS_PROVIDER=gemini|brain"
     )
     err.client_message = err.args[0]
     raise err
@@ -212,6 +273,16 @@ async def embed_texts(
             provider="gemini",
         )
 
+    if provider == "brain":
+        # Plan 2.2: brain-service semantic embeddings; served model from wire.
+        vectors, served_model = await _brain_embed(texts)
+        return EmbeddingOutcome(
+            vectors=vectors,
+            model=served_model,
+            prompt_tokens=prompt_tokens,
+            provider="brain",
+        )
+
     vectors = [_local_vector(t) for t in texts]
     return EmbeddingOutcome(
         vectors=vectors,
@@ -251,6 +322,12 @@ def build_response(outcome: EmbeddingOutcome, encoding_format: str = "float") ->
             "engine": "local-hash",
             "dimensions": EMBED_DIM,
             "degraded": outcome.degraded,
+        }
+    elif outcome.provider == "brain":
+        response["supremeai"] = {
+            "engine": "brain",
+            "dimensions": len(outcome.vectors[0]) if outcome.vectors else EMBED_DIM,
+            "degraded": False,
         }
     return response
 

@@ -345,4 +345,6 @@ def test_rebinding_the_facade_admin_key_still_fails_closed(monkeypatch) -> None:
 
     assert client.get("/api/admin/config").status_code == 403
     ok = client.get("/api/admin/config", headers={"X-Superadmin-Key": "super-secret"})
-    assert ok.status_code == 501  # guard passed → the honest not-on-this-service body
+    # Plan step 4 remainder: guard passed → real env-presence config (was 501).
+    assert ok.status_code == 200
+    assert "configured" in ok.json()

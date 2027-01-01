@@ -19,13 +19,16 @@ FORMER_FAKES = [
     ("GET", "/api/v1/graph/skills"),
     ("GET", "/api/agent-swarm/stream"),
     ("POST", "/api/avatar/analyze-face"),
-    ("GET", "/api/admin/config"),
-    ("GET", "/api/admin/overview"),
+    # GET /api/admin/config + /overview: real read-only slice since plan
+    # step 4 remainder (env-presence / pool aggregates) — covered by
+    # test_admin_providers_pool_state.py.
     ("DELETE", "/api/admin/queue/completed"),
     ("POST", "/api/admin/queue/flush-dlq"),
     ("POST", "/api/admin/providers"),
     ("POST", "/api/admin/providers/priority"),
-    ("POST", "/api/admin/providers/probe"),
+    # GET /api/admin/providers, POST .../probe, POST .../probe-all: real
+    # pool-state read-only slice since plan step 4 (covered by
+    # test_admin_providers_pool_state.py) — no longer fake-success stubs.
     ("POST", "/api/admin/infisical/sync"),
     ("GET", "/api/admin/infisical/vault-keys"),
     ("GET", "/api/llm-gateway/latency"),
@@ -34,8 +37,6 @@ FORMER_FAKES = [
     ("POST", "/api/admin/security/block-ip"),
     ("GET", "/api/admin/swarm"),
     ("GET", "/api/admin/queue"),
-    ("GET", "/api/admin/providers"),
-    ("POST", "/api/admin/providers/probe-all"),
 ]
 
 
