@@ -68,6 +68,7 @@ def _is_destructive_key(strategy_key: str) -> bool:
 GGUF_Q4_SIZES_GB: dict[str, float] = {
     "Qwen/Qwen2.5-0.5B-Instruct": 0.35,
     "Qwen/Qwen3.5-0.8B": 0.50,
+    "Qwen/Qwen3-0.6B": 0.40,  # 2026-12-31 small-model analysis: Stage-2 compare candidate (≤1B, Apache-2.0)
 }
 
 
