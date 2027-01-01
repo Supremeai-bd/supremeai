@@ -313,6 +313,8 @@ firebase.json
 !/.gitattributes
 !/.gitignore
 !/.gitleaks.toml
+!/.nvmrc
+!/osv-scanner.toml
 !/.graphifyignore
 !/.importlinter
 !/.pre-commit-config.yaml

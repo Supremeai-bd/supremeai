@@ -31,7 +31,7 @@ describe('database language discovery', () => {
     });
     expect(String(fetcher.mock.calls[0][0])).toContain('/rest/v1/ui_translations?select=lang_code');
   });
-  it('reports an unavailable database rather than claiming an empty successful catalog', async () => {
+  it('falls back to the bundled supported-language list when the database is unavailable (#3239)', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 503 }));
     const result = await createI18nRoutes({ fetch: fetcher }).request(
       '/api/i18n/languages',
@@ -41,6 +41,23 @@ describe('database language discovery', () => {
         SUPABASE_ANON_KEY: 'fixture-only',
       }
     );
-    expect(result.status).toBe(503);
+    expect(result.status).toBe(200);
+    const body = (await result.json()) as { languages: string[]; source: string };
+    expect(body.source).toBe('bundled');
+    expect(body.languages).toContain('en');
+    expect(body.languages).toContain('bn');
+    expect(body.languages.length).toBeGreaterThan(2);
+  });
+  it('falls back to the bundled list when database env is not configured (#3239)', async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    const result = await createI18nRoutes({ fetch: fetcher }).request(
+      '/api/i18n/languages',
+      {},
+      {}
+    );
+    expect(result.status).toBe(200);
+    const body = (await result.json()) as { languages: string[]; source: string };
+    expect(body.source).toBe('bundled');
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });

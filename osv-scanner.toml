@@ -1,0 +1,10 @@
+# OSV-Scanner config — google/osv-scanner-action reusable workflow (PR + weekly full)
+# auto-discovers this file at the repo root. See issue #3162 (item 4).
+
+# pillow 13.0.0 — GHSA-rr9w-vmjp-9cg9. 13.0.0 is the LATEST PyPI release and no
+# fixed version exists upstream yet, so the weekly OSV job reds on an unfixable
+# advisory. Ratchet note: remove this ignore as soon as a fixed pillow release
+# ships (check `pip index versions pillow` / PyPI releases), then bump the lock.
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+reason = "pillow 13.0.0 is the latest release; no fixed version published upstream (verified 2026-12-31, #3162). Remove ignore when a fixed release exists and bump requirements.lock."

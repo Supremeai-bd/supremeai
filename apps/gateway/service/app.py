@@ -961,6 +961,22 @@ async def _upstash_readiness_snapshot() -> bool | None:
     return ok
 
 
+def _chat_capability_ready() -> bool:
+    """#3246: chat_ready-র সত্যি মানে — env-var উপস্থিতি নয়, প্রকৃত provider ক্ষমতা।
+
+    squad-এ কোনো key configure থাকলে ≥1 healthy key-ই শর্ত (সব key benched/cooling
+    হলে chat 502 হয় — তখন chat_ready:true বলা false-healthy)। কোনো key-ই configure
+    না থাকলে stealth-only deployment: পুরনো stealth-signal-এ fallback (আচরণ অপরিবর্তিত)।
+    """
+    try:
+        stats = squad.stats() if squad else {"total_keys": 0, "total_healthy_keys": 0}
+    except Exception:  # noqa: BLE001 - health probe must never raise
+        stats = {"total_keys": 0, "total_healthy_keys": 0}
+    if stats.get("total_keys", 0) > 0:
+        return stats.get("total_healthy_keys", 0) > 0
+    return bool(STEALTH_WEBHOOK_URL)
+
+
 @app.api_route("/", methods=["GET", "HEAD"])
 async def public_root():
     """Public landing status (#1729): exactly the four consumer-relevant fields.
@@ -973,7 +989,7 @@ async def public_root():
     check HTTP 200 are unaffected (status contract: docs/CONSUMERS.md).
     """
     return assert_no_operator_fields(
-        build_public_root_payload(chat_ready=bool(STEALTH_WEBHOOK_URL))
+        build_public_root_payload(chat_ready=_chat_capability_ready())
     )
 
 
@@ -988,16 +1004,17 @@ async def health_check():
 
     Redacted (#1729): fleet inventory, stealth posture and web-session detail no
     longer ship on the public probe surface - only the liveness fields watchdogs
-    consume. Probe contract preserved: HTTP 200, no auth, status="healthy",
-    chat_ready semantics unchanged (docs/CONSUMERS.md pins HTTP-status branching,
-    not body fields). Full operator detail: GET /internal/status with a key.
+    consume. Probe contract preserved: HTTP 200, no auth, status="healthy"
+    (docs/CONSUMERS.md pins HTTP-status branching, not body fields). chat_ready
+    now reflects real provider capability (#3246) instead of env presence.
+    Full operator detail: GET /internal/status with a key.
     """
     return assert_no_operator_fields(
         build_liveness_payload(
             status="healthy",
             service_name="supremeai-api",
             version=resolve_version(),
-            chat_ready=bool(STEALTH_WEBHOOK_URL),
+            chat_ready=_chat_capability_ready(),
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
     )
@@ -1067,7 +1084,7 @@ async def internal_status(
         # listed in OPERATOR_ONLY_FIELDS so it structurally cannot drift back to
         # the public probes.
         "provider_detail": telemetry.get("providers", {}),
-        "chat_ready": bool(STEALTH_WEBHOOK_URL),
+        "chat_ready": _chat_capability_ready(),
         "stealth_priority1_configured": bool(STEALTH_WEBHOOK_URL),
         "stealth_dns": stealth_dns,
         "web_transport": transport_report(),
@@ -1123,6 +1140,25 @@ async def readiness_check():
         )
     if squad and squad.get_candidate_slots():
         return build_readiness_payload("ready", True, timestamp)
+    # বাংলা (#3246): squad-এ key configure আছে কিন্তু কোনো eligible candidate নেই
+    # (সব benched/cooling/ineligible) → provider-path মৃত। এই অবস্থায় stealth DNS
+    # ভালো হলেও ready বলা false-healthy ছিল (লাইভ chat 502 অথচ সবুজ মনিটরিং)।
+    # stealth fallback শুধু stealth-only deployment-এ প্রযোজ্য (কোনো squad key নেই)।
+    if squad:
+        try:
+            squad_total_keys = squad.stats().get("total_keys", 0)
+        except Exception:  # noqa: BLE001 - readiness probes never raise
+            squad_total_keys = 0
+        if squad_total_keys > 0:
+            return JSONResponse(
+                status_code=503,
+                content=build_readiness_payload(
+                    "degraded",
+                    False,
+                    timestamp,
+                    reason="no eligible healthy provider key available",
+                ),
+            )
     if STEALTH_WEBHOOK_URL:
         stealth_dns = await _stealth_dns_snapshot()
         if stealth_dns.get("ok") is not False:

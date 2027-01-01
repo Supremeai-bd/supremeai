@@ -65,8 +65,8 @@ exports[`memory pre-split route contract > GET slots 1`] = `
 
 exports[`memory pre-split route contract > GET system-incidents 1`] = `
 {
-  "digest": "57a3dabbc4d346797f6653e025ba063baf564ad2a2dd39082af464410095cb12",
-  "status": 200,
+  "digest": "f71807eb898e519cd859a8481cb1a8e7e44147a8ba78574e3992030e30c774e5",
+  "status": 503,
 }
 `;
 
@@ -247,8 +247,8 @@ exports[`rejected pre-split route contract > GET slots 1`] = `
 
 exports[`rejected pre-split route contract > GET system-incidents 1`] = `
 {
-  "digest": "57a3dabbc4d346797f6653e025ba063baf564ad2a2dd39082af464410095cb12",
-  "status": 200,
+  "digest": "f71807eb898e519cd859a8481cb1a8e7e44147a8ba78574e3992030e30c774e5",
+  "status": 503,
 }
 `;
 

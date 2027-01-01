@@ -147,7 +147,31 @@ async function probeDirectHttpHealth(target: ServiceTarget): Promise<EvidenceChe
     const latencyMs = Date.now() - start;
     const isPassing = response.status < 400;
     const status: EvidenceStatus = isPassing ? "pass" : "fail";
-    const facts = [fact("runtime.http", status, { status: response.status, latencyMs, url })];
+    // বাংলা মন্তব্য (#3246): HTTP 200 ≠ chat চলছে। Gateway health body-র chat_ready
+    // (squad-এর প্রকৃত provider-ক্ষমতা) থাকলে তা evidence হিসেবে নাও — false-healthy
+    // (chat 502 অথচ pass) এই ফ্যাক্টেই ধরা পড়ে। Body না পড়তে পারলে unknown থাকবে।
+    let chatReady: boolean | undefined;
+    try {
+      const body: unknown = await response.clone().json();
+      if (
+        body &&
+        typeof body === "object" &&
+        typeof (body as { chat_ready?: unknown }).chat_ready === "boolean"
+      ) {
+        chatReady = (body as { chat_ready: boolean }).chat_ready;
+      }
+    } catch {
+      chatReady = undefined;
+    }
+    const facts = [
+      fact("runtime.http", status, { status: response.status, latencyMs, url }),
+      fact(
+        "runtime.chat_ready",
+        chatReady === false ? "fail" : chatReady === true ? "pass" : "unknown",
+        undefined,
+        chatReady === undefined ? "health body reported no chat_ready field" : `chat_ready=${chatReady}`,
+      ),
+    ];
 
     return {
       name: "service_health",
@@ -155,7 +179,7 @@ async function probeDirectHttpHealth(target: ServiceTarget): Promise<EvidenceChe
       confidence: confidenceFor(status, facts),
       facts,
       explanation: isPassing ? `Endpoint responded with HTTP ${response.status} in ${latencyMs}ms` : `Endpoint returned HTTP ${response.status}`,
-      details: { url, status: response.status, latencyMs },
+      details: { url, status: response.status, latencyMs, chatReady },
     };
   } catch (err) {
     const latencyMs = Date.now() - start;
@@ -271,9 +295,15 @@ export async function diagnoseRelease(
 
   const releaseCheck = compareCommitEvidence(intendedCommit, deployedCommit, runtimeCommit);
 
-  const userJourneyStatus: EvidenceStatus = logResult
-    ? (logCount && logCount > 0 ? "fail" : "pass")
-    : "unknown";
+  // বাংলা মন্তব্য (#3246): health body-র chat_ready=false হলে user journey pass
+  // হতে পারে না — error-log অনুপস্থিতি একা যথেষ্ট প্রমাণ নয় (provider 502 পথে
+  // কোনো error log নাও থাকতে পারে)। chat_ready অজানা হলে আগের log-ভিত্তিক রায়।
+  const probeChatReady = (serviceHttpCheck.details as Record<string, unknown> | undefined)?.chatReady;
+  const userJourneyStatus: EvidenceStatus = probeChatReady === false
+    ? "fail"
+    : logResult
+      ? (logCount && logCount > 0 ? "fail" : "pass")
+      : "unknown";
 
   // Construct 6-dimension Truth Matrix
   const truthMatrix: DiagnosticTruthMatrix = {

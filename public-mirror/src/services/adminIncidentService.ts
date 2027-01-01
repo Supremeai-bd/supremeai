@@ -21,9 +21,53 @@ export interface IncidentMutationResult {
   source: 'live' | 'local';
 }
 
+const INCIDENT_STATUS_ALIASES: Record<string, AdminIncident['status']> = {
+  active: 'open',
+  new: 'open',
+  pending: 'open',
+  investigating: 'acknowledged',
+  monitoring: 'mitigated',
+  contained: 'mitigated',
+  closed: 'resolved',
+  done: 'resolved',
+  completed: 'resolved',
+};
+
+const INCIDENT_SEVERITY_ALIASES: Record<string, AdminIncident['severity']> = {
+  // বাংলা মন্তব্য (#3240): sentinel/system_incidents writer-এর severity শব্দভাণ্ডার
+  // ('critical' | 'warning') frontend enum-এর সাথে মেলে না — boundary-তে normalize।
+  warning: 'high',
+  error: 'critical',
+  info: 'low',
+  moderate: 'medium',
+};
+
+// বাংলা মন্তব্য (#3240): live/local যেকোনো উৎসের incident-ই একই normalization পায় —
+// অজানা status → 'open' (unresolved default), অজানা severity → alias বা 'medium'।
+// ফলে total pill, lifecycle counts ও severity chart একই গণনা দেখায়।
+export function normalizeAdminIncident(raw: AdminIncident): AdminIncident {
+  const rawStatus = typeof raw.status === 'string' ? raw.status.toLowerCase() : '';
+  const status =
+    rawStatus === 'open' ||
+    rawStatus === 'acknowledged' ||
+    rawStatus === 'mitigated' ||
+    rawStatus === 'resolved'
+      ? rawStatus
+      : (INCIDENT_STATUS_ALIASES[rawStatus] ?? 'open');
+  const rawSeverity = typeof raw.severity === 'string' ? raw.severity.toLowerCase() : '';
+  const severity =
+    rawSeverity === 'critical' ||
+    rawSeverity === 'high' ||
+    rawSeverity === 'medium' ||
+    rawSeverity === 'low'
+      ? rawSeverity
+      : (INCIDENT_SEVERITY_ALIASES[rawSeverity] ?? 'medium');
+  return { ...raw, status, severity };
+}
+
 function readLocalIncidents(): AdminIncident[] {
   const parsed = safeStorage.getJson<unknown>(LOCAL_INCIDENTS_KEY, []);
-  return Array.isArray(parsed) ? (parsed as AdminIncident[]) : [];
+  return Array.isArray(parsed) ? (parsed as AdminIncident[]).map(normalizeAdminIncident) : [];
 }
 
 function writeLocalIncidents(list: AdminIncident[]): void {
@@ -51,7 +95,9 @@ export const adminIncidentService = {
   async list(): Promise<IncidentsLoadResult> {
     try {
       const res = await apiClient.get<{ incidents?: AdminIncident[] }>('/api/admin/incidents');
-      const incidents = Array.isArray(res.incidents) ? res.incidents : [];
+      const incidents = Array.isArray(res.incidents)
+        ? res.incidents.map(normalizeAdminIncident)
+        : [];
       writeLocalIncidents(incidents);
       return { incidents, source: 'live', lastUpdatedMs: Date.now() };
     } catch (err) {

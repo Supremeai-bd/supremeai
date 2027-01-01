@@ -118,14 +118,22 @@ export function createAccessRoutes(
             });
           }
         } catch {
-          // Fall back cleanly
+          // বাংলা মন্তব্য (#3240): query ব্যর্থতা নিচের honest-unavailable পথে পড়ে।
         }
 
-        return globalThis.Response.json({
-          success: true,
-          storage: 'memory',
-          systemIncidents: memSystemIncidents,
-        });
+        // বাংলা মন্তব্য (#3240): Supabase unconfigured (null) বা query ব্যর্থ হলে
+        // খালি memory তালিকাকে সাফল্য দেখানো মিথ্যা-শূন্য তৈরি করতো (pill বনাম
+        // lifecycle/severity চার্ট অসামঞ্জস্য)। ব্যর্থতা 503 হিসেবে দৃশ্যমান করো;
+        // সত্যিকারের শূন্য incident শুধু DB-path-এ [] এলেই দেখাবে।
+        return globalThis.Response.json(
+          {
+            success: false,
+            storage: 'unavailable',
+            systemIncidents: [],
+            error: 'incident store unavailable',
+          },
+          { status: 503 }
+        );
       }
 
       return null;
