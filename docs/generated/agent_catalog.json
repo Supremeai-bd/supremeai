@@ -5,7 +5,7 @@
     "ops_cli": 337,
     "tower_tools": 225
   },
-  "generatedAt": "2027-01-01T22:36:40Z",
+  "generatedAt": "2027-01-01T22:37:46Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -37,14 +37,16 @@
       "supports_json": false
     },
     {
-      "flags": [],
+      "flags": [
+        "--dry-run",
+        "--json"
+      ],
       "has_format_flag": false,
-      "has_main": false,
+      "has_main": true,
       "manual": null,
-      "parse_error": true,
       "path": "ops/ci/active_slot_status.py",
-      "purpose": "",
-      "supports_json": false
+      "purpose": "Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summary.",
+      "supports_json": true
     },
     {
       "flags": [
