@@ -406,9 +406,9 @@
   },
   "graph": {
     "modules": 2242,
-    "edges": 5980,
+    "edges": 5981,
     "edge_kinds": {
-      "dispatch": 407,
+      "dispatch": 408,
       "dynamic": 61,
       "import": 4590,
       "shell": 18,
@@ -481,8 +481,8 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2233,
-    "unreachable": 9,
+    "reachable": 2234,
+    "unreachable": 8,
     "reachable_pct": 99.6
   },
   "cycles": {
@@ -787,11 +787,11 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2233,
+    "reachable_total": 2234,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1908,
+      "import": 1909,
       "opaque_subtree": 320
     },
     "by_entrypoint_deployment": {
@@ -802,7 +802,7 @@
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2118,
+      "@docs/runbooks/manual_tools.yml": 2120,
       "@.github/constitution/rules.yml": 2062,
       "@.github/workflows/ci-pr.yml": 2059,
       "@.github/workflows/_nightly-audits.yml": 2055,
@@ -837,9 +837,9 @@
     }
   },
   "unreachable_summary": {
-    "total": 9,
+    "total": 8,
     "by_category": {
-      "intentional_isolated": 9
+      "intentional_isolated": 8
     },
     "frozen_in_baseline": 8,
     "actionable_orphans": 0
@@ -849,7 +849,6 @@
     "infra.mcp-control-plane.sidecars.memory.graph_store",
     "infra.mcp-control-plane.sidecars.memory.mcp_server",
     "infra.tiny-brain-distill.evaluate_adapter",
-    "infra.tiny-brain-distill.export_teach_packets",
     "infra.tiny-brain-distill.make_seed_traces",
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
@@ -875,11 +874,6 @@
       "category": "intentional_isolated",
       "reason": "standalone tooling/deploy module under 'infra/' \u2014 not part of the deployment import mesh by design",
       "frozen_in_baseline": true
-    },
-    "infra.tiny-brain-distill.export_teach_packets": {
-      "category": "intentional_isolated",
-      "reason": "standalone tooling/deploy module under 'infra/' \u2014 not part of the deployment import mesh by design",
-      "frozen_in_baseline": false
     },
     "infra.tiny-brain-distill.make_seed_traces": {
       "category": "intentional_isolated",
@@ -69706,7 +69700,8 @@
         "@.github/workflows/ci-pr.yml",
         "@.github/workflows/pr-ai-review-dispatch.yml",
         "@.github/workflows/pr-ai-review.yml",
-        "@Makefile"
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
         "infra.tiny-brain-distill.evaluate_adapter",
@@ -69722,6 +69717,15 @@
       ],
       "via": [
         "@.github/workflows/brain-dataset-refresh.yml",
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "kind": "import"
+    },
+    "infra.tiny-brain-distill.export_teach_packets": {
+      "entrypoints": [
+        "@docs/runbooks/manual_tools.yml"
+      ],
+      "via": [
         "@docs/runbooks/manual_tools.yml"
       ],
       "kind": "import"
