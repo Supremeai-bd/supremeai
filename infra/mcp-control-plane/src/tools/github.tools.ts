@@ -2,7 +2,7 @@ import { getJobLogPage, MAX_LOG_PAGE_BYTES, MAX_LOG_SCAN_BYTES } from "../adapte
 import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { getWorkflowRuns, getFailedLogs, listRunJobs, getJobLog, getRunLogsDownloadUrl, listSecrets, readFile, listPullRequests, searchCode, createIssue } from "../adapters/github/index.js";
+import { getWorkflowRuns, getFailedLogs, listRunJobs, getJobLog, getRunLogsDownloadUrl, listSecrets, readFile, listPullRequests, searchCode, createIssue, listArtifacts, readArtifact } from "../adapters/github/index.js";
 import { resolvePerPage } from "../lib/github_pagination.js"; // #2311/R62 per_page alias
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
 import { taskStepUpDenial } from "../policy/task_step_up.js";
@@ -323,16 +323,17 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
         branch: z.string().optional().describe("Only runs for this branch (GitHub `branch` filter, e.g. main)"),
         status: z.string().optional().describe("Only runs in this status (GitHub `status` filter, e.g. completed, in_progress, failure, success)"),
         event: z.string().optional().describe("Only runs for this event (GitHub `event` filter, e.g. push, pull_request, workflow_dispatch)"),
+        raw: z.boolean().optional().describe("true = full GitHub API objects (~15 KB per run); default false = compact per-run summary (id, title, status, conclusion, branch, sha, url)"),
       },
       outputSchema: targetEchoSchema,
     },
-    async ({ accountId, repo, per_page, limit, branch, status, event }) => {
+    async ({ accountId, repo, per_page, limit, branch, status, event, raw }: { accountId?: string; repo?: string; per_page?: number; limit?: number; branch?: string; status?: string; event?: string; raw?: boolean }) => {
       const target = repo || accountId || "github-primary";
       const targetUrl = repoUrlFor(accountId, repo);
       const deny = assertRepoReadAccess("github.workflow_runs", target, targetUrl);
       if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
       try {
-        const runs = await getWorkflowRuns(target, resolvePerPage(per_page, limit), { branch, status, event });
+        const runs = await getWorkflowRuns(target, resolvePerPage(per_page, limit), { branch, status, event }, raw !== true);
         return {
           content: [{ type: "text", text: JSON.stringify(runs, null, 2) }],
           structuredContent: describeTarget(targetUrl),
@@ -350,7 +351,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
   server.registerTool(
     "github.get_failed_logs",
     {
-      description: "Get trailing logs for failed jobs in a workflow run for any repository across Supremeai-bd.",
+      description: "Get failed jobs of a workflow run with an error-focused log snippet (anchored on ##[error]/Traceback/exit code, not the trailing cleanup boilerplate) and the failed step names. If the run no longer exists (e.g., a purged offloaded public run), returns RUN_NOT_FOUND plus the archived-log artifact to read with github_read_artifact.",
       annotations: { readOnlyHint: true, idempotentHint: true },
       inputSchema: {
         accountId: z.string().optional().describe("The account ID (e.g. 'github-primary')"),
@@ -398,7 +399,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
   server.registerTool(
     "github.list_run_jobs",
     {
-      description: "List jobs and step-level status/conclusion for a GitHub Actions run — find which job/step failed before fetching logs.",
+      description: "List jobs and step-level status/conclusion for a GitHub Actions run — find which job/step failed before fetching logs. A purged or unknown run returns RUN_NOT_FOUND (never an empty job list) plus the archived-log artifact location.",
       annotations: { readOnlyHint: true, idempotentHint: true },
       inputSchema: {
         accountId: z.string().optional().describe("The account ID (e.g. 'github-primary')"),
@@ -437,6 +438,68 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
           isError: true,
           content: [{ type: "text", text: `Error: ${(err as Error).message}` }],
         };
+      }
+    }
+  );
+
+  // বাংলা (2027-01-01 live প্রমাণ): offload করা heavy job-এর public run
+  // `core-pr-ci-callback.yml` log archive করে delete করে দেয় — এরপর উপরের log
+  // tool-গুলো সেই run পড়তে পারে না। সংরক্ষিত artifact তাই Tower থেকেই পাঠযোগ্য হতে হবে।
+  server.registerTool(
+    "github.list_artifacts",
+    {
+      description: "List GitHub Actions artifacts for a run or repository (id, name, size, expiry). Use name_contains with a public run id (e.g. 'logs-53174035800') to locate the archived log zip of a purged offloaded run.",
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      inputSchema: {
+        accountId: z.string().optional().describe("The account ID (e.g. 'github-primary')"),
+        repo: z.string().optional().describe("Target repository name or 'Supremeai-bd/<repo>'" + repoDefaultNote()),
+        runId: z.string().regex(/^[1-9][0-9]{0,15}$/).optional().describe("Only artifacts of this run"),
+        run_id: z.union([z.string(), z.number()]).optional().describe("Snake_case alias for runId"),
+        name_contains: z.string().max(120).optional().describe("Case-insensitive substring filter on artifact name"),
+        per_page: z.number().int().min(1).max(100).optional().describe("Page size (default 50, max 100)"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ accountId, repo, runId, run_id, name_contains, per_page }: { accountId?: string; repo?: string; runId?: string; run_id?: string | number; name_contains?: string; per_page?: number }) => {
+      const target = repo || accountId || "github-primary";
+      const targetUrl = repoUrlFor(accountId, repo);
+      const deny = assertRepoReadAccess("github.list_artifacts", target, targetUrl);
+      if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
+      try {
+        const resolved = runId ?? (run_id !== undefined ? String(run_id) : undefined);
+        const out = await listArtifacts(target, { runId: resolved, nameContains: name_contains, perPage: per_page });
+        return { content: [{ type: "text", text: JSON.stringify(out, null, 2) }], structuredContent: describeTarget(targetUrl) };
+      } catch (err) {
+        return { isError: true, content: [{ type: "text", text: `Error: ${(err as Error).message}` }], structuredContent: describeTarget(targetUrl) };
+      }
+    }
+  );
+
+  server.registerTool(
+    "github.read_artifact",
+    {
+      description: "Read a text log inside a GitHub Actions artifact zip (archived logs of purged offloaded runs). Default returns an error-focused snippet; pass grep (case-insensitive literal) for matching lines with ±2 lines of context; pass path to pick a file from `files`.",
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      inputSchema: {
+        accountId: z.string().optional().describe("The account ID (e.g. 'github-primary')"),
+        repo: z.string().optional().describe("Target repository name or 'Supremeai-bd/<repo>'" + repoDefaultNote()),
+        artifact_id: z.string().regex(/^[1-9][0-9]{0,15}$/).describe("Artifact id from github.list_artifacts"),
+        path: z.string().max(300).optional().describe("Entry path (or unique substring) inside the zip"),
+        grep: z.string().max(200).optional().describe("Case-insensitive literal text to search across all log files"),
+        max_chars: z.number().int().min(500).max(20000).optional().describe("Output budget (default 6000, max 20000)"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ accountId, repo, artifact_id, path, grep, max_chars }: { accountId?: string; repo?: string; artifact_id: string; path?: string; grep?: string; max_chars?: number }) => {
+      const target = repo || accountId || "github-primary";
+      const targetUrl = repoUrlFor(accountId, repo);
+      const deny = assertRepoReadAccess("github.read_artifact", target, targetUrl);
+      if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
+      try {
+        const out = await readArtifact(target, artifact_id, { path, grep, maxChars: max_chars });
+        return { content: [{ type: "text", text: JSON.stringify(out, null, 2) }], structuredContent: describeTarget(targetUrl) };
+      } catch (err) {
+        return { isError: true, content: [{ type: "text", text: `Error: ${(err as Error).message}` }], structuredContent: describeTarget(targetUrl) };
       }
     }
   );

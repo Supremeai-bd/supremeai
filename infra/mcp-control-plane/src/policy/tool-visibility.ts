@@ -105,6 +105,9 @@ export const STANDARD_CURATED_TOOLS: readonly string[] = [
   // #2312: paged job-log scan (get_job_log_page) — read-tier, same family
   "github_get_job_log_page",
   "github_download_run_logs",
+  // 2027-01-01: offload করা public run purge-এর পর তার সংরক্ষিত log artifact পড়তে (read-tier)
+  "github_list_artifacts",
+  "github_read_artifact",
   "github_search_repos",
   "github_collect_highlights",
   "github_search_code",
