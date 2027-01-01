@@ -244,8 +244,9 @@ export async function pingActiveBlueGreenSlots(
         signal: AbortSignal.timeout(8_000),
       });
       pinged.push(`${kvKey}:${activeUrl}`);
-    } catch {
+    } catch (err) {
       // বাংলা: keep-alive advisory; ব্যর্থ হলেও cron crash করবে না।
+      console.warn(`[keepalive] ${kvKey} ping failed:`, err instanceof Error ? err.message : String(err));
     }
   }
   return pinged;
