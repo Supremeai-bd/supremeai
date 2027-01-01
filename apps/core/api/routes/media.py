@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import uuid
 
@@ -7,6 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from storage.r2_storage_client import R2StorageClient, StorageNotConfiguredError
+
+logger = logging.getLogger(__name__)
 
 # বাংলা মন্তব্য: ক্লায়েন্টের জন্য প্রে-সাইনড আপলোড ইউআরএল জেনারেট করার এন্ডপয়েন্ট।
 
@@ -104,6 +107,9 @@ async def code_to_image(request: CodeToImageRequest, user=Depends(get_current_us
             return await asyncio.wait_for(
                 asyncio.to_thread(_build, llm_call), timeout=_AUTHOR_TIMEOUT_S
             )
-        except Exception:  # noqa: BLE001 — TimeoutError-সহ যেকোনো ব্যর্থতা: নিচে deterministic fallback
-            pass
+        except Exception as exc:  # noqa: BLE001 — TimeoutError-সহ যেকোনো ব্যর্থতা: নিচে deterministic fallback
+            logger.warning(
+                "code-to-image: llm svg-author failed (%s); rule fallback",
+                type(exc).__name__,
+            )
     return await asyncio.to_thread(_build, None)
