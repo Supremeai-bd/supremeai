@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { isIP } from "node:net";
-import { collectConsoleErrors, collectNetworkFailures } from "../adapters/devtools/audit.js";
-import type { ConsoleEntry } from "../adapters/devtools/audit.js";
+import { collectPageAudit } from "../adapters/devtools/audit.js";
+import type { PageAuditData } from "../adapters/devtools/audit.js";
 import type { NetworkFailure } from "../adapters/devtools/cdp.js";
 
 const execFileAsync = promisify(execFile);
@@ -171,7 +171,7 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
 
   // ── 2. DevTools Audit Tool (Browser Diagnostics Engine)
   // Browser path order: skill audit.mjs (guest only) → CDP collectors
-  // (collectConsoleErrors + collectNetworkFailures, same zero-dep engine as
+  // (collectPageAudit single-session, same zero-dep engine as
   // devtools.* tools) → HTTP diagnostics fallback. The CDP middle path is
   // what keeps the audit honest in deployments where the skill scripts or
   // their Playwright deps are absent (previously every such audit degraded
@@ -225,6 +225,10 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
           const rawPath = path.join(tempOutDir, "temp_audit.raw.json");
 
           try {
+            // বাংলা মন্তব্য: execFile-এ প্রসেস-লেভেল timeout — স্ক্রিপ্টের নিজের
+            // --timeout 20000 পেজ-লোডের জন্য; প্রসেস হ্যাং করলে আগে যেটা পুরো
+            // অডিটকে governance 30s-এ নীরবে abort করত, এখন বাজেটের মধ্যে kill হয়ে
+            // CDP পথে fallback হয়।
             await execFileAsync("node", [
               auditScript,
               safeUrl.toString(),
@@ -234,7 +238,7 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
               device || "desktop",
               "--timeout",
               "20000",
-            ]);
+            ], { timeout: Math.max(3_000, Math.min(12_000, remainingMs() - 8_000)) });
 
             await execFileAsync("python", [
               reportScript,
@@ -243,7 +247,7 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
               tempOutDir,
               "--label",
               safeUrl.hostname,
-            ]);
+            ], { timeout: 5_000 });
 
             const reportJsonPath = path.join(tempOutDir, "report.json");
             if (fs.existsSync(reportJsonPath)) {
@@ -298,25 +302,15 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
         if (cdpBudgetMs < 5_000) {
           auditFallbackReason = [auditFallbackReason, `CDP collectors skipped: remaining time budget ${remainingMs()}ms too small`].filter(Boolean).join("; ");
         }
-        const [consoleRes, networkRes] = cdpBudgetMs >= 5_000
-          ? await Promise.all([
-              collectConsoleErrors(safeUrl.toString(), waitMs, cdpBudgetMs, undefined, profile),
-              collectNetworkFailures(safeUrl.toString(), waitMs, undefined, cdpBudgetMs, undefined, profile),
-            ])
-          : [
-              { ok: false, available: false, reason: "skipped: time budget exhausted" },
-              { ok: false, available: false, reason: "skipped: time budget exhausted" },
-            ] as [{ ok: false; available: false; reason: string }, { ok: false; available: false; reason: string }];
-        if (consoleRes.ok || networkRes.ok) {
-          const consoleData = consoleRes.ok ? (consoleRes.data as ConsoleEntry[]) : [];
-          const networkData = networkRes.ok ? (networkRes.data as NetworkFailure[]) : [];
-          const collectorErrors: Record<string, string> = {};
-          if (!consoleRes.ok) collectorErrors.console = consoleRes.reason;
-          if (!networkRes.ok) collectorErrors.network = networkRes.reason;
-          const effectiveProfile =
-            (consoleRes.ok ? consoleRes.meta.authProfile : undefined) ??
-            (networkRes.ok ? networkRes.meta.authProfile : undefined) ??
-            profile;
+        const pageAudit =
+          cdpBudgetMs >= 5_000
+            ? await collectPageAudit(safeUrl.toString(), waitMs, cdpBudgetMs, undefined, profile)
+            : ({ ok: false, available: false, reason: "skipped: time budget exhausted" } as const);
+        if (pageAudit.ok) {
+          const pageData = pageAudit.data as PageAuditData;
+          const consoleData = pageData.console;
+          const networkData = pageData.network;
+          const effectiveProfile = pageAudit.meta.authProfile ?? profile;
           const failCount = consoleData.length + networkData.length;
           return {
             content: [
@@ -336,7 +330,7 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
                       console: consoleData.slice(0, 5),
                       network: networkData.slice(0, 5),
                     },
-                    ...(Object.keys(collectorErrors).length ? { collectorErrors } : {}),
+                    ...(pageAudit.meta.truncated ? { truncated: true } : {}),
                     ...(auditFallbackReason ? { fallbackReason: auditFallbackReason } : {}),
                   },
                   null,
@@ -346,18 +340,17 @@ export async function registerIntelligenceTools(server: McpServer): Promise<void
             ],
           };
         }
+        const auditFailureReason = pageAudit.ok ? "unknown" : pageAudit.reason;
 
         // CDP unavailable too — record why before the HTTP fallback. When an
         // authenticated profile was requested this is the fail-closed signal:
         // the HTTP checks below run as guest and MUST say so (§2.3).
         const authBlockReason =
-          profile !== "guest"
-            ? `authenticated audit unavailable: ${!consoleRes.ok ? consoleRes.reason : ""}${!consoleRes.ok && !networkRes.ok ? "; " : ""}${!networkRes.ok ? networkRes.reason : ""}`.trim()
-            : undefined;
+          profile !== "guest" ? `authenticated audit unavailable: ${auditFailureReason}` : undefined;
         auditFallbackReason = [
           auditFallbackReason,
           authBlockReason,
-          `CDP collectors unavailable: console=${!consoleRes.ok ? consoleRes.reason : "ok"} network=${!networkRes.ok ? networkRes.reason : "ok"}`,
+          `CDP collector unavailable: ${auditFailureReason}`,
         ]
           .filter(Boolean)
           .join("; ");
