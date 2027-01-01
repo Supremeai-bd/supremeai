@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -96,4 +97,43 @@ def test_previously_broken_modules_import_in_flat_layout(tmp_path: Path) -> None
     )
     assert proc.returncode == 0, (
         f"flat লেআউটে import ব্যর্থ (প্রোডাকশন-ইমেজের অবস্থা):\n{proc.stderr[-1500:]}"
+    )
+
+
+def test_simulated_gateway_image_exercises_chat_tool_loop(tmp_path: Path) -> None:
+    """গেটওয়ে ইমেজের অনুকরণে চ্যাট-টুল-লুপের আসল entrypoint চালানো (#3262)।
+
+    বাংলা মন্তব্য: #3244 ও #3262 — দুটি প্রোডাকশন চ্যাট-আউটেজই ছিল এমন import/ফাইল-লোড যা
+    শুধু request-সময়ে ঘটত (ফাংশনের ভিতরের lazy import), তাই মোটা import-smoke বা mock-fetch
+    টেস্টে ধরা পড়েনি; repo-root থাকায় টেস্ট সবুজ ছিল। এখানে `apps/gateway/Dockerfile`-এর
+    লেআউট যথাযথ অনুকরণ করা হয় (core/ + gateway/ + runtime/, tests বাদ, `public-mirror` নেই)
+    এবং ঠিক সেই ফাংশনটি কল করা হয় যা প্রোডাকশনে ভেঙেছিল।
+    """
+    app = tmp_path / "app"
+    ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "tests")
+    shutil.copytree(ROOT / "apps" / "core", app / "core", ignore=ignore)
+    shutil.copytree(ROOT / "apps" / "gateway", app / "gateway", ignore=ignore)
+    (app / "runtime").mkdir()
+    shutil.copy2(ROOT / "ops" / "runtime" / "infisical_bootstrap.py", app / "runtime" / "infisical_bootstrap.py")
+    assert not (tmp_path / "public-mirror").exists()
+    env = {k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "PYTHONSAFEPATH"}}
+    env["PYTHONPATH"] = str(app)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    code = (
+        "from gateway.service.chat_tool_loop import capability_receipts_summary\n"
+        "from gateway.service.chat_completion import tool_loop  # noqa: F401 — চ্যাট-পথের মডিউল\n"
+        "out = capability_receipts_summary([])\n"
+        "assert out == {'receipts': [], 'status': 'completed'}, out\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=str(tmp_path),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    assert proc.returncode == 0, (
+        f"সিমুলেটেড গেটওয়ে ইমেজে চ্যাট-টুল-লুপ ব্যর্থ (প্রোডাকশন-ইমেজের অবস্থা):\n{proc.stderr[-2000:]}"
     )
