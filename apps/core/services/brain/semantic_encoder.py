@@ -117,17 +117,29 @@ def reset_backend_for_tests() -> None:
     _RERANKER_INITIALIZED = False
 
 
+def apply_model_prefix(text: str, kind: str = "passage") -> str:
+    """multilingual-e5 পরিবারের জন্য আবশ্যক query/passage prefix (plan 2.2)।
+
+    e5 মডেলগুলো prefix ছাড়া semantically দুর্বল হয়; অন্য মডেলে prefix নেই।
+    """
+    if "e5" in configured_model_id().lower():
+        return f"{'query' if kind == 'query' else 'passage'}: {text}"
+    return text
+
+
 def encode(
     text: str,
     *,
     encoder: Callable[[str], Sequence[float]] | None = None,
+    kind: str = "passage",
 ) -> list[float] | None:
     """Encode text into a normalized 384-dim vector, or None when disabled/unavailable."""
     cleaned = " ".join((text or "").split())
     if not cleaned:
         return None
+    prepared = apply_model_prefix(cleaned, kind)
     if encoder is not None:
-        return _l2_normalize(encoder(cleaned))
+        return _l2_normalize(encoder(prepared))
     if not is_enabled():
         return None
     global _BACKEND, _BACKEND_INITIALIZED
@@ -137,10 +149,26 @@ def encode(
     if _BACKEND is None:
         return None
     try:
-        return _BACKEND(cleaned)
+        return _BACKEND(prepared)
     except Exception:
         logger.debug("Semantic encoder inference failed; falling back to lexical", exc_info=True)
         return None
+
+
+def encode_batch(
+    texts: Sequence[str],
+    *,
+    encoder: Callable[[str], Sequence[float]] | None = None,
+    kind: str = "passage",
+) -> list[list[float]] | None:
+    """Batch encode — সবগুলো সফল হলেই তালিকা, নইলে None (all-or-nothing)।"""
+    vectors: list[list[float]] = []
+    for text in texts:
+        vec = encode(text, encoder=encoder, kind=kind)
+        if vec is None:
+            return None
+        vectors.append(vec)
+    return vectors
 
 
 def cosine_similarity(left: Sequence[float] | None, right: Sequence[float] | None) -> float:
