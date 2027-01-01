@@ -1,7 +1,15 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ADMIN_ONLY_TABS, ROUTABLE_TABS, SUBVIEW_TITLES, isRoutableTab } from './navigationTabs';
+import {
+  ADMIN_ONLY_TABS,
+  ROUTABLE_TABS,
+  SUBVIEW_TITLES,
+  getLocalizedSubviewTitle,
+  isRoutableTab,
+} from './navigationTabs';
+import { EN_DICT } from '../locales/en';
+import { BN_DICT } from '../locales/bn';
 
 /**
  * বাংলা মন্তব্য: ট্যাব সরানোর পর (models, repos, usage, roles, live-sync…) দুটো বাগ
@@ -85,5 +93,33 @@ describe('কম্পোনেন্টের ট্যাব-নেভিগ�
 
   it.each(calls.map((c) => [`${c.file} → ${c.fn}('${c.tab}')`, c.tab]))('%s', (_label, tab) => {
     expect(isRoutableTab(tab as string)).toBe(true);
+  });
+});
+
+describe('সব সাব-ভিউ টাইটেলের বাংলা অনুবাদ আছে (নীরব English fallback নয়)', () => {
+  // আগে এই ১০টি ট্যাবের localizedMap এন্ট্রি ও locale key দুটোই ছিল না — bn মোডেও
+  // SUBVIEW_TITLES-এর English শিরোনাম দেখাত। নতুন ট্যাব যোগে একই ভুল আটকাতে এই গার্ড।
+  const previouslyEnglishOnly = [
+    'universal-inbox',
+    'ai-lab',
+    'admin-group-monitor',
+    'admin-group-users',
+    'admin-group-ai',
+    'admin-group-govern',
+    'admin-group-delivery',
+    'admin-logs',
+    'platform-settings',
+    'packages',
+  ];
+
+  it.each(previouslyEnglishOnly)('%s — bn টাইটেল English SUBVIEW_TITLES থেকে আলাদা', (tab) => {
+    expect(getLocalizedSubviewTitle(tab, BN_DICT)).not.toBe(SUBVIEW_TITLES[tab]);
+    expect(getLocalizedSubviewTitle(tab, EN_DICT)).toBe(SUBVIEW_TITLES[tab]);
+  });
+
+  it('সব routable সাব-ভিউয়ের bn টাইটেল generic fallback নয়', () => {
+    for (const tab of Object.keys(SUBVIEW_TITLES)) {
+      expect(getLocalizedSubviewTitle(tab, BN_DICT), tab).not.toBe(BN_DICT.workspaceFallbackTitle);
+    }
   });
 });
