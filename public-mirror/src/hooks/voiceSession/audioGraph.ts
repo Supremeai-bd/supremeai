@@ -65,6 +65,35 @@ export interface LiveServerMessage {
   data?: unknown;
   text?: unknown;
   message?: unknown;
+  /** 'text' when the bridge runs without Gemini Live (plan 1.2). */
+  mode?: unknown;
+}
+
+/**
+ * Barge-in (plan 1.3): while the model is speaking, sustained loud mic input
+ * means the user is talking over it. RMS here is the scaled value from
+ * `computeScaledRms` (0–1, speech typically 0.1–0.45). Two consecutive loud
+ * frames (~85 ms at 2048 samples/48 kHz) trigger well inside the 300 ms
+ * budget while ignoring single-frame echo spikes; a cooldown prevents
+ * re-trigger storms while the user keeps talking.
+ */
+export const BARGE_IN_RMS_THRESHOLD = 0.12;
+export const BARGE_IN_MIN_LOUD_FRAMES = 2;
+export const BARGE_IN_COOLDOWN_MS = 300;
+
+export function shouldBargeIn(args: {
+  inputRms: number;
+  loudFrameStreak: number;
+  isPlaying: boolean;
+  isMuted: boolean;
+  nowMs: number;
+  lastBargeInAtMs: number;
+}): boolean {
+  if (!args.isPlaying || args.isMuted) return false;
+  if (args.inputRms < BARGE_IN_RMS_THRESHOLD) return false;
+  if (args.loudFrameStreak < BARGE_IN_MIN_LOUD_FRAMES) return false;
+  if (args.nowMs - args.lastBargeInAtMs < BARGE_IN_COOLDOWN_MS) return false;
+  return true;
 }
 
 export interface UseLiveVoiceSessionOptions {
