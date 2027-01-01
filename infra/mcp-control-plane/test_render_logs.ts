@@ -70,7 +70,7 @@ async function liveSmoke(): Promise<void> {
 
 async function main(): Promise<void> {
   // ── 1. Account registry cutover ──────────────────────────────────────
-  const keys = ["RENDER_API_KEY", "RENDER_API_KEY_4", "RENDER_API_KEY_1",
+  const keys = ["RENDER_API_KEY", "RENDER_API_KEY_4", "RENDER_API_KEY_1", "RENDER_API_KEY_6",
     "RENDER_API_PAYKARI", "RENDER_API_KEY_PAYKARI", "RENDER_MCP_URL",
     "RENDER_MCP_SERVICE_ID", "RENDER_MCP_SVC_ID", "RENDER_EXTERNAL_URL"];
   const saved = keys.map((key) => [key, process.env[key]] as const);
@@ -93,6 +93,20 @@ async function main(): Promise<void> {
     check("canonical Paykari name wins", resolveRenderApiKey("render-mcp") === process.env.RENDER_API_PAYKARI);
     check("non-MCP compatibility unaffected", resolveRenderApiKey("render-primary") === process.env.RENDER_API_KEY);
     expectThrows("unknown account → explicit error", () => resolveRenderApiKey("render-nope"), "not found");
+
+    // ── service-aware account resolution (#tower-account-hint) ───────────
+    expectThrows("unknown account error lists the known aliases",
+      () => resolveRenderApiKey("tea-not-an-alias"), "Known render accounts: render-primary");
+    process.env.RENDER_API_KEY_6 = "brain-test-key";
+    check("raw owner id + serviceId resolves to the account owning that service",
+      resolveRenderApiKey("tea-dbapko7btjjs7383red0", "srv-dbirv58ae00c73chgsb0") === "brain-test-key");
+    check("serviceId wins over a mismatched alias (no more misleading 'service not found')",
+      resolveRenderApiKey("render-primary", "srv-dbirv58ae00c73chgsb0") === "brain-test-key");
+    check("a known alias without serviceId still resolves itself",
+      resolveRenderApiKey("render-brain") === "brain-test-key");
+    expectThrows("unknown alias + unowned service names the gap",
+      () => resolveRenderApiKey("render-nope", "srv-not-ours"), "no configured Render account owns service srv-not-ours");
+    delete process.env.RENDER_API_KEY_6;
   } finally {
     for (const [key, value] of saved) {
       if (value === undefined) delete process.env[key];
