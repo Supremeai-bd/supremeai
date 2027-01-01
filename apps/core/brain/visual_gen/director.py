@@ -205,6 +205,15 @@ def score_primitives(text: str) -> list[tuple[str, int]]:
     return scores
 
 
+def understood_by_rules(user_requirement: str) -> bool:
+    """rule director কি অনুরোধটি "বুঝেছে" — অর্থাৎ catalog-এর কোনো primitive-এর keyword মিলেছে?
+
+    বাংলা (#3280): keyword-hit না থাকলে ``direct`` default composition দেয় — সেটি "বোঝা যায়নি"
+    অনুরোধ, যেখানে model-লেখা SVG lane (``svg_author``) চেষ্টা করার যোগ্য।
+    """
+    return bool(score_primitives(_normalize(user_requirement)))
+
+
 def choose_palette(text: str) -> str:
     for palette_name, keywords in PALETTE_MOODS.items():
         if any(kw in text for kw in keywords):

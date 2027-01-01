@@ -1,4 +1,5 @@
 import asyncio
+import os
 import uuid
 
 from core.config import settings
@@ -58,6 +59,20 @@ class CodeToImageRequest(BaseModel):
     aspectRatio: str | None = None
 
 
+#: model-লেখা SVG lane-এর সর্বোচ্চ অপেক্ষা (gateway-রুটের চুক্তি-টুইন)।
+_AUTHOR_TIMEOUT_S = float(os.getenv("CODE_TO_IMAGE_AUTHOR_TIMEOUT_S", "40"))
+
+
+def _author_llm_call():
+    """ModelRouter-ভিত্তিক এক-শট কল (lazy); router না থাকলে/mode off হলে ``None``।"""
+    try:
+        from core.brain.visual_gen.svg_author import default_llm_call, svg_authoring_mode
+
+        return default_llm_call() if svg_authoring_mode() != "off" else None
+    except Exception:  # noqa: BLE001 — লেন ঐচ্ছিক, কখনো রুট ভাঙবে না
+        return None
+
+
 _CODE_TO_IMAGE_ASPECTS = {"1:1", "16:9", "9:16"}
 
 
@@ -76,10 +91,19 @@ async def code_to_image(request: CodeToImageRequest, user=Depends(get_current_us
         raise HTTPException(status_code=400, detail="prompt is too long.")
     aspect = request.aspectRatio if request.aspectRatio in _CODE_TO_IMAGE_ASPECTS else None
 
-    def _build() -> dict:
+    def _build(llm_call) -> dict:
         from core.brain.visual_gen.service import generate_code_to_image
 
-        return generate_code_to_image(prompt, aspect)
+        return generate_code_to_image(prompt, aspect, llm_call=llm_call)
 
-    # Playwright screenshot sync হলে event loop আটকাবে না — thread-এ চালাও।
-    return await asyncio.to_thread(_build)
+    # বাংলা (#3280): gateway-রুটের চুক্তি-টুইন — rule না-বোঝা অনুরোধে model-লেখা SVG lane,
+    # bounded timeout; ব্যর্থতায় rule fallback।
+    llm_call = _author_llm_call()
+    if llm_call is not None:
+        try:
+            return await asyncio.wait_for(
+                asyncio.to_thread(_build, llm_call), timeout=_AUTHOR_TIMEOUT_S
+            )
+        except Exception:  # noqa: BLE001 — TimeoutError-সহ যেকোনো ব্যর্থতা: নিচে deterministic fallback
+            pass
+    return await asyncio.to_thread(_build, None)
