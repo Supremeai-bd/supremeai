@@ -8,6 +8,11 @@ Refs/bare mentions থেকে issue close করা বা PR body rewrite এ
 মার্জড PR-এর commit-message-এর standalone closing-keyword (#3025 Option-1 —
 GitHub-এর default-branch auto-close সিমান্টিকসেরই সমতুল্য same-repo প্রমাণ) দেখে
 ইস্যু-সেটলমেন্ট হবে: মার্জড কাজের ইস্যু আর কখনো status:unclaimed দেখাবে না।
+
+তৃতীয়, দুর্বল-প্রমাণ স্তর (#3281): এজেন্ট ভেরিফিকেশন-কমেন্টের
+``verified-fix:issue=N,commit=SHA`` HTML মার্কার খোলা-আনক্লেইমড-no-pr ইস্যুতে
+৪৮ঘ গ্রেস-উইন্ডো পার করলে advisory লেবেল ``fix-landed:needs-owner-close`` বসে —
+কখনোই close নয়, নাটাই owner-এর; settlement চুক্তি (#2847/#3025) অপরিবর্তিত।
 Default is dry-run. No third-party dependencies, no code from PR heads executed.
 """
 from __future__ import annotations
@@ -28,6 +33,13 @@ ACTIVE = {"status:claimed", "status:in-progress"}
 MANAGED = ACTIVE | {"status:unclaimed", "has-pr", "no-pr"}
 TTL = timedelta(minutes=30)
 PENDING_NOTE = "claim:expiry-note-pending"
+# বাংলা মন্তব্য (#3281): verified-fix মার্কার চুক্তি — এজেন্ট যাচাই-কমেন্টে
+# verified-fix:issue=N,commit=SHA টীকা দিলে reconciler গ্রেস-পার হলে
+# fix-landed:needs-owner-close advisory লেবেল বসায় (লেবেল-কেবল, কখনো close নয়)।
+# ঘড়ি = সার্ভার-তৈরি কমেন্ট-টাইমস্ট্যাম্প; এমবেডেড সময় নেই বলে future-skew খেলা অসম্ভব।
+VERIFIED = re.compile(r"<!--\s*verified-fix:issue=(\d+),commit=([0-9a-f]{7,40})\s*-->")
+VERIFIED_NOTE = "fix-landed:needs-owner-close"
+VERIFIED_GRACE = timedelta(hours=48)
 # Owner ledger is explicitly protected by AGENTS.md, not an ordinary work item.
 PROTECTED_ISSUES = {("Supremeai-bd/supremeai", 966)}
 CLAIM = re.compile(r"<!--\s*atomic-claim:issue=(\d+),agent=([\w.:-]+),ts=([^,]+),ttl=\d+m\s*-->")
@@ -126,6 +138,23 @@ def commit_settle_refs(pr: dict, source_repo: str) -> set[tuple[str, int]]:
     return result
 
 
+def verified_age(comments: list[dict], number: int, now: datetime) -> timedelta | None:
+    """নতুনতম verified-fix মার্কারের বয়স; সার্ভার-তৈরি কমেন্ট-টাইমই একমাত্র ঘড়ি।
+
+    বাংলা (#3281): ভিন্ন-ইস্যুর মার্কার ও ভবিষ্যতের টাইমস্ট্যাম্প ignore —
+    কোনো মার্কার না পেলে None (পরিবর্তনের আগের অবস্থা, fail-closed)।
+    """
+    latest: datetime | None = None
+    for comment in comments:
+        match = VERIFIED.search(comment.get("body") or "")
+        if not match or int(match[1]) != number:
+            continue
+        served = stamp(comment["created_at"])
+        if served <= now and (latest is None or served > latest):
+            latest = served
+    return now - latest if latest else None
+
+
 def claim_clock(issue: dict, events: list[dict], comments: list[dict], now: datetime) -> datetime | None:
     """Label/assignment/renewal clock, never generic updated_at or a branch push.
 
@@ -167,25 +196,34 @@ def claim_clock(issue: dict, events: list[dict], comments: list[dict], now: date
 
 
 def plan(issue: dict, repo: str, pr_numbers: set[int], clock: datetime | None, now: datetime,
-         marker_claim: bool = False, merged_refs: set[int] | None = None) -> dict:
+         marker_claim: bool = False, merged_refs: set[int] | None = None,
+         verified: bool = False) -> dict:
     current = labels(issue)
     if not is_managed(issue, repo):
         return {"skip": True}
     desired = current - MANAGED
     if issue["state"] != "open":
-        return {"labels": sorted(desired - {PENDING_NOTE}), "expire": False, "reason": "closed"}
+        return {"labels": sorted(desired - {PENDING_NOTE} - {VERIFIED_NOTE}), "expire": False, "reason": "closed"}
     # বাংলা মন্তব্য (#2847): merged-PR-এর অফিসিয়াল closing-ref থাকলে কাজ ইন্টিগ্রেটেড —
     # খোলা ইস্যু সেটলমেন্ট প্রার্থী; কেবল তখনই যখন কোনো খোলা PR নেই (fail-closed)।
     if merged_refs and not pr_numbers:
-        return {"labels": sorted(desired - {PENDING_NOTE}), "expire": False,
+        return {"labels": sorted(desired - {PENDING_NOTE} - {VERIFIED_NOTE}), "expire": False,
                 "reason": "merged-pr-closing-ref", "close": True,
                 "merged_prs": sorted(merged_refs)}
     claimed = bool(current & ACTIVE or issue.get("assignees") or marker_claim)
     expired = claimed and not pr_numbers and clock is not None and now - clock >= TTL
     if claimed and not expired:
         desired.add("status:claimed")
+        # বাংলা মন্তব্য (#3281): কেউ ক্লেইম করলে প্রস্তাব-লেবেল বিভ্রান্তিকর — সরিয়ে দিই।
+        desired.discard(VERIFIED_NOTE)
     else:
         desired.add("status:unclaimed")
+        # বাংলা মন্তব্য (#3281): যাচাইকৃত-ফিক্স প্রস্তাব কেবল খোলা-আনক্লেইমড-no-pr অবস্থায়;
+        # খোলা PR এলে প্রস্তাব অপ্রসঙ্গ — লেবেল সরে যায় (লেবেল-কেবল, close কখনো নয়)।
+        if verified and not pr_numbers:
+            desired.add(VERIFIED_NOTE)
+        else:
+            desired.discard(VERIFIED_NOTE)
     desired.add("has-pr" if pr_numbers else "no-pr")
     if expired:
         desired.add(PENDING_NOTE)
@@ -240,7 +278,8 @@ class GitHub:
         # The old repos have no no-pr definition. Create only the fixed machine
         # vocabulary, never arbitrary user-provided labels. Do not rewrite colors.
         existing = {label["name"] for label in self.call(f"repos/{repo}/labels?per_page=100", pages=True)}
-        for name in sorted((MANAGED | {PENDING_NOTE}) - existing):
+        # বাংলা মন্তব্য (#3281): verified-fix প্রস্তাব-লেবেলও নির্দিষ্ট মেশিন-শব্দভাণ্ডারের অংশ।
+        for name in sorted((MANAGED | {PENDING_NOTE, VERIFIED_NOTE}) - existing):
             self.call(f"repos/{repo}/labels", method="POST", payload={
                 "name": name, "color": "d4c5f9", "description": "Automatic issue lifecycle state (#1435)"})
 
@@ -402,8 +441,17 @@ def reconcile(api: GitHub, repo: str, now: datetime, apply: bool = False, number
         missing_state = not labels(issue) & (ACTIVE | {"status:unclaimed"})
         clock = api.clock(repo, issue, now) if missing_state or labels(issue) & ACTIVE or issue.get("assignees") else None
         marker_claim = missing_state and clock is not None and now - clock < TTL
-        decision = plan(issue, repo, prs.get(issue["number"], set()), clock, now, marker_claim,
-                        merged_refs=merged.get(issue["number"]))
+        # বাংলা মন্তব্য (#3281): verified-fix পাঠ কেবল টার্গেট-অবস্থায় (খোলা-আনক্লেইমড-no-pr,
+        # সেটলমেন্ট-প্রার্থী নয়) — claimed/has-pr/merged পথে অতিরিক্ত API পাঠ হয় না (zero-waste)।
+        merged_here = merged.get(issue["number"])
+        open_here = prs.get(issue["number"], set())
+        verified = False
+        if not merged_here and not open_here and not labels(issue) & ACTIVE and not issue.get("assignees"):
+            comments = api.call(f"repos/{repo}/issues/{issue['number']}/comments?per_page=100", pages=True)
+            age = verified_age(comments, issue["number"], now)
+            verified = age is not None and age >= VERIFIED_GRACE
+        decision = plan(issue, repo, open_here, clock, now, marker_claim,
+                        merged_refs=merged_here, verified=verified)
         if decision.get("skip"):
             continue
         # বাংলা মন্তব্য (#2847): close-সিদ্ধান্ত লেবেল-সমতায় কাটা পড়বে না — সেটলমেন্টই মুখ্য।
