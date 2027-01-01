@@ -5,6 +5,14 @@
 # SupremeAI Gateway-এর মাধ্যমে teacher হিসেবে Tiny AI Brain-এর জন্য verified JSON plan trace
 # তৈরি করে। কোনো 3rd-party provider key লাগে না — শুধু `SUPREMEAI_API_KEY_TRAIN` (বা
 # `SUPREMEAI_API_KEY_TINY_BRAIN` / `SUPREMEAI_API_KEY`) ব্যবহার করে।
+#
+# Multi-teacher (2026-12-31 plan): goal গুলো category group-এ ভাগ করা —
+# planning (built-in seeds) / multilingual_bn (golden eval bn tasks) /
+# security (security_knowledge surfaces)। প্রতি group-এর gateway model alias
+# env `SUPREMEAI_TEACHER_MODEL_<GROUP>` দিয়ে আলাদা দেওয়া যায় (default
+# "auto" = gateway cascade); `--model <alias>` দিলে সব group-এ সেটাই ব্যবহৃত
+# হয় (পুরনো আচরণ)। প্রতি record-এ category + provenance-তে teacher alias
+# থাকে, যাতে mixed-teacher dataset-এ উৎস যাচাই করা যায়।
 """
 from __future__ import annotations
 
@@ -38,6 +46,87 @@ DEFAULT_GOALS: tuple[str, ...] = (
     "database migration apply korar age safety checklist dao",
     "find memory leak in frontend React dashboard",
 )
+
+TEACHER_GROUPS: tuple[str, ...] = ("planning", "multilingual_bn", "security")
+DEFAULT_GOLDEN_EVALS = REPO_ROOT / "config" / "brain_golden_evals.jsonl"
+DEFAULT_SECURITY_KNOWLEDGE = Path(__file__).resolve().parent / "security_knowledge.json"
+GROUP_MODEL_ENV = "SUPREMEAI_TEACHER_MODEL_{group}"
+
+
+def resolve_group_model(group: str, override: str = "") -> str:
+    """Group-এর gateway alias: explicit override > env > "auto" (gateway cascade)।"""
+    if override and override != "auto":
+        return override
+    env_val = (os.environ.get(GROUP_MODEL_ENV.format(group=group.upper())) or "").strip()
+    return env_val or "auto"
+
+
+def load_golden_goals(
+    path: Path | str = DEFAULT_GOLDEN_EVALS,
+    *,
+    languages: tuple[str, ...] = ("bn", "bn-Latn"),
+    limit: int = 40,
+) -> list[str]:
+    """Golden eval থেকে bn/bn-Latn task text গুলো goal হিসেবে (dedupe, order-preserving)।"""
+    goals: list[str] = []
+    seen: set[str] = set()
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return goals
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        lang = str((row.get("expect") or {}).get("language") or "")
+        task = str(row.get("task") or "").strip()
+        if lang in languages and task and task not in seen:
+            seen.add(task)
+            goals.append(task)
+            if limit and len(goals) >= limit:
+                break
+    return goals
+
+
+def load_security_goals(path: Path | str = DEFAULT_SECURITY_KNOWLEDGE) -> list[str]:
+    """security_knowledge.json surfaces[].task — প্রতিটি surface-এর goal text।"""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    goals: list[str] = []
+    for surface in data.get("surfaces") or []:
+        task = str(surface.get("task") or "").strip()
+        if task:
+            goals.append(task)
+    return goals
+
+
+def build_goal_groups(
+    *,
+    custom_goals: tuple[str, ...] = (),
+    groups: tuple[str, ...] | None = None,
+    golden_path: Path | str = DEFAULT_GOLDEN_EVALS,
+    max_goals_per_group: int = 40,
+) -> dict[str, list[str]]:
+    """category → goals mapping। custom goals থাকলে একটাই planning group (পুরনো আচরণ)।"""
+    if custom_goals:
+        return {"planning": list(custom_goals)}
+    out: dict[str, list[str]] = {}
+    for group in groups or TEACHER_GROUPS:
+        if group == "planning":
+            out[group] = list(DEFAULT_GOALS)
+        elif group == "multilingual_bn":
+            out[group] = load_golden_goals(golden_path, limit=max_goals_per_group)
+        elif group == "security":
+            out[group] = load_security_goals()
+        else:  # argparse choices আটকায়; তবু fail-closed
+            raise ValueError(f"unknown teacher group: {group!r}")
+    return {group: goals for group, goals in out.items() if goals}
 
 
 def resolve_gateway_base_url() -> str:
@@ -105,8 +194,14 @@ def parse_teacher_plan(raw_text: str) -> dict[str, Any] | None:
     }
 
 
-def make_trace_record(goal: str, plan: dict[str, Any], *, model: str, context: str = "") -> dict[str, Any]:
-    digest = hashlib.sha256(f"{goal.strip()}\n{context.strip()}".encode("utf-8")).hexdigest()[:12]
+def make_trace_record(
+    goal: str, plan: dict[str, Any], *, model: str, context: str = "", category: str = ""
+) -> dict[str, Any]:
+    # digest-এ category+model: একই goal ভিন্ন teacher/group-এ এলে আলাদা trace_id
+    # (dedupe শুধু একই teacher-এর হুবহু পুনরাবৃত্তি আটকায়)।
+    digest = hashlib.sha256(
+        f"{category.strip()}\n{model.strip()}\n{goal.strip()}\n{context.strip()}".encode("utf-8")
+    ).hexdigest()[:12]
     rec: dict[str, Any] = {
         "trace_id": f"teacher:{digest}",
         "goal": goal.strip(),
@@ -116,6 +211,8 @@ def make_trace_record(goal: str, plan: dict[str, Any], *, model: str, context: s
         "outcome": "success",
         "provenance": f"gateway_teacher:{model}",
     }
+    if category.strip():
+        rec["category"] = category.strip()
     if context.strip():
         rec["context"] = context.strip()
     return rec
@@ -161,18 +258,43 @@ def call_gateway_teacher(
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Generate verified Tiny Brain teacher traces via SupremeAI Gateway.")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
-    ap.add_argument("--model", default="auto", help="Gateway model alias (default: auto)")
+    ap.add_argument(
+        "--model",
+        default="auto",
+        help="Gateway model alias override for ALL groups (default: auto = per-group env "
+        "SUPREMEAI_TEACHER_MODEL_<GROUP>, else auto)",
+    )
     ap.add_argument("--goal", action="append", default=[], help="Custom goal(s); defaults to built-in seed goals")
+    ap.add_argument(
+        "--group",
+        action="append",
+        default=[],
+        choices=list(TEACHER_GROUPS),
+        help="Teacher goal group to run (repeatable; default: all groups)",
+    )
+    ap.add_argument("--golden", type=Path, default=DEFAULT_GOLDEN_EVALS, help="Golden evals JSONL for multilingual_bn goals")
+    ap.add_argument("--max-goals-per-group", type=int, default=40, help="Cap golden-mined goals per group (0 = no cap)")
     ap.add_argument("--context", default="", help="Optional context string (matches HF Space /route {prompt, context})")
     ap.add_argument("--dry-run", action="store_true", help="Print resolved config without calling Gateway")
     args = ap.parse_args(argv)
 
     base_url = resolve_gateway_base_url()
     api_key = resolve_train_api_key()
-    goals = tuple(args.goal) if args.goal else DEFAULT_GOALS
+    group_goals = build_goal_groups(
+        custom_goals=tuple(args.goal),
+        groups=tuple(args.group) or None,
+        golden_path=args.golden,
+        max_goals_per_group=args.max_goals_per_group,
+    )
+    total_goals = sum(len(goals) for goals in group_goals.values())
 
     if args.dry_run:
-        print(f"DRY-RUN: gateway={base_url or '(unset)'} key_present={bool(api_key)} model={args.model} goals={len(goals)}")
+        for group, goals in group_goals.items():
+            print(
+                f"DRY-RUN group={group} model={resolve_group_model(group, args.model)} goals={len(goals)} "
+                f"gateway={base_url or '(unset)'} key_present={bool(api_key)}"
+            )
+        print(f"DRY-RUN total_goals={total_goals} groups={len(group_goals)}")
         return 0
 
     if not base_url or not api_key:
@@ -190,21 +312,23 @@ def main(argv: list[str] | None = None) -> int:
 
     written = 0
     with args.out.open("a", encoding="utf-8") as fh:
-        for goal in goals:
-            try:
-                plan = call_gateway_teacher(goal, base_url=base_url, api_key=api_key, model=args.model, context=args.context)
-            except Exception as exc:
-                print(f"WARN: teacher call failed for goal ({exc}); skipping.")
-                continue
-            if not plan:
-                print("WARN: teacher returned invalid JSON plan; skipping.")
-                continue
-            rec = make_trace_record(goal, plan, model=args.model, context=args.context)
-            if rec["trace_id"] in existing_ids:
-                continue
-            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-            existing_ids.add(rec["trace_id"])
-            written += 1
+        for group, goals in group_goals.items():
+            model = resolve_group_model(group, args.model)
+            for goal in goals:
+                try:
+                    plan = call_gateway_teacher(goal, base_url=base_url, api_key=api_key, model=model, context=args.context)
+                except Exception as exc:
+                    print(f"WARN: teacher call failed for goal ({exc}); skipping.")
+                    continue
+                if not plan:
+                    print("WARN: teacher returned invalid JSON plan; skipping.")
+                    continue
+                rec = make_trace_record(goal, plan, model=model, context=args.context, category=group)
+                if rec["trace_id"] in existing_ids:
+                    continue
+                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                existing_ids.add(rec["trace_id"])
+                written += 1
 
     print(f"Wrote {written} verified teacher trace(s) to {args.out}")
     return 0
