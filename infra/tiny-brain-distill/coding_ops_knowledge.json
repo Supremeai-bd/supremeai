@@ -193,7 +193,7 @@
       "anti_hacking": false,
       "knowledge": "Performance: measurement আগে (cache/query metrics) → তারপর পরিবর্তন; অনুমান-ভিত্তিক optimization নয়।",
       "task": "পেজটা ধীর হয়ে গেছে — cache hit, query time, N+1 কোথায় যাচাই করে optimization plan করো।",
-      "verify_ref": "apps/core/tests/core/test_query_cache_coverage.py"
+      "verify_ref": "apps/core/tests/core/test_cache_metrics_ownership.py"
     },
     {
       "id": "docs-with-change",
