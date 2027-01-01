@@ -77,10 +77,11 @@ def test_each_detector_kept_its_own_methods():
 
 @pytest.mark.tier1
 def test_insight_mage_reexports_the_renamed_detector():
-    """বাংলা মন্তব্য: bridge ডেটা-ট্রেন্ড detector-এর নিজস্ব নাম re-export করে।"""
-    src = (ROOT / "apps/core/agents/insight_mage.py").read_text(encoding="utf-8")
+    """বাংলা মন্তব্য: retired insight_mage shim সরার পর data_trend_anomaly_agent-ই নিজস্ব নাম এক্সপোর্ট করে।"""
+    assert not (ROOT / "apps/core/agents/insight_mage.py").exists()
+    src = (ROOT / "apps/core/agents/data_trend_anomaly_agent.py").read_text(encoding="utf-8")
     assert "DataTrendAnomalyDetector" in src
-    assert "AnomalyDetector" not in src.replace("DataTrendAnomalyDetector", "")
+    assert "class AnomalyDetector" not in src
 
 
 @pytest.mark.tier1
@@ -97,15 +98,13 @@ def test_the_tests_that_imported_the_old_name_still_resolve():
 @pytest.mark.tier1
 @pytest.mark.parametrize("namespace", ["core.agents", "agents"])
 def test_insight_mage_exports_its_actual_data_trend_detector(namespace):
-    # বাংলা মন্তব্য: একই নামের অন্য detector নয়; source class identity-ই চুক্তি।
+    # বাংলা মন্তব্য: retired shim নয়; data_trend_anomaly_agent সরাসরি DataTrendAnomalyDetector এক্সপোর্ট করে।
     import importlib
 
-    bridge = importlib.import_module(f"{namespace}.insight_mage")
     source = importlib.import_module(f"{namespace}.data_trend_anomaly_agent")
-    assert bridge.DataTrendAnomalyDetector is source.DataTrendAnomalyDetector
-    assert "DataTrendAnomalyDetector" in bridge.__all__
-    assert not hasattr(bridge, "GuardianAnomalyDetector")
-    assert bridge.DataTrendAnomalyDetector(z_threshold=3.0).z_threshold == 3.0
+    assert hasattr(source, "DataTrendAnomalyDetector")
+    assert not hasattr(source, "GuardianAnomalyDetector")
+    assert source.DataTrendAnomalyDetector(z_threshold=3.0).z_threshold == 3.0
 
 
 @pytest.mark.tier1
