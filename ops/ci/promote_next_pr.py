@@ -105,6 +105,8 @@ def wake_next_pr(repo: str, exclude: int | None = None, gh: Gh = _gh) -> dict[st
         if mrg.returncode == 0:
             print(f"::notice::PR #{number} already passed core-pr-ci/all-gates — merged directly without redundant rerun.")
             return {"woke": number, "branch": branch, "action": "direct_merge"}
+        print(f"::notice::PR #{number} already passed core-pr-ci/all-gates (awaiting approval/merge); skipping update-branch to avoid wiping green CI.")
+        return {"woke": None, "reason": "already_green_awaiting_approval", "pr": number}
     upd = gh(["api", "-X", "PUT", f"repos/{repo}/pulls/{number}/update-branch"])
     if upd.returncode == 0:
         print(f"::notice::Updated branch {branch} (PR #{number}) against main; fresh synchronize CI triggered.")
