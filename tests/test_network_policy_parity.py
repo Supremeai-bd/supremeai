@@ -94,7 +94,8 @@ def test_standalone_image_contract_copies_are_byte_identical():
     """Runtime-vendored policies must track the authoritative mirror exactly."""
     # বাংলা মন্তব্য (#2297 DEC-2): isolated image-এর vendored কপি canonical ফাইল থেকে drift করতে পারবে না।
     root = Path(__file__).resolve().parents[1]
-    for name in ("network-policy.json", "pii-policy.json"):
+    # বাংলা মন্তব্য (#3262): agent-capability-receipts.json-ও এখন vendored সেটে।
+    for name in ("network-policy.json", "pii-policy.json", "agent-capability-receipts.json"):
         assert (root / "apps/core/security/contract_data" / name).read_bytes() == (
             root / "public-mirror/packages/contracts" / name
         ).read_bytes(), f"{name}: update the runtime vendored copy with the canonical contract"

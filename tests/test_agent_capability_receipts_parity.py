@@ -45,8 +45,15 @@ class TestContractParity:
             assert receipts_mod.STAGE_BY_STATUS[status]["default"] == rule["default"]
 
     def test_contract_file_on_disk_is_the_loaded_contract(self):
-        on_disk = json.loads(receipts_mod.CONTRACT_PATH.read_text(encoding="utf-8"))
+        # বাংলা মন্তব্য (#3262): মডিউল এখন নিজে পাথ বানায় না — সিস্টেমের চুক্তি-লোডার বানায়। তাই
+        # canonical SSOT (public-mirror) আর standalone ইমেজের vendored কপি — দুটোই লোড-কৃত চুক্তির সমান।
+        from core.security import contract_loader
+
+        canonical = contract_loader._CONTRACTS_ROOT / receipts_mod.CONTRACT_FILENAME
+        on_disk = json.loads(canonical.read_text(encoding="utf-8"))
         assert on_disk == receipts_mod.load_contract() == CONTRACT
+        vendored = contract_loader._VENDORED_ROOT / receipts_mod.CONTRACT_FILENAME
+        assert json.loads(vendored.read_text(encoding="utf-8")) == CONTRACT
         assert CONTRACT["contract"] == "agent-capability-receipts"
 
     @pytest.mark.parametrize("example", CONTRACT["examples"], ids=lambda e: e["name"])

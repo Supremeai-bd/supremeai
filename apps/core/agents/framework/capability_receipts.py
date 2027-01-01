@@ -28,21 +28,21 @@ import re
 import secrets
 import time
 from collections.abc import Iterable, Mapping
-from pathlib import Path
 from typing import Any
 
-CONTRACT_PATH = (
-    Path(__file__).resolve().parents[4]
-    / "public-mirror"
-    / "packages"
-    / "contracts"
-    / "agent-capability-receipts.json"
-)
+from core.security.contract_loader import load_contract_json
+
+# বাংলা মন্তব্য (#3262): আগে এখানে `Path(__file__).resolve().parents[4] / "public-mirror" / …`
+# দিয়ে SSOT JSON পড়া হতো — সেটি শুধু repo-root চেকআউটে খাটে; গেটওয়ে ডকার-ইমেজ flat
+# (`/app/core/…`, `public-mirror/` নেই), ফলে মডিউল-import-এই FileNotFoundError → প্রতিটি চ্যাট ৫০০।
+# এখন সিস্টেমের একক চুক্তি-লোডার (`contract_loader`, #2226/#2297 DEC-2): checkout-এ canonical
+# ফাইল, standalone ইমেজে `core/security/contract_data/`-এর allowlisted byte-exact কপি — fail-closed।
+CONTRACT_FILENAME = "agent-capability-receipts.json"
 
 
 def load_contract() -> dict[str, Any]:
-    """SSOT JSON পড়ে। ফাইল না থাকলে স্পষ্ট FileNotFoundError — নীরব fallback নেই।"""
-    return json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+    """SSOT JSON পড়ে (checkout বা vendored কপি)। না পেলে স্পষ্ট FileNotFoundError — নীরব fallback নেই।"""
+    return load_contract_json(CONTRACT_FILENAME)
 
 
 CONTRACT: dict[str, Any] = load_contract()
@@ -295,7 +295,7 @@ __all__ = [
     "AGGREGATE_ONLY_STATUSES",
     "AGGREGATION",
     "CONTRACT",
-    "CONTRACT_PATH",
+    "CONTRACT_FILENAME",
     "EXECUTORS",
     "LIFECYCLE",
     "RECEIPT_STATUSES",
