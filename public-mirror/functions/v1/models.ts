@@ -20,7 +20,7 @@ import {
   resolveEdgeGatewayOrigin,
   resolveUpstreamOrigin,
   type PagesContext,
-} from '../../_lib/edgeHelpers';
+} from '../_lib/edgeHelpers';
 
 const PLACEHOLDER_KEYS = new Set(['guest', 'demo', 'public-guest', 'anonymous', 'null', 'undefined']);
 
