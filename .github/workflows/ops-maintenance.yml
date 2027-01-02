@@ -426,7 +426,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-      issues: read
+      issues: write
     with:
       arms: ${{ inputs.arms || '' }}
       run_all: ${{ inputs.run_all == true }}
