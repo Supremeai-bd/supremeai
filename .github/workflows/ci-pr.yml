@@ -190,6 +190,11 @@ jobs:
               exit 1
             fi
           fi
+      # V.16: free-tier banner — static scan, WARN/CRIT only; advisory
+      # (continue-on-error) and auto-clears when fixed.
+      - name: Free-tier banner (static, non-blocking)
+        continue-on-error: true
+        run: python3 ops/monitoring/free_tier_watch.py --banner --summary "$GITHUB_STEP_SUMMARY"
 
   # ── Plan A2 Lite (2026-12-28): failure-aware priority retry — আগের run-এর failed
   #    job-এর log থেকে শুধু failed test file-গুলো বর্তমান SHA-তে আগে চলে (minimal
@@ -1535,8 +1540,3 @@ jobs:
           SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
           SOURCE_HEAD_SHA: ${{ github.sha }}
         run: python3 ops/ci/workflow_annotation_summary.py
-      # V.16: free-tier banner — static scan of the default-branch checkout,
-      # WARN/CRIT only; advisory (continue-on-error) and auto-clears when fixed.
-      - name: Free-tier banner (static, non-blocking)
-        continue-on-error: true
-        run: python3 ops/monitoring/free_tier_watch.py --banner --summary "$GITHUB_STEP_SUMMARY"
