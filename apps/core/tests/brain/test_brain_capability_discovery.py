@@ -5,7 +5,7 @@ from core.services.brain import main as brain_main
 from fastapi.testclient import TestClient
 
 CAPABILITY = {
-    "name": "github.search_code",
+    "name": "github_search_code",
     "domain": "github",
     "risk": "read",
     "summary": "Search repository code.",
@@ -47,7 +47,7 @@ def test_tenant_bound_catalog_snapshot_is_returned_as_untrusted_metadata(monkeyp
     assert result["status"] == "matches_found"
     assert result["catalog_revision"] == 7
     assert result["snapshot_id"] == "a" * 64
-    assert result["capabilities"][0]["name"] == "github.search_code"
+    assert result["capabilities"][0]["name"] == "github_search_code"
     assert result["capabilities"][0]["trust"] == "untrusted_metadata"
     assert "does not grant execution permission" in result["note"]
 
