@@ -51,7 +51,6 @@ exclude_lines =
 omit =
     core/configuration/constants.py
     core/base.py
-    core/logging_config.py
     core/exceptions.py
     core/playwright_manager.py
 

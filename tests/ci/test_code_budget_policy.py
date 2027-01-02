@@ -60,13 +60,13 @@ def test_categories_come_from_the_path(path, category):
 
 
 @pytest.mark.parametrize(("before", "category", "expected"), [
-    (500, "source", 25),    # 4% = 20 → floor 25
-    (1000, "source", 40),   # 4% = 40
-    (5000, "source", 60),   # 4% = 200 → cap 60
-    (501, "source", 25),
-    (700, "test", 56),      # 8% = 56
-    (400, "test", 40),      # floor
-    (3000, "test", 120),    # cap
+    (500, "source", 50),    # 10% = 50
+    (1000, "source", 100),  # 10% = 100
+    (5000, "source", 150),  # 10% = 500 → cap 150
+    (501, "source", 51),    # ceil = 51
+    (700, "test", 105),     # 15% = 105
+    (400, "test", 80),      # floor 80
+    (3000, "test", 250),    # cap 250
 ])
 def test_growth_allowance_is_proportional_and_clamped(before, category, expected):
     assert policy_mod.growth_allowance(before, category, POLICY) == expected
@@ -83,9 +83,10 @@ def test_test_files_get_their_own_larger_budget_and_evals_are_exempt():
 
 
 def test_declared_growth_ceiling_still_wins():
-    assert policy_mod.monolith_problem("core/m.py", 1000, 1100, POLICY)
+    # বাংলা (#3314): threshold 800 + allowance ceil(1000×10%)=100 → ceiling 1100।
+    assert policy_mod.monolith_problem("core/m.py", 1000, 1101, POLICY)
     assert policy_mod.monolith_problem("core/m.py", 1000, 1100, POLICY, (1100, "reason")) is None
-    assert policy_mod.monolith_problem("core/small.py", 499, 900, POLICY) is None  # monolith নয়
+    assert policy_mod.monolith_problem("core/small.py", 799, 900, POLICY) is None  # monolith নয়
 
 
 # ── guard: CI-তে admin hold (exit 0), লোকালি exit 1 ─────────────────────────
@@ -100,7 +101,8 @@ def test_guard_overage_is_a_hold_in_ci_and_red_locally(monkeypatch, capsys, flag
     import new_code_budget_guard as ncb
 
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    monkeypatch.setattr(ncb, "collect", lambda base: ([], ["core/m.py"], {"core/m.py": 1000}, {"core/m.py": 1100}))
+    # বাংলা (#3314): net 150 > allowance 100 (ceil(1000×10%)) — নতুন SSOT-সংখ্যায় hold পথ।
+    monkeypatch.setattr(ncb, "collect", lambda base: ([], ["core/m.py"], {"core/m.py": 1000}, {"core/m.py": 1150}))
     assert ncb.main(["--check", "--base", "origin/main", *flags]) == rc
     out = capsys.readouterr().out
     assert annotation in out and "MONOLITH_GREW" in out
@@ -159,15 +161,17 @@ def test_small_changes_are_decided_without_any_content_fetch():
 
 
 def test_oversized_new_file_and_long_function_become_admin_reasons():
-    body = "def f():\n" + "    pass\n" * 150
+    # বাংলা (#3314): additions > function-limit (200) হতে হবে — নইলে head-text
+    # path-এই যায় না (old heuristic: additions-ই প্রথম সীমা)।
+    body = "def f():\n" + "    pass\n" * 260
     files = [{"filename": "web/huge.ts", "status": "added", "additions": 900},
-             {"filename": "core/fn.py", "status": "added", "additions": 151}]
+             {"filename": "core/fn.py", "status": "added", "additions": 260}]
     reasons = landing.budget_reasons(files, repo=REPO, head_sha="h", api=_api({"core/fn.py": body}), policy=POLICY)
     assert any(r.startswith("web/huge.ts: code_budget — NEW_FILE_TOO_LARGE") for r in reasons)
     assert any(r.startswith("core/fn.py: code_budget — NEW_FUNCTION_TOO_LONG") for r in reasons)
 
 
-@pytest.mark.parametrize(("head_lines", "net", "held"), [(1040, 40, False), (1041, 41, True), (566, 41, True), (540, 41, False), (626, 26, True), (625, 25, False)])
+@pytest.mark.parametrize(("head_lines", "net", "held"), [(880, 80, False), (881, 81, True), (1041, 41, False), (1101, 101, True), (799, 60, False), (798, 26, False)])
 def test_monolith_growth_uses_the_head_size_and_the_adaptive_allowance(head_lines, net, held):
     files = [{"filename": "core/m.py", "status": "modified", "additions": net + 5, "deletions": 5}]
     api = _api({"core/m.py": "x = 1\n" * head_lines})
@@ -233,11 +237,11 @@ def test_calibration_replays_history_with_the_same_policy(tmp_path, monkeypatch)
     (tmp_path / "core" / "m.py").write_text("x = 1\n" * 1000, encoding="utf-8")
     git("add", ".")
     git("commit", "-qm", "seed")
-    (tmp_path / "core" / "m.py").write_text("x = 1\n" * 1100, encoding="utf-8")  # +100 > 40 allowance
+    (tmp_path / "core" / "m.py").write_text("x = 1\n" * 1150, encoding="utf-8")  # +150 > 100 allowance (#3314 SSOT)
     (tmp_path / "core" / "small.py").write_text("y = 2\n" * 50, encoding="utf-8")
     git("add", ".")
     git("commit", "-qm", "grow")
     monkeypatch.setattr(cal, "REPO_ROOT", tmp_path)
     report = cal.measure(1, "main", POLICY)
     assert report["source"]["events"] == 2 and report["source"]["would_hold"] == 1
-    assert report["source"]["monolith_net_growth"]["p50"] == 100
+    assert report["source"]["monolith_net_growth"]["p50"] == 150

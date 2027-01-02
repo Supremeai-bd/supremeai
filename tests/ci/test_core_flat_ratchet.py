@@ -46,7 +46,7 @@ MAP_HEADING = "## Module map"
 # CEILING আপডেট হয়নি (test_ceiling_is_tight/test_ratchet_is_not_vacuous ধরেছে,
 # Refs #2918 ধাপ ২)। map থেকে stale `admin_god.py` সরানো হয়েছে; CEILING
 # চলমান গণনায় (১৩৬) re-anchor — এখান থেকে আবার শুধু নামবে।
-CEILING = 136
+CEILING = 133  # ১৩৬ → ১৩৩ (#3311 C.1): _monitoring_legacy/health_check/logging_config hard-cut
 
 
 def _root_modules() -> set[str]:
