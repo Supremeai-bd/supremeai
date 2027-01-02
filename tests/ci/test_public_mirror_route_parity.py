@@ -81,6 +81,8 @@ PINNED_ROUTE_FILES = [
     "api/workspace/terminal.ts",
     "v1/chat/completions.ts",
     "v1/models.ts",
+    # বাংলা মন্তব্য (#3309): /v1 স্থায়ী ক্যাচ-অল প্রক্সি — sans-/api চুক্তি-গর্তের রুট-কজ প্লাগ
+    "v1/[[path]].ts",
 ]
 
 PINNED_TEST_FILES = [
@@ -116,6 +118,9 @@ PINNED_TEST_FILES = [
     "api/workspace/project-run.test.ts",
     "api/workspace/terminal.test.ts",
     "v1/chat/completions.test.ts",
+    # বাংলা মন্তব্য (#3309): নতুন /v1 পৃষ্ঠের vitest ব্যাটারি — ক্যাচ-অল + merge-কৃত models চুক্তি-লক
+    "v1/[[path]].test.ts",
+    "v1/models.test.ts",
 ]
 
 PINNED_HONO_ROUTES = [
@@ -182,6 +187,8 @@ PINNED_STANDALONE_ROUTES = [
     "api/workspace/browser-token.ts",
     "v1/chat/completions.ts",
     "v1/models.ts",
+    # বাংলা মন্তব্য (#3309): ক্যাচ-অল কাস্টম standalone চুক্তি — hono/relay/gateway মার্কার বহির্ভূত
+    "v1/[[path]].ts",
 ]
 
 PINNED_MIRROR_BLOCKED_TESTS = [
@@ -220,6 +227,9 @@ PINNED_RUNNABLE_TESTS = [
     "api/user/team/userTeam.test.ts",
     "api/workspace/browser-token.test.ts",
     "v1/chat/completions.test.ts",
+    # বাংলা মন্তব্য (#3309): নতুন v1 টেস্টের import closure monorepo-তে রেজলভ করে
+    "v1/[[path]].test.ts",
+    "v1/models.test.ts",
 ]
 
 ONREQUEST_RX = re.compile(
