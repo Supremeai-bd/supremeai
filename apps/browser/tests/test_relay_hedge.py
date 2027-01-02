@@ -119,7 +119,7 @@ def test_slow_tier1_is_hedged_and_the_faster_tier_wins(engine, monkeypatch):
 
     async def slow_tier1(client, prompt):
         order.append("tier1-start")
-        await asyncio.sleep(0.4)  # far longer than the 0.05s hedge window
+        await asyncio.sleep(5.0)  # far longer than the 0.05s hedge window; cancelled on duck win
         order.append("tier1-finish")
         return "slow-answer"
 
