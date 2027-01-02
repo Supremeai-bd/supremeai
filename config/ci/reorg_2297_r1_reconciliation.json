@@ -1455,7 +1455,9 @@
         0
       ],
       "boundary": "approved",
-      "disposition": "compatibility_shim"
+      "disposition": "compatibility_shim",
+      "legacy_removed": true,
+      "legacy_removed_reason": "#3311 C.1 hard-cut (2027-01-01) — importers 0,0,0 pinned"
     },
     {
       "legacy": "apps/core/_monitoring_legacy.py",
@@ -1468,7 +1470,9 @@
         0
       ],
       "boundary": "approved",
-      "disposition": "compatibility_shim"
+      "disposition": "compatibility_shim",
+      "legacy_removed": true,
+      "legacy_removed_reason": "#3311 C.1 hard-cut (2027-01-01) — importers 0,0,0 pinned"
     },
     {
       "legacy": "apps/core/health_check.py",
@@ -1486,7 +1490,9 @@
         "apps/core/agents/internet_monitor_agent.py",
         "apps/core/api/routes/admin_dashboard/endpoints_health.py",
         "apps/core/tools/social/telegram_bot/admin_handlers.py"
-      ]
+      ],
+      "legacy_removed": true,
+      "legacy_removed_reason": "#3311 C.1 hard-cut (2027-01-01) — importers 0,0,0 pinned"
     },
     {
       "legacy": "apps/core/immune_system.py",

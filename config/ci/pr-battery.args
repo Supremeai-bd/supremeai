@@ -91,3 +91,10 @@ tests/test_admin_swarm_queue.py
 tests/test_cloud_kill_switch.py
 tests/test_resilience_flag_defaults.py
 tests/test_restore_verify_guard.py
+apps/core/tests/brain/test_teaching_verifier.py
+apps/core/tests/brain/test_brain_capability_discovery.py
+apps/core/tests/brain/test_brain_dynamic_planning.py
+apps/core/tests/brain/test_brain_semantic_planner.py
+apps/core/tests/brain/test_brain_experience_store.py
+apps/core/tests/brain/test_brain_router_plan.py
+apps/core/tests/brain/test_brain_auth_fail_closed.py

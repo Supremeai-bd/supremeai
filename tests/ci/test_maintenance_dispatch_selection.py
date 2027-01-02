@@ -35,7 +35,7 @@ LEGACY = {
 SCHEDULED_JOBS = set("""ai-safety mission-passk platform-sweep vault-synth-check platform-deep-audit
  graph-health-sweep rate-limit-trend docs-garbage-sweep stale-mutex live-smoke daily-key-health-sweep
  db-retention chaos-suite browser-e2e db-schema-contract branch-retention guard-roster silent-error
- constitution self-audit workflow-runs-retention watchdog failure-register kaggle-learning
+ constitution self-audit workflow-runs-retention watchdog failure-register
  secret-hygiene-guards daily-10am-bdt-health-report redis-quota-monitor garak-redteam tracker-freshness
  run-guards-registry-check rate-limit-inventory memory-backend-census apply-agent-rule-proposals
  pr-queue-rank-sync script-index-auto-regen free-tier-watch full-suite-ratchet
@@ -56,6 +56,10 @@ WEEKLY_ONLY = {
     "docs-auto-regen", "env-example-auto-sync", "full-suite-ratchet",
     "script-index-auto-regen", "golden-eval-harness", "golden-eval-gate",
 }
+# বাংলা (#3314 sync): kaggle-learning এখন `vars.KAGGLE_ENABLED == 'true'`-গেটেড —
+# বর্তমান রিপো-অবস্থায় unset (Kaggle scope যাচাই-পূর্ব বন্ধ; Colab T4 active)।
+# তাই দুই truth-table থেকেই বাদ; নিচে ডেডিকেটেড var-gate টেস্ট পিন করে।
+VAR_GATED = {"kaggle-learning"}
 # The workflow dispatch evaluator models only the two supported schedule payloads.
 DAILY_SCHEDULE = "0 21 * * 0-5"
 WEEKLY_SCHEDULE = "0 21 * * 6"
@@ -280,9 +284,21 @@ def test_passive_rehearsal_never_joins_the_default_full_sweep(legacy):
     assert "production-passive-baseline" not in selected(**kwargs)
 
 
+def test_kaggle_learning_is_var_gated():
+    """বাংলা (#3314 sync): kaggle-learning এখন vars.KAGGLE_ENABLED-gate — unset রিপো-অবস্থায়
+    দৈনিক/সাপ্তাহিক কোনো truth-table-এই নেই; var সেট হলে schedule-এ চলে।"""
+    assert enabled("kaggle-learning", event="schedule", repo_vars={"KAGGLE_ENABLED": "true"})
+    assert not enabled("kaggle-learning", event="schedule")
+    assert enabled("kaggle-learning", arms="kaggle-learning", repo_vars={"KAGGLE_ENABLED": "true"})
+
+
 @pytest.mark.parametrize("job", sorted(DISABLED))
 def test_disabled_arms_cannot_be_resurrected(job):
-    assert JOBS[job]["if"] is False
+    # বাংলা (#3314 sync): offload-guard (CORE_NIGHTLY_OFFLOAD_MODE) দিয়ে মোড়ানো হলেও
+    # ভেতরে literal False থাকতেই হবে — আর কোনো dispatch-আকৃতিতে জাগবে না।
+    condition = str(JOBS[job]["if"])
+    # বাংলা: bare `if: false` হলে "False"; offload-guard মোড়ানো হলে "... (False)"।
+    assert condition == "False" or "(False)" in condition, condition
     assert not enabled(job, arms=job, values={"run_all": True})
 
 
@@ -306,6 +322,10 @@ ARMS = sorted(set(re.findall(r"contains\(format\(',\{0\},', inputs.arms\), ',([^
 def test_every_dispatch_selector_is_isolated(arm):
     if arm == "production-passive-baseline":
         assert selected(arms=arm, main=False, values=_iso_values()) == {arm}
+    elif arm == "kaggle-learning":
+        # বাংলা (#3314 sync): var-gated — var সেট করলেই arm এককভাবে চলে (isolation প্রমাণ)।
+        assert selected(arms=arm, values=_iso_values(), repo_vars={"KAGGLE_ENABLED": "true"}) == {RESOLVE, arm}
+        assert selected(arms=arm, values=_iso_values()) == {RESOLVE}  # unset = বন্ধ
     else:
         job = "deep-audit-local" if arm == "deep-audit" else arm
         assert selected(arms=arm, values=_iso_values()) == {RESOLVE, *ARM_DEPENDENTS.get(arm, {job})}

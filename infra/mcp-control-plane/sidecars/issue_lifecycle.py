@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 import os
 import re
 import sys
@@ -253,13 +254,32 @@ class GitHub:
                 "User-Agent": "SupremeAI-Issue-Lifecycle",
                 "X-GitHub-Api-Version": "2022-11-28",
             }, data=json.dumps(payload).encode() if payload is not None else None)
-            try:
-                with self.opener(request, timeout=30) as response:
-                    raw = response.read()
-                    value = json.loads(raw) if raw else None
-                    link = response.headers.get("Link", "")
-            except (urllib.error.URLError, TimeoutError) as exc:
-                raise RuntimeError(f"GitHub lifecycle {method} request failed ({type(exc).__name__})") from None
+            # বাংলা (#3314 A.6): ক্ষণস্থায়ী GitHub 5xx/429/network ব্যর্থতায় retry —
+            # একটি ব্যর্থ GET-এই নাইটলি reconcile জব লাল হয়ে যেত (#300 রসিদ)।
+            # sync_issue_cross_repo.py-র প্রমাণিত নকশা: 3 attempt + exponential backoff।
+            value = link = None
+            attempts, delay = 3, 2.0
+            for attempt in range(1, attempts + 1):
+                try:
+                    with self.opener(request, timeout=30) as response:
+                        raw = response.read()
+                        value = json.loads(raw) if raw else None
+                        link = response.headers.get("Link", "")
+                    break
+                except (urllib.error.URLError, TimeoutError) as exc:
+                    transient = isinstance(getattr(exc, "code", None), int) and getattr(exc, "code") >= 500 or not isinstance(getattr(exc, "code", None), int)
+                    if attempt == attempts or not transient:
+                        raise RuntimeError(f"GitHub lifecycle {method} request failed ({type(exc).__name__})") from None
+                    print(f"[issue-lifecycle] attempt {attempt}/{attempts} failed ({type(exc).__name__}); retrying in {delay}s", file=sys.stderr)
+                    time.sleep(delay)
+                    delay *= 2
+                    request = urllib.request.Request(url, method=method, headers={
+                        "Authorization": "Bearer " + self.token,
+                        "Accept": "application/vnd.github+json",
+                        "Content-Type": "application/json",
+                        "User-Agent": "SupremeAI-Issue-Lifecycle",
+                        "X-GitHub-Api-Version": "2022-11-28",
+                    }, data=json.dumps(payload).encode() if payload is not None else None)
             if isinstance(value, dict) and value.get("errors"):
                 raise RuntimeError("GitHub GraphQL evidence unavailable")
             if not pages:

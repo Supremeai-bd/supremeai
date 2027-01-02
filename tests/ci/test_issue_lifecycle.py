@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import copy
+import json
 import importlib.util
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
+import urllib.error
 import unittest
 from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
@@ -651,3 +655,45 @@ class GraphQLSchemaContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_github_client_retries_transient_failures(monkeypatch):
+    """বাংলা (#3314 A.6): ক্ষণস্থায়ী GET ব্যর্থতায় 3-attempt retry — একটি 5xx-এই
+    নাইটলি reconcile জব লাল হওয়া বন্ধ (ops-maintenance #300 রসিদ)।"""
+    GitHub = life.GitHub
+
+    calls: list[int] = []
+
+    class FlakyResp:
+        def __init__(self, body):
+            self._body = json.dumps(body).encode()
+            self.headers = {"Link": ""}
+
+        def read(self):
+            return self._body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    class FlakyOpener:
+        def __init__(self, fail_first):
+            self.fail_first = fail_first
+
+        def __call__(self, request, timeout=30):
+            calls.append(1)
+            if len(calls) <= self.fail_first:
+                raise urllib.error.HTTPError(request.full_url, 502, "bad gateway", {}, None)
+            return FlakyResp([{"name": "has-pr"}])
+
+    gh = GitHub(token="t", opener=FlakyOpener(fail_first=2))
+    labels = gh.call("repos/r/labels?per_page=100", pages=True)
+    assert len(calls) == 3, "must retry exactly twice before success"
+    assert labels == [{"name": "has-pr"}]
+
+    hard = GitHub(token="t", opener=FlakyOpener(fail_first=99))
+    with pytest.raises(RuntimeError, match="request failed"):
+        hard.call("repos/r/labels?per_page=100", pages=True)
+    assert len(calls) == 3 + 3, "non-transient path also retries up to 3 then fails"

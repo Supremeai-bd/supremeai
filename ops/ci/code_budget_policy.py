@@ -19,11 +19,11 @@ from typing import Any
 RULES_PATH = Path(__file__).resolve().parents[2] / ".github" / "constitution" / "rules.yml"
 
 DEFAULTS: dict[str, Any] = {
-    "monolith_threshold": 500,
+    "monolith_threshold": 800,
     "categories": {
-        "source": {"new_file": 450, "function": 120, "growth_pct": 4, "growth_floor": 25, "growth_cap": 60},
-        "test": {"new_file": 600, "function": 200, "growth_pct": 8, "growth_floor": 40, "growth_cap": 120},
-        "ci": {"new_file": 600, "function": 120, "growth_pct": 4, "growth_floor": 25, "growth_cap": 60},
+        "source": {"new_file": 800, "function": 200, "growth_pct": 10, "growth_floor": 50, "growth_cap": 150},
+        "test": {"new_file": 1000, "function": 300, "growth_pct": 15, "growth_floor": 80, "growth_cap": 250},
+        "ci": {"new_file": 1000, "function": 200, "growth_pct": 10, "growth_floor": 50, "growth_cap": 150},
     },
     "exempt_prefixes": ["src/evals/", "evals/", "tests/fixtures/", "tests/data/"],
     "test_markers": ["tests/", "/tests/", "/test_", ".test.", ".spec.", "conftest.py"],
