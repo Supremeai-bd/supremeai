@@ -391,6 +391,208 @@ def live_supabase(policy: dict, env: dict, psql: Callable[[str, str], float] = _
     return findings
 
 
+# ── live: GitHub Actions minutes estimate (V.16b) ──────────────────────────
+
+
+def _parse_github_ts(value: Any) -> dt.datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def live_github_actions(policy: dict, env: dict, transport: Transport, now: dt.datetime) -> list[dict]:
+    """Estimate private-pool Actions minutes from completed-run durations (V.16b).
+
+    Billing API 403s the workflow token (blind spot), so this sums
+    created→updated durations of completed runs in the window. Public-repo
+    runs cost nothing today — the number is the private-flip projection
+    (V.17 gate input), labelled as estimate in every finding detail.
+    """
+    limit_id = "github.actions_minutes_est"
+    cfg = policy.get("github") or {}
+    repos = cfg.get("repos") or []
+    if limit_id not in policy.get("limits", {}) or not repos:
+        return []
+    window_days = int(cfg.get("window_days", 30))
+    pages = int(cfg.get("pages", 3))
+    since = (now - dt.timedelta(days=window_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    token = (env.get("GITHUB_TOKEN") or env.get("GH_TOKEN") or "").strip()
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "supremeai-free-tier-watch"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    findings: list[dict] = []
+    for repo in repos:
+        scope = f"github:{repo}"
+        total_seconds = 0.0
+        runs_seen = 0
+        failure: str | None = None
+        for page in range(1, pages + 1):
+            url = (f"https://api.github.com/repos/{repo}/actions/runs"
+                   f"?per_page=100&page={page}&created=%3E%3D{since}")
+            try:
+                body = transport("GET", url, headers, None) or {}
+            except Exception as exc:  # noqa: BLE001 - collector failure → UNKNOWN row
+                failure = f"{type(exc).__name__}: {exc}"
+                break
+            runs = body.get("workflow_runs") or []
+            for run in runs:
+                if run.get("status") != "completed":
+                    continue
+                created = _parse_github_ts(run.get("created_at"))
+                updated = _parse_github_ts(run.get("updated_at"))
+                if created and updated and updated >= created:
+                    total_seconds += (updated - created).total_seconds()
+                    runs_seen += 1
+            if len(runs) < 100:
+                break
+        if failure:
+            findings.append(unknown_finding(policy, limit_id, scope, failure))
+            continue
+        minutes = round(total_seconds / 60.0, 1)
+        findings.append(limit_finding(
+            policy, limit_id, scope, minutes, "live",
+            detail=(f"Estimate: completed-run durations last {window_days}d ({runs_seen} runs, "
+                    f"≤{pages} pages) projected onto the private minutes pool; public runs are free today."),
+        ))
+    return findings
+
+
+# ── ledger: daily/monthly telemetry rows (V.16b) ────────────────────────────
+
+LEDGER_DDL = (
+    "CREATE TABLE IF NOT EXISTS free_tier_ledger ("
+    "id bigserial PRIMARY KEY, recorded_at timestamptz NOT NULL, limit_id text NOT NULL, "
+    "scope text NOT NULL, used double precision, limit_value double precision, "
+    "pct double precision, level text NOT NULL, source text, detail text);"
+)
+# বাংলা মন্তব্য: ledger টেবিল আগে থেকে থাকলে nightly শুধু INSERT করে; DDL self-heal।
+
+
+def _psql_exec(url: str, sql: str) -> None:
+    # বাংলা মন্তব্য: psql list-argv কল — shell=False (owner-owned DB config)।
+    out = subprocess.run(["psql", url, "-qAtqc", sql], capture_output=True, text=True, timeout=30)  # nosec B603 B607 - static list-argv psql call with internal config, shell=False
+    if out.returncode != 0:
+        raise RuntimeError((out.stderr or "psql failed").strip().splitlines()[-1][:160])
+
+
+def _sql_literal(value: Any) -> str:
+    if value is None:
+        return "NULL"
+    if isinstance(value, (int, float)):
+        return repr(float(value))
+    return "'" + str(value).replace("'", "''")[:2000] + "'"
+
+
+PsqlExec = Callable[[str, str], None]
+
+
+def write_ledger(report: dict, policy: dict, env: dict,
+                 psql_exec: PsqlExec = _psql_exec) -> int:
+    """Append one row per LIMIT finding to Supabase ``free_tier_ledger`` (V.16b).
+
+    Returns rows written; raises RuntimeError when no DB URL (caller warns soft).
+    """
+    url = next((env[n] for n in policy["supabase"]["db_url_envs"] if env.get(n)), None)
+    if not url:
+        raise RuntimeError("no Supabase DB URL env configured")
+    recorded_at = str(report.get("generated_at") or "")
+    rows = []
+    for finding in report["limits"]:
+        rows.append("(" + ",".join([
+            _sql_literal(recorded_at), _sql_literal(finding["id"]), _sql_literal(finding["scope"]),
+            _sql_literal(finding.get("used")), _sql_literal(finding.get("limit")),
+            _sql_literal(finding.get("pct")), _sql_literal(finding["level"]),
+            _sql_literal(finding.get("source")), _sql_literal(finding.get("detail")),
+        ]) + ")")
+    if not rows:
+        return 0
+    psql_exec(url, LEDGER_DDL)
+    psql_exec(url, "INSERT INTO free_tier_ledger "
+                   "(recorded_at, limit_id, scope, used, limit_value, pct, level, source, detail) VALUES "
+                   + ",".join(rows))
+    return len(rows)
+
+
+# ── critical issue upsert (V.16) ────────────────────────────────────────────
+
+CRITICAL_MARKER = "<!-- free-tier-critical:v1 -->"
+
+
+def upsert_critical_issue(report: dict, env: dict, transport: Transport = default_transport) -> str:
+    """One rolling ``free-tier:critical`` issue for CRIT findings; auto-close when clear.
+
+    Returns a short outcome string; raises on transport errors (caller warns soft).
+    """
+    token = (env.get("GITHUB_TOKEN") or env.get("GH_TOKEN") or "").strip()
+    if not token:
+        return "skipped:no-token"
+    repo = (env.get("FREE_TIER_ISSUE_REPO") or env.get("GITHUB_REPOSITORY") or "Supremeai-bd/supremeai").strip()
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+        "User-Agent": "supremeai-free-tier-watch",
+    }
+    crit = [f for f in report["limits"] if f["level"] == "CRIT"]
+    search_url = (f"https://api.github.com/search/issues?q=repo:{repo}"
+                  f"+free-tier-critical+in:body+state:open")
+    found = transport("GET", search_url, headers, None) or {}
+    items = found.get("items") or []
+    existing = items[0] if items else None
+    if not crit:
+        if not existing:
+            return "none"
+        transport("PATCH", f"https://api.github.com/repos/{repo}/issues/{existing['number']}",
+                  headers, json.dumps({
+                      "state": "closed",
+                      "body": (existing.get("body") or "")
+                              + "\n\n_Cleared by free_tier_watch at " + str(report.get("generated_at")) + "._",
+                  }).encode("utf-8"))
+        return f"cleared:#{existing['number']}"
+    ids = ", ".join(sorted({f['id'] for f in crit}))
+    lines = [CRITICAL_MARKER, f"## Free-tier CRITICAL ({report.get('generated_at')})", "",
+             "| Limit | Scope | Used | Limit | % |", "|---|---|---|---|---|"]
+    for f in crit:
+        lines.append(f"| {f['id']} | {f['scope']} | {_fmt(f.get('used'))} | {_fmt(f.get('limit'))} {f.get('unit','')} | {_fmt(f.get('pct'))} |")
+    lines += ["", "Auto-managed by `ops/monitoring/free_tier_watch.py --open-critical-issue` (V.16). "
+              "This issue auto-closes when no CRIT findings remain."]
+    title = f"🚨 Free-tier CRITICAL: {ids}"[:160]
+    body = "\n".join(lines)
+    if existing:
+        transport("PATCH", f"https://api.github.com/repos/{repo}/issues/{existing['number']}",
+                  headers, json.dumps({"title": title, "body": body, "state": "open"}).encode("utf-8"))
+        return f"updated:#{existing['number']}"
+    payload: dict[str, Any] = {"title": title, "body": body, "labels": ["free-tier:critical"]}
+    try:
+        created = transport("POST", f"https://api.github.com/repos/{repo}/issues",
+                            headers, json.dumps(payload).encode("utf-8")) or {}
+    except Exception:  # label may not exist yet — create without it, body marker still tracks it
+        payload.pop("labels", None)
+        created = transport("POST", f"https://api.github.com/repos/{repo}/issues",
+                            headers, json.dumps(payload).encode("utf-8")) or {}
+    return f"created:#{created.get('number', '?')}"
+
+
+# ── PR banner (V.16 non-blocking) ───────────────────────────────────────────
+
+
+def banner_markdown(report: dict) -> str:
+    """Short PR-summary banner: WARN/CRIT lines only; auto-clears when fixed."""
+    flagged = [f for f in report["limits"] if f["level"] in ("WARN", "CRIT")]
+    if not flagged:
+        return "## Free-tier watch\n\n✅ No free-tier warnings (static scan).\n"
+    lines = ["## ⚠️ Free-tier watch — non-blocking", "",
+             "This banner is advisory (`continue-on-error`); it clears automatically once the readings drop below WARN.",
+             "", "| Level | Limit | Scope | Used / Limit |", "|---|---|---|---|"]
+    for f in flagged:
+        lines.append(f"| {f['level']} | {f['id']} | {f['scope']} | {_fmt(f.get('used'))} / {_fmt(f.get('limit'))} {f.get('unit','')} ({_fmt(f.get('pct'))}%) |")
+    return "\n".join(lines) + "\n"
+
+
 # ── merge, render, notify ────────────────────────────────────────────────────
 
 
@@ -429,7 +631,8 @@ def build_report(policy: dict, root: Path, now: dt.datetime, live: bool, env: di
     live_observed_accounts: set[str] = set()
     if live:
         cf_limits, cf_unused = live_cloudflare(policy, env, transport, now)
-        live_limits += cf_limits + live_render(policy, env, transport, now, root) + live_supabase(policy, env)
+        live_limits += (cf_limits + live_render(policy, env, transport, now, root)
+                      + live_supabase(policy, env) + live_github_actions(policy, env, transport, now))
         unused += cf_unused
         live_observed_accounts = {
             row["scope"].removeprefix("cloudflare:")
@@ -548,6 +751,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--annotate", action="store_true", help="print GitHub ::warning annotations")
     parser.add_argument("--telegram-state", help="state file; enables Telegram alerts for limit warnings")
     parser.add_argument("--strict", action="store_true", help="exit 2 when any limit is CRIT")
+    parser.add_argument("--ledger", action="store_true", help="append findings to Supabase free_tier_ledger (V.16b)")
+    parser.add_argument("--open-critical-issue", action="store_true", help="upsert the rolling free-tier:critical issue (V.16)")
+    parser.add_argument("--banner", action="store_true", help="PR banner mode: WARN/CRIT annotations + short summary section (V.16)")
     args = parser.parse_args(argv)
     try:
         now = dt.datetime.now(dt.timezone.utc)
@@ -562,6 +768,25 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.json_path).write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
         if args.annotate:
             print("\n".join(annotations(report)))
+        if args.banner:
+            flagged = [f for f in report["limits"] if f["level"] in ("WARN", "CRIT")]
+            for finding in flagged:
+                print(f"::warning title=free-tier {finding['level']}::{finding['id']} ({finding['scope']}) "
+                      f"{_fmt(finding.get('used'))}/{_fmt(finding.get('limit'))} {finding.get('unit', '')}")
+            if args.summary:
+                with open(args.summary, "a", encoding="utf-8") as fh:
+                    fh.write("\n" + banner_markdown(report))
+        if args.ledger:
+            try:
+                written = write_ledger(report, load_policy(), env)
+                print(f"ledger: wrote {written} row(s) to free_tier_ledger")
+            except Exception as exc:  # noqa: BLE001 - telemetry must never break the watch
+                print(f"::warning title=free-tier ledger::write failed: {type(exc).__name__}: {exc}")
+        if args.open_critical_issue:
+            try:
+                print(f"critical-issue: {upsert_critical_issue(report, env)}")
+            except Exception as exc:  # noqa: BLE001 - same soft-fail contract
+                print(f"::warning title=free-tier critical issue::upsert failed: {type(exc).__name__}: {exc}")
         if args.telegram_state:
             state_path = Path(args.telegram_state).expanduser()
             state = json.loads(state_path.read_text()) if state_path.exists() else {}

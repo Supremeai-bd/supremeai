@@ -366,7 +366,6 @@
       "ops.ci._root.",
       "ops.ci.backend.",
       "ops.ci.p.",
-      "ops.ci.root_str.",
       "ops.dev.path.",
       "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
@@ -406,9 +405,9 @@
   },
   "graph": {
     "modules": 2235,
-    "edges": 5959,
+    "edges": 5960,
     "edge_kinds": {
-      "dispatch": 408,
+      "dispatch": 409,
       "dynamic": 59,
       "import": 4572,
       "shell": 18,
@@ -804,8 +803,8 @@
     },
     "by_entrypoint_dispatcher": {
       "@docs/runbooks/manual_tools.yml": 2113,
+      "@.github/workflows/ci-pr.yml": 2057,
       "@.github/constitution/rules.yml": 2055,
-      "@.github/workflows/ci-pr.yml": 2052,
       "@.github/workflows/_nightly-audits.yml": 2048,
       "@.github/actions/deep-audit/action.yml": 2039,
       "@.github/workflows/_nightly-registries.yml": 2038,
@@ -77895,7 +77894,8 @@
     "ops.lib.cloudflare_accounts": {
       "entrypoints": [
         "@.github/workflows/_cd-deploy.yml",
-        "@.github/workflows/_nightly-monitors.yml"
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/ci-pr.yml"
       ],
       "via": [
         "ops.ci.blue_green_rollout",
@@ -78037,6 +78037,7 @@
     "ops.monitoring": {
       "entrypoints": [
         "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/ci-pr.yml",
         "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
@@ -78049,7 +78050,8 @@
     },
     "ops.monitoring.free_tier_cloudflare": {
       "entrypoints": [
-        "@.github/workflows/_nightly-monitors.yml"
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/ci-pr.yml"
       ],
       "via": [
         "ops.monitoring.free_tier_watch"
@@ -78058,7 +78060,8 @@
     },
     "ops.monitoring.free_tier_render": {
       "entrypoints": [
-        "@.github/workflows/_nightly-monitors.yml"
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/ci-pr.yml"
       ],
       "via": [
         "ops.monitoring.free_tier_watch"
@@ -78067,10 +78070,12 @@
     },
     "ops.monitoring.free_tier_watch": {
       "entrypoints": [
-        "@.github/workflows/_nightly-monitors.yml"
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/ci-pr.yml"
       ],
       "via": [
-        "@.github/workflows/_nightly-monitors.yml"
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/ci-pr.yml"
       ],
       "kind": "import"
     },

@@ -291,6 +291,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      issues: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -320,12 +321,13 @@ jobs:
           RENDER_API_KEY_3: ${{ secrets.RENDER_API_KEY_3 }}
           RENDER_API_PAYKARI: ${{ secrets.RENDER_API_PAYKARI || secrets.RENDER_API_KEY_PAYKARI }}
           DB_SCHEMA_CHECK_URL: ${{ secrets.DB_SCHEMA_CHECK_URL }}
+          GH_TOKEN: ${{ github.token }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: >-
           python ops/runtime/infisical_bootstrap.py
           python ops/monitoring/free_tier_watch.py --live --annotate
-          --summary "$GITHUB_STEP_SUMMARY"
+          --summary "$GITHUB_STEP_SUMMARY" --ledger --open-critical-issue
           --telegram-state ~/.supremeai/free_tier_watch_state.json
 
   # 2026-12-07 (dead-code audit WIRE, #892): zero-cost capacity ladder. One GET

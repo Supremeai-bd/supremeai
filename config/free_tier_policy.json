@@ -68,6 +68,12 @@
       "unit": "MB file storage",
       "on_exceed": "Uploads are refused.",
       "source": "https://supabase.com/pricing"
+    },
+    "github.actions_minutes_est": {
+      "limit": 2000,
+      "unit": "minutes/month (private-repo Actions pool)",
+      "source": "https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions",
+      "on_exceed": "Private flip would stall CI: trim workflow minutes (more dispatch to public runner / Colab) before flipping visibility; see V.17 gate."
     }
   },
   "render": {
@@ -92,8 +98,8 @@
   "blind_spots": [
     {
       "id": "github.actions_minutes",
-      "detail": "GitHub Actions minutes for private repos: the billing API answers 403 for the workflow token.",
-      "owner_action": "Check Settings > Billing manually, or give a fine-grained token 'Plan: read' and expose it as GH_BILLING_TOKEN."
+      "detail": "Authoritative billing API answers 403 for the workflow token; free_tier_watch instead estimates private-pool minutes from completed run durations (github.actions_minutes_est) — a projection, not billing truth.",
+      "owner_action": "For authoritative numbers check Settings > Billing manually, or give a fine-grained token 'Plan: read' and expose it as GH_BILLING_TOKEN."
     },
     {
       "id": "render.provider_usage_counters",
@@ -231,5 +237,13 @@
       ],
       "pattern": "kv_namespaces"
     }
-  ]
+  ],
+  "github": {
+    "repos": [
+      "Supremeai-bd/supremeai",
+      "Supremeai-bd/supremeai-public"
+    ],
+    "window_days": 30,
+    "pages": 3
+  }
 }
