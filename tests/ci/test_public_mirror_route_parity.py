@@ -80,6 +80,7 @@ PINNED_ROUTE_FILES = [
     "api/workspace/project-run.ts",
     "api/workspace/terminal.ts",
     "v1/chat/completions.ts",
+    "v1/models.ts",
 ]
 
 PINNED_TEST_FILES = [
@@ -180,6 +181,7 @@ PINNED_STANDALONE_ROUTES = [
     "api/admin/agent-rules/[[path]].ts",
     "api/workspace/browser-token.ts",
     "v1/chat/completions.ts",
+    "v1/models.ts",
 ]
 
 PINNED_MIRROR_BLOCKED_TESTS = [
@@ -335,3 +337,25 @@ def test_blocked_tests_are_blocked_by_missing_path_not_logic_bug():
         if _find_unresolved(FUNCTIONS_ROOT / rel) is None
     ]
     assert not_blocked == []
+
+
+# বাংলা মন্তব্য (#3309): sans-/api OpenAI-প্যারিটি `/v1/*` প্রক্সি-পৃষ্ঠ — প্রতিটি ফাইল যে গেটওয়ে
+# পাথে ফরওয়ার্ড করে সেই চুক্তি-পাথ নিজের উৎসে ঘোষণা করতে বাধ্য (HTML-shell ফলব্যাক আর ফিরে
+# আসতে না পারে)। নতুন v1-প্রক্সি যোগ করতে হলে এই তালিকা + PINNED_ROUTE_FILES +
+# PINNED_STANDALONE_ROUTES — তিনটি সচেতন-পিন একসাথে আপডেট করতে হবে।
+PINNED_V1_PROXY_ROUTES = [
+    "v1/chat/completions.ts",
+    "v1/models.ts",
+]
+
+
+def test_v1_proxy_surface_declares_gateway_contract_path():
+    # বাংলা: তালিকার প্রতিটি ফাইল route-inventory পিনেও থাকতে হবে (পিন-তালিকা বিচ্যুতি আটকাওয়া)
+    assert set(PINNED_V1_PROXY_ROUTES) <= set(PINNED_ROUTE_FILES)
+    offenders = []
+    for rel in PINNED_V1_PROXY_ROUTES:
+        text = (FUNCTIONS_ROOT / rel).read_text(encoding="utf-8", errors="ignore")
+        contract_path = "/v1/" + rel.removeprefix("v1/").removesuffix(".ts")
+        if contract_path not in text:
+            offenders.append(rel)
+    assert offenders == []
